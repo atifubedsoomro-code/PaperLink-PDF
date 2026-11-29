@@ -60,6 +60,9 @@ interface PdfLetterheadToolProps {
     downloadFile?: ReadyDownloadPayload;
   }) => void;
   onPreviewDocument?: (target: PreviewTarget) => void;
+  initialPresetToLoad?: LetterheadPresetRecord | null;
+  onPresetLoaded?: () => void;
+  onPresetsChanged?: () => void;
 }
 
 type LetterheadStep = 1 | 2 | 3 | 4;
@@ -128,6 +131,9 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
   setIsWorking,
   onTaskComplete,
   onPreviewDocument,
+  initialPresetToLoad,
+  onPresetLoaded,
+  onPresetsChanged,
 }) => {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const sigInputRef = useRef<HTMLInputElement>(null);
@@ -190,6 +196,12 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
       cancelled = true;
     };
   }, [resolvedEmail]);
+
+  useEffect(() => {
+    if (!initialPresetToLoad) return;
+    handleLoadPreset(initialPresetToLoad);
+    onPresetLoaded?.();
+  }, [initialPresetToLoad]);
 
   const showPresetBanner = (msg: string) => {
     setPresetNotice(msg);
@@ -260,6 +272,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
       setSavedPresets((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
       setActivePresetId(saved.id);
       setSavePresetBarOpen(false);
+      onPresetsChanged?.();
       showPresetBanner(
         resolvedEmail
           ? `Preset "${saved.name}" saved to your Google account (${resolvedEmail}) and this browser.`
@@ -313,6 +326,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
       if (activePresetId === preset.id) {
         setActivePresetId(null);
       }
+      onPresetsChanged?.();
       showPresetBanner(`Removed preset "${preset.name}".`);
     } catch (err: any) {
       onError(err?.message || 'Failed to delete preset.');

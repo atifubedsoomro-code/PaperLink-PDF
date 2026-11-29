@@ -13,6 +13,11 @@ import {
   saveBrandKit,
   getBrandKits,
   deleteBrandKit,
+  saveStampPreset,
+  getStampPresets,
+  deleteStampPreset,
+  getLetterheadPresets,
+  deleteLetterheadPreset,
   isEmbeddedIframe,
   getSharedFeedbackSheetUrl,
   getUserProfile,
@@ -72,9 +77,11 @@ import {
   CoverPictureSuggestion,
   CoverSuggestionEngine,
   CoverTheme,
+  CustomStampPreset,
   DriveUploadMode,
   DriveUploadResult,
   FontStyle,
+  LetterheadPresetRecord,
   SavedDocRecord,
   UploadedDocInfo,
   BatchItem,
@@ -600,9 +607,12 @@ export default function App() {
     qrUrl?: string;
   } | null>(null);
 
-  // Document Library & Brand Kits
+  // Document Library, Brand Kits, Custom Stamps & Letterhead Presets
   const [savedDocs, setSavedDocs] = useState<SavedDocRecord[]>([]);
   const [brandKits, setBrandKits] = useState<BrandKitPreset[]>([]);
+  const [stampPresets, setStampPresets] = useState<CustomStampPreset[]>([]);
+  const [letterheadPresets, setLetterheadPresets] = useState<LetterheadPresetRecord[]>([]);
+  const [pendingLetterheadPreset, setPendingLetterheadPreset] = useState<LetterheadPresetRecord | null>(null);
 
   // Route switcher syncing /privacy & /terms URLs and nesting Batch/Library inside Cover Studio
   const navigateView = useCallback((view: AppView | 'batch' | 'library') => {
@@ -839,15 +849,20 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Load saved library records & brand kits
+  // Load saved library records, brand kits, stamps & letterhead presets
   const refreshDocuments = useCallback(async () => {
     try {
-      const [docs, kits] = await Promise.all([
-        getSavedDocuments(user?.email || undefined),
-        getBrandKits(user?.email || undefined),
+      const email = user?.email || undefined;
+      const [docs, kits, stamps, lhPresets] = await Promise.all([
+        getSavedDocuments(email),
+        getBrandKits(email),
+        getStampPresets(email),
+        getLetterheadPresets(email),
       ]);
       setSavedDocs(docs);
       setBrandKits(kits);
+      setStampPresets(stamps);
+      setLetterheadPresets(lhPresets);
     } catch (err) {
       console.warn('Could not load saved workspace data:', err);
     }
@@ -996,6 +1011,57 @@ export default function App() {
   const handleDeleteBrandKit = async (kitId: string) => {
     await deleteBrandKit(kitId);
     refreshDocuments();
+  };
+
+  const handleSaveStampPreset = async (preset: CustomStampPreset): Promise<CustomStampPreset> => {
+    const saved = await saveStampPreset(preset);
+    refreshDocuments();
+    return saved;
+  };
+
+  const handleDeleteStampPreset = async (presetId: string) => {
+    await deleteStampPreset(presetId);
+    refreshDocuments();
+  };
+
+  const handleApplyStampPresetToCover = (preset: CustomStampPreset) => {
+    const newApplied = {
+      id: `app_st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      presetId: preset.id,
+      name: preset.name,
+      kind: preset.kind,
+      ...(preset.kind === 'image'
+        ? { imageUrl: preset.imageUrl }
+        : {
+            text: preset.text,
+            subtext: preset.subtext,
+            shape: preset.shape,
+            color: preset.color,
+          }),
+      position: preset.position,
+      scale: preset.scale,
+      opacity: preset.opacity,
+      rotationDeg: preset.rotationDeg,
+      pageScope: preset.pageScope,
+    };
+    setCoverData((prev) => ({
+      ...prev,
+      appliedStamps: [...(prev.appliedStamps || []), newApplied],
+    }));
+    selectStudioSection('editor');
+    navigateView('studio');
+    setCurrentStep(3);
+  };
+
+  const handleDeleteLetterheadPresetFromProfile = async (presetId: string) => {
+    await deleteLetterheadPreset(presetId);
+    refreshDocuments();
+  };
+
+  const handleOpenLetterheadPresetFromProfile = (preset: LetterheadPresetRecord) => {
+    setPendingLetterheadPreset(preset);
+    setActivePdfTool('pdf-letterhead');
+    navigateView('tools');
   };
 
   // Generate QR code whenever link or styling changes
@@ -1982,6 +2048,9 @@ export default function App() {
               userProfile={userProfile}
               userEmail={user?.email || userProfile?.userEmail || ''}
               onOpenProfile={() => setIsProfileOpen(true)}
+              initialLetterheadPreset={pendingLetterheadPreset}
+              onClearInitialLetterheadPreset={() => setPendingLetterheadPreset(null)}
+              onLetterheadPresetsChanged={() => void refreshDocuments()}
             />
           ) : activeView === 'image-tools' ? (
             <ImageToolsPanel
@@ -2450,6 +2519,10 @@ export default function App() {
                                 onSaveBrandKit={handleSaveBrandKit}
                                 onApplyBrandKit={handleApplyBrandKit}
                                 onDeleteBrandKit={handleDeleteBrandKit}
+                                stampPresets={stampPresets}
+                                onSaveStampPreset={handleSaveStampPreset}
+                                onDeleteStampPreset={handleDeleteStampPreset}
+                                userEmail={user?.email || ''}
                                 savedSignatureUrl={userProfile?.signatureUrl}
                                 savedProfileName={userProfile?.fullName || user?.displayName || undefined}
                                 onOpenProfile={() => setIsProfileOpen(true)}
@@ -2872,6 +2945,20 @@ export default function App() {
         isLoading={isLoadingProfile}
         onSaveProfile={handleSaveUserProfile}
         onApplyToCoverStudio={handleApplyProfileToCoverStudio}
+        brandKits={brandKits}
+        onApplyBrandKit={(kit) => {
+          handleApplyBrandKit(kit);
+          selectStudioSection('editor');
+          navigateView('studio');
+          setCurrentStep(3);
+        }}
+        onDeleteBrandKit={handleDeleteBrandKit}
+        letterheadPresets={letterheadPresets}
+        onOpenLetterheadPreset={handleOpenLetterheadPresetFromProfile}
+        onDeleteLetterheadPreset={handleDeleteLetterheadPresetFromProfile}
+        stampPresets={stampPresets}
+        onApplyStampPreset={handleApplyStampPresetToCover}
+        onDeleteStampPreset={handleDeleteStampPreset}
       />
 
       <PaperLinkChatbot

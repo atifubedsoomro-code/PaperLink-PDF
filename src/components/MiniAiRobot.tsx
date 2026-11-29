@@ -109,6 +109,8 @@ interface MiniAiRobotProps {
   grabEdge?: 'left' | 'right' | 'top';
   /** Custom visual size override */
   sizeClassName?: string;
+  /** Immediately suppress speech popups (e.g. while user hovers nearby UI controls like Settings) */
+  suppressPopup?: boolean;
 }
 
 export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
@@ -129,6 +131,7 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
   facing = 'right',
   grabEdge = 'right',
   sizeClassName,
+  suppressPopup = false,
 }) => {
   const uid = useId().replace(/:/g, '');
   const prefersReducedMotion = useReducedMotion();
@@ -249,14 +252,14 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
     ? 'celebrate'
     : baseExpr;
 
-  // Low-frequency autonomous greeting phrases (26s cooldown so screen stays uncluttered; hover always responds)
+  // Low-frequency, brief greeting phrases (34s cooldown, 2.2s display so nearby UI controls stay unobstructed)
   useEffect(() => {
-    if (isChoreographed || externalPopup !== undefined || isLoader || angryActive) return;
+    if (isChoreographed || externalPopup !== undefined || isLoader || angryActive || suppressPopup) return;
     const shouldSpeak = activeExpr === 'wave' || activeExpr === 'thumbs-up';
     if (!shouldSpeak) return;
 
     const now = Date.now();
-    if (now - lastAutoSpeechRef.current < 26000) return;
+    if (now - lastAutoSpeechRef.current < 34000) return;
     lastAutoSpeechRef.current = now;
 
     const nextPhrase = GREETING_PHRASES[phraseIndex % GREETING_PHRASES.length];
@@ -265,28 +268,35 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
 
     const hideTimer = window.setTimeout(() => {
       setInternalPopup(null);
-    }, 3200);
+    }, 2200);
 
     return () => window.clearTimeout(hideTimer);
-  }, [activeExpr, isChoreographed, externalPopup, isLoader, angryActive, phraseIndex]);
+  }, [activeExpr, isChoreographed, externalPopup, isLoader, angryActive, suppressPopup, phraseIndex]);
 
   useEffect(() => {
-    if (isChoreographed || externalPopup !== undefined || isLoader || angryActive) return;
+    if (isChoreographed || externalPopup !== undefined || isLoader || angryActive || suppressPopup) {
+      if (suppressPopup) setInternalPopup(null);
+      return;
+    }
     if (isHovered) {
       setInternalPopup(GREETING_PHRASES[phraseIndex % GREETING_PHRASES.length]);
     } else {
       setInternalPopup(null);
     }
-  }, [isHovered, isChoreographed, externalPopup, isLoader, phraseIndex, angryActive]);
+  }, [isHovered, isChoreographed, externalPopup, isLoader, phraseIndex, angryActive, suppressPopup]);
 
-  const activePopup: RobotPromptItem | null = clickSpeechOverride
+  const activePopup: RobotPromptItem | null = suppressPopup
+    ? null
+    : clickSpeechOverride
     ? { text: clickSpeechOverride.text }
     : externalPopup !== undefined
     ? externalPopup
     : internalPopup;
-  const isAngryPopup = Boolean(clickSpeechOverride?.isAngry || angryActive);
+  const isAngryPopup = Boolean(!suppressPopup && (clickSpeechOverride?.isAngry || angryActive));
   const visibleQuickActions =
-    !isAngryPopup && (activePopup?.quickActions ?? (isHovered && quickActions && quickActions.length > 0 ? quickActions : undefined));
+    !suppressPopup &&
+    !isAngryPopup &&
+    (activePopup?.quickActions ?? (isHovered && quickActions && quickActions.length > 0 ? quickActions : undefined));
 
   const isPerch = variant === 'chatbot-perch';
   const isHero = variant === 'hero';
@@ -389,6 +399,7 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
   const pearlBodyId = `roboCeramicBody_${uid}`;
   const darkJointId = `roboObsidianJoint_${uid}`;
   const visorGlassId = `roboVisorGlass_${uid}`;
+  const visorGlazeId = `roboVisorGlaze_${uid}`;
   const coreGlowId = `roboCoreGlow_${uid}`;
 
   const interactiveWrapperClass = `relative flex items-center justify-center rounded-full shrink-0 ${
@@ -580,6 +591,13 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
           <stop offset="100%" stopColor="#02060c" />
         </linearGradient>
 
+        {/* Sapphire Optical Glass Glaze Sweep */}
+        <linearGradient id={visorGlazeId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.34" />
+          <stop offset="42%" stopColor="#e2e8f0" stopOpacity="0.06" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+
         {/* Illuminated Reactor Core */}
         <radialGradient id={coreGlowId} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#ffffff" />
@@ -666,7 +684,12 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                   stroke="#94a3b8"
                   strokeWidth="0.6"
                 />
-                <rect x="19" y="56.8" width="11" height="1.9" rx="0.95" fill="var(--pl-robot-accent, #2563eb)" />
+                {/* Dual-Sole Rubber Boot Tread + Hover Thruster Glow */}
+                <rect x="19" y="56.8" width="11" height="2" rx="0.95" fill="var(--pl-robot-accent, #2563eb)" />
+                <line x1="21.2" y1="58.7" x2="27.8" y2="58.7" stroke="#0f172a" strokeWidth="0.8" strokeLinecap="round" />
+                {(isHop || isCelebrate) && (
+                  <ellipse cx="24.5" cy="59.6" rx="3.4" ry="0.9" fill={ledColor} opacity="0.7" />
+                )}
               </motion.g>
 
               {/* Right Leg */}
@@ -715,7 +738,11 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                   stroke="#94a3b8"
                   strokeWidth="0.6"
                 />
-                <rect x="34.2" y="56.8" width="11" height="1.9" rx="0.95" fill="var(--pl-robot-accent, #2563eb)" />
+                <rect x="34.2" y="56.8" width="11" height="2" rx="0.95" fill="var(--pl-robot-accent, #2563eb)" />
+                <line x1="36.4" y1="58.7" x2="43" y2="58.7" stroke="#0f172a" strokeWidth="0.8" strokeLinecap="round" />
+                {(isHop || isCelebrate) && (
+                  <ellipse cx="39.5" cy="59.6" rx="3.4" ry="0.9" fill={ledColor} opacity="0.7" />
+                )}
               </motion.g>
             </g>
 
@@ -825,7 +852,10 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
               )}
             </motion.g>
 
-            {/* SLEEK 3D CERAMIC TORSO + ILLUMINATED REACTOR CORE */}
+            {/* SLEEK 3D CERAMIC TORSO, TITANIUM SERVO COLLAR & TELEMETRY CORE */}
+            {/* Articulated Neck Piston & Titanium Ring */}
+            <rect x="28.8" y="29.4" width="6.4" height="3.2" rx="1.2" fill={`url(#${darkJointId})`} />
+            <line x1="29.8" y1="30.6" x2="34.2" y2="30.6" stroke="#64748b" strokeWidth="0.6" />
             <path
               d="M21 33.5 Q21 31 32 31 Q43 31 43 33.5 L42.2 44.5 Q41.5 49 32 49 Q22.5 49 21.8 44.5 Z"
               fill={`url(#${pearlBodyId})`}
@@ -833,9 +863,25 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
               strokeWidth="0.7"
             />
             <ellipse cx="32" cy="32" rx="7" ry="2.1" fill={`url(#${darkJointId})`} />
+            {/* Waist Belt Seam & Chassis Rivets */}
             <path d="M23.5 45.2 Q32 47.4 40.5 45.2" fill="none" stroke={`url(#${darkJointId})`} strokeWidth="2.8" strokeLinecap="round" />
+            <circle cx="23.6" cy="41.8" r="0.65" fill="#64748b" />
+            <circle cx="40.4" cy="41.8" r="0.65" fill="#64748b" />
             <path d="M24.2 35.2 Q32 36.8 39.8 35.2" fill="none" stroke="var(--pl-robot-accent, #2563eb)" strokeWidth="1.35" opacity="0.85" />
-            <circle cx="32" cy="40" r="3.4" fill={`url(#${darkJointId})`} />
+            {/* Left Chest Micro-Battery / Signal Telemetry Bars */}
+            <g aria-hidden="true" opacity="0.9">
+              <rect x="24.1" y="38.2" width="1.1" height="3.6" rx="0.55" fill={ledColor} />
+              <rect x="25.7" y="39" width="1.1" height="2.8" rx="0.55" fill={ledColor} opacity="0.85" />
+              <rect x="27.3" y="39.8" width="1.1" height="2" rx="0.55" fill="#94a3b8" />
+            </g>
+            {/* Right Chest Cooling Micro-Louvers */}
+            <g aria-hidden="true" opacity="0.65">
+              <line x1="36.8" y1="38.8" x2="39.6" y2="38.8" stroke="#475569" strokeWidth="0.8" strokeLinecap="round" />
+              <line x1="36.8" y1="40.2" x2="39.6" y2="40.2" stroke="#475569" strokeWidth="0.8" strokeLinecap="round" />
+              <line x1="36.8" y1="41.6" x2="39.6" y2="41.6" stroke="#475569" strokeWidth="0.8" strokeLinecap="round" />
+            </g>
+            {/* Illuminated Center Reactor Ring & Pulse Core */}
+            <circle cx="32" cy="40" r="3.6" fill={`url(#${darkJointId})`} stroke="#64748b" strokeWidth="0.45" />
             <motion.circle
               cx="32"
               cy="40"
@@ -1060,13 +1106,17 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                 />
               </g>
 
-              {/* Side Audio Pods with Accent LED Ring */}
+              {/* Side Audio Pods with Titanium Micro-Bolts & Accent LED Strip */}
               <rect x="9.5" y="13.5" width="4.5" height="11" rx="2.25" fill={`url(#${darkJointId})`} />
               <rect x="10.4" y="15.2" width="1.8" height="7.6" rx="0.9" fill={ledColor} />
+              <circle cx="11.7" cy="14.4" r="0.55" fill="#94a3b8" />
+              <circle cx="11.7" cy="23.6" r="0.55" fill="#94a3b8" />
               <rect x="50" y="13.5" width="4.5" height="11" rx="2.25" fill={`url(#${darkJointId})`} />
               <rect x="51.8" y="15.2" width="1.8" height="7.6" rx="0.9" fill={ledColor} />
+              <circle cx="52.3" cy="14.4" r="0.55" fill="#94a3b8" />
+              <circle cx="52.3" cy="23.6" r="0.55" fill="#94a3b8" />
 
-              {/* Beveled Rounded-Square Ceramic Helmet */}
+              {/* Beveled Rounded-Square Ceramic Helmet with Precision Seam Lines */}
               <rect
                 x="12.5"
                 y="4.5"
@@ -1078,6 +1128,14 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                 strokeWidth="0.7"
               />
               <path
+                d="M15 26.5 Q14 29 18 30.2 M49 26.5 Q50 29 46 30.2"
+                fill="none"
+                stroke="#94a3b8"
+                strokeWidth="0.65"
+                strokeLinecap="round"
+                opacity="0.7"
+              />
+              <path
                 d="M20 7.2 Q32 5.4 44 7.2"
                 fill="none"
                 stroke="var(--pl-robot-accent, #2563eb)"
@@ -1086,6 +1144,9 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                 opacity="0.7"
               />
               <ellipse cx="25" cy="8.2" rx="7.5" ry="2.2" transform="rotate(-8 25 8.2)" fill="#ffffff" opacity="0.88" />
+              {/* Tiny Optical Sensor Camera Lens on Forehead Bezel */}
+              <circle cx="32" cy="8.8" r="0.85" fill="#1e293b" />
+              <circle cx="32" cy="8.8" r="0.35" fill={ledColor} />
 
               {/* Curved Deep Matte-Glass LED Visor */}
               <rect
@@ -1099,6 +1160,13 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                 strokeWidth={isAngry ? 1.5 : 1}
                 strokeOpacity={isAngry ? 0.95 : 0.6}
               />
+              {!isAngry && (
+                <path
+                  d="M17.5 14 Q17.5 11.2 23 11.2 H34 L22.5 26.8 H20 Q17.5 26.8 17.5 22 Z"
+                  fill={`url(#${visorGlazeId})`}
+                  pointerEvents="none"
+                />
+              )}
               {isAngry && (
                 <rect
                   x="17.2"
@@ -1114,7 +1182,7 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                 d="M20.5 12.6 Q32 11.2 43.5 12.6"
                 fill="none"
                 stroke="#ffffff"
-                strokeOpacity="0.24"
+                strokeOpacity="0.26"
                 strokeWidth="1.1"
                 strokeLinecap="round"
               />
@@ -1503,86 +1571,98 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
         robotButtonNode
       )}
 
-      {/* Interactive Popup Speech Callout + Optional Functional Quick-Action Shortcuts */}
+      {/* Interactive Popup Speech Callout (non-blocking when decorative, positioned safely away from navbar controls) */}
       <AnimatePresence>
-        {(activePopup || visibleQuickActions) && (!duckBehind || Boolean(clickSpeechOverride) || isAngryPopup) && (
-          <motion.div
-            key={`robot-msg-${activePopup?.text || 'actions'}`}
-            initial={{ opacity: 0, y: 4, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 3, scale: 0.94, transition: { duration: 0.15 } }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            style={{
-              borderColor: isAngryPopup
-                ? '#ef4444'
-                : 'color-mix(in srgb, var(--pl-accent, #2563eb) 72%, transparent)',
-              boxShadow: isAngryPopup
-                ? '0 12px 28px -6px rgba(220, 38, 38, 0.38), 0 0 16px rgba(239, 68, 68, 0.28)'
-                : '0 12px 28px -6px rgba(15, 23, 42, 0.28), 0 0 14px rgba(var(--pl-accent-rgb), 0.22)',
-            }}
-            className={`absolute z-50 px-2.5 py-1.5 rounded-xl backdrop-blur-xl border text-[11px] font-bold whitespace-nowrap leading-tight ${
-              isAngryPopup
-                ? 'bg-red-50/95 dark:bg-red-950/95 text-red-700 dark:text-red-100'
-                : 'bg-[var(--pl-surface)]/95 text-zinc-900 dark:text-white'
-            } ${popupPositionClasses}`}
-          >
-            {activePopup && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (onPopupClick) {
-                    onPopupClick();
-                  } else if (activePopup.isFeedback && onFeedbackClick) {
-                    onFeedbackClick();
-                  } else {
-                    handleRobotClick();
-                  }
+        {(activePopup || visibleQuickActions) &&
+          (!duckBehind || Boolean(clickSpeechOverride) || isAngryPopup) &&
+          (() => {
+            const isInteractiveBubble = Boolean(
+              onPopupClick ||
+                activePopup?.actionLabel ||
+                (activePopup?.isFeedback && onFeedbackClick) ||
+                (visibleQuickActions && visibleQuickActions.length > 0)
+            );
+            return (
+              <motion.div
+                key={`robot-msg-${activePopup?.text || 'actions'}`}
+                initial={{ opacity: 0, y: 4, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 3, scale: 0.94, transition: { duration: 0.14 } }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                style={{
+                  borderColor: isAngryPopup
+                    ? '#ef4444'
+                    : 'color-mix(in srgb, var(--pl-accent, #2563eb) 72%, transparent)',
+                  boxShadow: isAngryPopup
+                    ? '0 12px 28px -6px rgba(220, 38, 38, 0.38), 0 0 16px rgba(239, 68, 68, 0.28)'
+                    : '0 12px 28px -6px rgba(15, 23, 42, 0.28), 0 0 14px rgba(var(--pl-accent-rgb), 0.22)',
                 }}
-                className="inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
+                className={`absolute z-35 px-2.5 py-1.5 rounded-xl backdrop-blur-xl border text-[11px] font-bold whitespace-nowrap leading-tight ${
+                  isInteractiveBubble ? 'pointer-events-auto' : 'pointer-events-none'
+                } ${
+                  isAngryPopup
+                    ? 'bg-red-50/95 dark:bg-red-950/95 text-red-700 dark:text-red-100'
+                    : 'bg-[var(--pl-surface)]/95 text-zinc-900 dark:text-white'
+                } ${popupPositionClasses}`}
               >
-                <span>{activePopup.text}</span>
-                {activePopup.actionLabel && (
-                  <span
-                    className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold"
-                    style={{
-                      backgroundColor: 'var(--pl-cta-via, #1d4ed8)',
-                      color: 'var(--pl-cta-text, #ffffff)',
-                    }}
-                  >
-                    {activePopup.actionLabel}
-                  </span>
-                )}
-                {activePopup.isFeedback && onFeedbackClick && !activePopup.actionLabel && (
-                  <span
-                    className="underline font-extrabold"
-                    style={{ color: 'var(--pl-accent-text, #1d4ed8)' }}
-                  >
-                    Tell us
-                  </span>
-                )}
-              </button>
-            )}
-
-            {visibleQuickActions && visibleQuickActions.length > 0 && (
-              <div className="mt-1.5 pt-1.5 border-t border-slate-200/80 dark:border-zinc-700/80 flex items-center gap-1">
-                {visibleQuickActions.map((qa) => (
+                {activePopup && (
                   <button
-                    key={qa.label}
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      qa.onClick();
+                      if (onPopupClick) {
+                        onPopupClick();
+                      } else if (activePopup.isFeedback && onFeedbackClick) {
+                        onFeedbackClick();
+                      } else {
+                        handleRobotClick();
+                      }
                     }}
-                    className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 hover:border-[var(--pl-accent)] text-[10px] font-bold text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
                   >
-                    {qa.label}
+                    <span>{activePopup.text}</span>
+                    {activePopup.actionLabel && (
+                      <span
+                        className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold"
+                        style={{
+                          backgroundColor: 'var(--pl-cta-via, #1d4ed8)',
+                          color: 'var(--pl-cta-text, #ffffff)',
+                        }}
+                      >
+                        {activePopup.actionLabel}
+                      </span>
+                    )}
+                    {activePopup.isFeedback && onFeedbackClick && !activePopup.actionLabel && (
+                      <span
+                        className="underline font-extrabold"
+                        style={{ color: 'var(--pl-accent-text, #1d4ed8)' }}
+                      >
+                        Tell us
+                      </span>
+                    )}
                   </button>
-                ))}
-              </div>
-            )}
-          </motion.div>
-        )}
+                )}
+
+                {visibleQuickActions && visibleQuickActions.length > 0 && (
+                  <div className="mt-1.5 pt-1.5 border-t border-slate-200/80 dark:border-zinc-700/80 flex items-center gap-1">
+                    {visibleQuickActions.map((qa) => (
+                      <button
+                        key={qa.label}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          qa.onClick();
+                        }}
+                        className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 hover:border-[var(--pl-accent)] text-[10px] font-bold text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {qa.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            );
+          })()}
       </AnimatePresence>
     </div>
   );

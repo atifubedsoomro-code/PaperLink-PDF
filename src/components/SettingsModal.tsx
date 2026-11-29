@@ -25,12 +25,14 @@ import {
   RefreshCw,
   Palette,
   Copy,
+  MonitorDown,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { FeedbackSection } from './FeedbackSection';
 import { MiniAiRobot } from './MiniAiRobot';
 import { GOOGLE_APPS_SCRIPT_TEMPLATE } from '../services/feedbackSheets';
 import { FEEDBACK_ADMIN_EMAIL, saveSharedFeedbackSheetUrl } from '../firebase';
+import { AppInstallMiniButton } from './PWAInstallButton';
 
 export type ThemeMode = 'studio' | 'green' | 'light' | 'dark';
 export type TextSizePreset = 'small' | 'medium' | 'large';
@@ -402,6 +404,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
+              <div className="border-b border-zinc-200/80 dark:border-zinc-800/80">
+                <SettingRow
+                  icon={<MonitorDown className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />}
+                  label="Desktop / Mobile App"
+                  control={<AppInstallMiniButton />}
+                />
+              </div>
+
               {/* Group 1: Display */}
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">

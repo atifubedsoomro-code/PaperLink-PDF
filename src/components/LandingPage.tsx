@@ -252,7 +252,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 />
               </div>
 
-              <div className="mt-8 pt-5 border-t border-zinc-200 dark:border-zinc-800/80 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-700 dark:text-zinc-400">
+              <div className="mt-8 pt-5 border-t border-zinc-200 dark:border-zinc-800/80 flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs text-zinc-700 dark:text-zinc-400">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-yellow-400" />
                   100% browser-private processing
@@ -802,8 +802,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               transition={{ duration: 0.4, ease: EASE_OUT_QUINT }}
             >
               <LiquidCrystalCard interactive accentGlow="yellow" className="rounded-2xl p-6 sm:p-7">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                  <div className="space-y-2 max-w-2xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                  <div className="space-y-1.5 max-w-2xl">
                     <p className="text-xs font-mono text-amber-700 dark:text-yellow-400 uppercase tracking-wider font-semibold">
                       Desktop Browser Extension
                     </p>
@@ -814,7 +814,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       PaperLink Mini — PDF &amp; Image tools right in Chrome.
                     </h2>
                     <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                      Install the Chrome Web Store companion on Chrome, Edge, or Brave to launch PaperLink tools in one click from any PC tab.
+                      Quickly convert, resize, compress, inspect metadata, and extract page text from any browser tab without opening the full studio.
                     </p>
                   </div>
 
@@ -823,7 +823,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     href={CHROME_EXTENSION_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-6 py-3.5 rounded-xl text-sm whitespace-nowrap shrink-0"
+                    className="px-5 py-3 rounded-xl text-xs whitespace-nowrap shrink-0"
                   >
                     <Puzzle className="w-4 h-4 stroke-[2.25]" />
                     <span>Add Chrome Extension</span>

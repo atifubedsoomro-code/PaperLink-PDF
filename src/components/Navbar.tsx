@@ -67,101 +67,101 @@ const ROAM_STAGES: RobotStage[] = [
   {
     kind: 'beside-ai',
     anchor: 'ai',
-    zIndex: 34,
+    zIndex: 18,
     duckBehind: false,
     expression: 'wave',
     facing: 'right',
     popupPlacement: 'below-left',
-    durationMs: 4200,
+    durationMs: 3600,
   },
   // 1: Brisk stride toward the main navigation rail
   {
     kind: 'walk-to-nav',
     anchor: 'nav-dock',
-    zIndex: 34,
+    zIndex: 18,
     duckBehind: false,
     expression: 'funny-walk',
     facing: 'right',
-    durationMs: 1850,
+    durationMs: 1650,
   },
   // 2: Curious side-peek tucked cleanly around the top-left corner of the nav pill
   {
     kind: 'peek-nav-left',
     anchor: 'nav-dock',
-    zIndex: 15,
+    zIndex: 14,
     duckBehind: true,
     expression: 'child-peek',
     facing: 'right',
     leanDeg: -14,
     popupPlacement: 'below-center',
-    durationMs: 4000,
+    durationMs: 3400,
   },
   // 3: Cheerful groove dance in the open gap beside Image Tools (collision-free around search bar)
   {
     kind: 'gap-dance',
     anchor: 'image-tools',
-    zIndex: 34,
+    zIndex: 18,
     duckBehind: false,
     expression: 'dance',
     facing: 'right',
     popupPlacement: 'below-center',
-    durationMs: 4300,
+    durationMs: 3600,
   },
-  // 4: Aim directly at the Google "G" sign-in button with glowing pointer indicator
+  // 4: Point politely from safe open space toward right-side Google/Studio controls (never overlapping Settings)
   {
     kind: 'point-google',
-    anchor: 'google',
-    zIndex: 34,
+    anchor: 'search',
+    zIndex: 18,
     duckBehind: false,
     expression: 'point-right',
     facing: 'right',
-    popupPlacement: 'below-right',
-    durationMs: 5200,
+    popupPlacement: 'below-center',
+    durationMs: 2800,
   },
   // 5: Playful side-peek tucked cleanly behind the right edge of the nav pill
   {
     kind: 'peek-nav-right',
     anchor: 'nav-dock',
-    zIndex: 15,
+    zIndex: 14,
     duckBehind: true,
     expression: 'child-peek',
     facing: 'left',
     leanDeg: -14,
     popupPlacement: 'below-center',
-    durationMs: 3900,
+    durationMs: 3200,
   },
   // 6: Spider-Man web drop anchored directly onto the bottom rim of PDF & Office
   {
     kind: 'spiderman-tools',
     anchor: 'tools',
-    zIndex: 34,
+    zIndex: 18,
     duckBehind: false,
     expression: 'spiderman-hang',
     facing: 'right',
     ropeLength: 22,
     popupPlacement: 'below-center',
-    durationMs: 5800,
+    durationMs: 3400,
   },
   // 7: Brisk leftward walk returning toward Home / AI pill
   {
     kind: 'walk-home',
     anchor: 'home',
-    zIndex: 34,
+    zIndex: 18,
     duckBehind: false,
     expression: 'funny-walk',
     facing: 'left',
-    durationMs: 1750,
+    durationMs: 1650,
   },
   // 8: Joyful squash-and-stretch celebration hop beside Home before restarting loop
   {
     kind: 'hop-home',
     anchor: 'ai',
-    zIndex: 34,
+    zIndex: 18,
     duckBehind: false,
     expression: 'hop',
     facing: 'right',
     popupPlacement: 'below-left',
-    durationMs: 3600,
+    durationMs: 3200,
   },
 ];
 
@@ -190,6 +190,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [googleBtnHovered, setGoogleBtnHovered] = useState(false);
   const [aiPillHovered, setAiPillHovered] = useState(false);
   const [roamingHovered, setRoamingHovered] = useState(false);
+  const [rightControlsHovered, setRightControlsHovered] = useState(false);
   const [stageIdx, setStageIdx] = useState(0);
   const [engageToggle, setEngageToggle] = useState(false);
   const [robotCoords, setRobotCoords] = useState<{ x: number; y: number } | null>(null);
@@ -288,6 +289,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       const searchRect = getRect('search');
       const googleRect = getRect('google');
       const homeRect = getRect('home');
+      const controlsZone = container.querySelector('[data-robot-exclusion="right-controls"]') as HTMLElement | null;
+      const controlsRect = controlsZone ? controlsZone.getBoundingClientRect() : null;
+
+      // Never allow the roaming robot body to enter or cover the right-side controls (Install / Google / Settings / Profile)
+      const hardMaxRightX = controlsRect
+        ? Math.max(24, controlsRect.left - barRect.left - robotW - 10)
+        : barRect.width - robotW - 8;
 
       let nextX = 24;
       let nextY = Math.round((barRect.height - robotH) / 2);
@@ -315,7 +323,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         }
         case 'peek-nav-left': {
           if (navRect) {
-            // Tucked right behind the top-left edge of the nav rail so helmet, eyes & waving hand peek cleanly out
             nextX = navRect.left - barRect.left - 20;
             nextY = Math.max(3, Math.round(navRect.top - barRect.top - 2));
           }
@@ -330,7 +337,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               nextX = gapLeft + (gapWidth - robotW) / 2;
               nextY = Math.round(navRect.top - barRect.top + (navRect.height - robotH) / 2);
             } else {
-              // Tuck neatly just overlapping the bottom-right corner of the nav pill without obscuring Search
               nextX = gapLeft - 14;
               nextY = Math.round(navRect.top - barRect.top + 3);
             }
@@ -340,26 +346,37 @@ export const Navbar: React.FC<NavbarProps> = ({
           break;
         }
         case 'point-google': {
-          if (googleRect) {
+          // Stay cleanly left of the right-side controls exclusion boundary so Install, Settings & Profile are never covered
+          if (!user && googleRect && searchRect) {
             const googleLeft = googleRect.left - barRect.left;
-            const searchRight = searchRect ? searchRect.right - barRect.left : 0;
-            const gapWidth = googleLeft - searchRight;
-            nextX = gapWidth >= robotW - 4 ? googleLeft - robotW + 2 : Math.max(12, googleLeft - robotW + 6);
-            nextY = Math.round(googleRect.top - barRect.top + (googleRect.height - robotH) / 2);
+            const searchRight = searchRect.right - barRect.left;
+            const safeGap = googleLeft - searchRight;
+            if (safeGap >= robotW + 8) {
+              nextX = googleLeft - robotW - 6;
+              nextY = Math.round(googleRect.top - barRect.top + (googleRect.height - robotH) / 2);
+            } else if (navRect) {
+              nextX = Math.min(hardMaxRightX, navRect.right - barRect.left + 8);
+              nextY = Math.round(navRect.top - barRect.top + (navRect.height - robotH) / 2);
+            }
+          } else if (searchRect && navRect) {
+            const gapLeft = navRect.right - barRect.left;
+            const gapRight = searchRect.left - barRect.left;
+            nextX = gapRight - gapLeft >= robotW + 4
+              ? gapLeft + (gapRight - gapLeft - robotW) / 2
+              : hardMaxRightX;
+            nextY = Math.round(navRect.top - barRect.top + (navRect.height - robotH) / 2);
           }
           break;
         }
         case 'peek-nav-right': {
           if (navRect) {
-            // Tucked cleanly behind the right corner of the nav rail, facing right to peek outward
-            nextX = navRect.right - barRect.left - 22;
+            nextX = Math.min(hardMaxRightX, navRect.right - barRect.left - 22);
             nextY = Math.max(3, Math.round(navRect.top - barRect.top - 2));
           }
           break;
         }
         case 'spiderman-tools': {
           if (toolsRect) {
-            // Center directly under PDF & Office button, with web dot flush on its bottom border
             nextX = toolsRect.left - barRect.left + toolsRect.width / 2 - robotW / 2;
             nextY = Math.round(toolsRect.bottom - barRect.top + 15);
           }
@@ -377,10 +394,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         }
       }
 
-      const clampedX = Math.round(Math.max(8, Math.min(barRect.width - robotW - 8, nextX)));
+      const clampedX = Math.round(Math.max(8, Math.min(hardMaxRightX, nextX)));
       setRobotCoords({ x: clampedX, y: nextY });
     },
-    []
+    [user]
   );
 
   // Advance roaming choreography timeline (pauses on hover for easy clicking)
@@ -432,7 +449,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       : { text: 'Create QR covers in seconds!', actionLabel: 'Cover Studio' };
 
   const roamingPopup: RobotPromptItem | null = (() => {
-    if (currentStage.kind === 'point-google' && !isConnected) {
+    if (rightControlsHovered) {
+      return null;
+    }
+    if (currentStage.kind === 'point-google' && !isConnected && roamingHovered) {
       return { text: 'Sign in with Google to Explore Cover Studio!', actionLabel: 'Sign in' };
     }
     if (currentStage.kind === 'spiderman-tools' && (engageToggle || roamingHovered)) {
@@ -509,7 +529,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               x: { type: 'spring', stiffness: 105, damping: 18, mass: 0.9 },
               y: { type: 'spring', stiffness: 180, damping: 20 },
             }}
-            style={{ zIndex: roamingHovered ? 40 : currentStage.zIndex }}
+            style={{ zIndex: roamingHovered && !rightControlsHovered ? 28 : currentStage.zIndex }}
             className="hidden md:flex items-center absolute left-0 top-0 pointer-events-auto"
           >
             <MiniAiRobot
@@ -526,6 +546,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               popupPlacement={currentStage.popupPlacement ?? 'below-center'}
               onPopupClick={handleRoamingPopupClick}
               onFeedbackClick={onOpenFeedback}
+              suppressPopup={rightControlsHovered}
               title="Click to say hi (or poke 3x if you dare!)"
             />
           </motion.div>
@@ -638,8 +659,19 @@ export const Navbar: React.FC<NavbarProps> = ({
           <TopToolSearch variant="mini" onSelectTool={handleSelectSearchTool} />
         </div>
 
-        {/* Zone 3: Connection Status + Install + Settings + Logout + Mobile Toggle */}
-        <div className="relative z-20 flex items-center gap-1 sm:gap-2 shrink-0">
+        {/* Zone 3: Connection Status + Install + Settings + Profile + Mobile Toggle */}
+        <div
+          data-robot-exclusion="right-controls"
+          onMouseEnter={() => {
+            setRightControlsHovered(true);
+            setRoamingHovered(false);
+            if (stageIdx === 4 || stageIdx === 5) {
+              setStageIdx(7); // Gently scoot back toward Home/AI so right-side buttons stay clear
+            }
+          }}
+          onMouseLeave={() => setRightControlsHovered(false)}
+          className="relative z-35 flex items-center gap-1 sm:gap-2 shrink-0"
+        >
           <button
             type="button"
             onClick={() => {

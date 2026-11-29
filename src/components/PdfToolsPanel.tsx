@@ -82,7 +82,7 @@ import { PdfWatermarkTools } from './PdfWatermarkTools';
 import { PdfScanCropTool } from './PdfScanCropTool';
 import { PdfLetterheadTool } from './PdfLetterheadTool';
 import { OfficeUtilityTools, OfficeUtilityTabId } from './OfficeUtilityTools';
-import { UserProfileData } from '../types';
+import { LetterheadPresetRecord, UserProfileData } from '../types';
 
 export type PdfToolTab =
   | 'pdf-to-word'
@@ -118,6 +118,9 @@ interface PdfToolsPanelProps {
   userProfile?: UserProfileData | null;
   userEmail?: string;
   onOpenProfile?: () => void;
+  initialLetterheadPreset?: LetterheadPresetRecord | null;
+  onClearInitialLetterheadPreset?: () => void;
+  onLetterheadPresetsChanged?: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -176,6 +179,9 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   userProfile,
   userEmail,
   onOpenProfile,
+  initialLetterheadPreset,
+  onClearInitialLetterheadPreset,
+  onLetterheadPresetsChanged,
 }) => {
   // Common feedback states
   const [isWorking, setIsWorking] = useState(false);
@@ -3187,6 +3193,9 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           setIsWorking={setIsWorking}
           onTaskComplete={onTaskComplete}
           onPreviewDocument={onPreviewDocument}
+          initialPresetToLoad={initialLetterheadPreset}
+          onPresetLoaded={onClearInitialLetterheadPreset}
+          onPresetsChanged={onLetterheadPresetsChanged}
         />
       )}
 

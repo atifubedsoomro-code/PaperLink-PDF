@@ -1,6 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { BrandKitPreset, CoverBorderStyle, CoverData, FontStyle, QRPosition } from '../types';
+import {
+  BrandKitPreset,
+  CoverBorderStyle,
+  CoverData,
+  CustomStampPreset,
+  FontStyle,
+  QRPosition,
+} from '../types';
 import { PRESET_IMAGES } from '../constants/themes';
+import { CustomStampSection } from './CustomStampSection';
 import {
   Palette,
   Type,
@@ -171,6 +179,10 @@ interface ColorCarouselProps {
   onSaveBrandKit?: (name: string) => void;
   onApplyBrandKit?: (kit: BrandKitPreset) => void;
   onDeleteBrandKit?: (id: string) => void;
+  stampPresets?: CustomStampPreset[];
+  onSaveStampPreset?: (preset: CustomStampPreset) => Promise<CustomStampPreset>;
+  onDeleteStampPreset?: (presetId: string) => Promise<void>;
+  userEmail?: string;
   savedSignatureUrl?: string;
   savedProfileName?: string;
   onOpenProfile?: () => void;
@@ -186,6 +198,10 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
   onSaveBrandKit,
   onApplyBrandKit,
   onDeleteBrandKit,
+  stampPresets = [],
+  onSaveStampPreset,
+  onDeleteStampPreset,
+  userEmail = '',
   savedSignatureUrl,
   savedProfileName,
   onOpenProfile,
@@ -1347,6 +1363,18 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               )}
             </div>
           </div>
+
+          {/* Custom Uploadable Image & Text PDF Stamps Library */}
+          {onSaveStampPreset && onDeleteStampPreset && (
+            <CustomStampSection
+              appliedStamps={coverData.appliedStamps || []}
+              onChangeAppliedStamps={(next) => updateField('appliedStamps', next)}
+              stampPresets={stampPresets}
+              onSaveStampPreset={onSaveStampPreset}
+              onDeleteStampPreset={onDeleteStampPreset}
+              userEmail={userEmail}
+            />
+          )}
         </div>
       )}
     </div>
