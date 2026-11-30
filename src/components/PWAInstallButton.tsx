@@ -66,14 +66,14 @@ export const PWAInstallButton: React.FC = () => {
               ? 'Install PaperLink on your iPhone or iPad'
               : 'Install PaperLink as a Desktop or Mobile App'
           }
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 hover:border-yellow-400 text-xs font-semibold text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full border border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800/80 text-xs font-semibold text-slate-800 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
         >
           {isIOS ? (
-            <Share className="w-3.5 h-3.5 text-yellow-400" />
+            <Share className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400 shrink-0" />
           ) : (
-            <Download className="w-3.5 h-3.5 text-yellow-400" />
+            <Download className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400 shrink-0" />
           )}
-          <span className="hidden sm:inline">
+          <span className="hidden sm:inline whitespace-nowrap">
             {isInstalling ? 'Installing...' : 'Install App'}
           </span>
         </button>

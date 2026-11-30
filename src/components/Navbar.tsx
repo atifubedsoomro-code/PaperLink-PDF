@@ -587,10 +587,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'Open PaperLink AI assistant'
                   }
                   aria-label="Open PaperLink AI assistant"
-                  className={`relative z-10 inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full backdrop-blur-xl backdrop-saturate-[180%] border text-[11px] sm:text-xs font-bold transition-colors cursor-pointer shrink-0 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 ${
+                  className={`relative z-10 inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
                     activeView === 'studio'
-                      ? 'bg-[var(--pl-cta-via)] dark:bg-yellow-400/20 hover:bg-[var(--pl-cta-from)] border-[var(--pl-cta-border)] dark:border-yellow-400/50 text-[var(--pl-cta-text)] dark:text-yellow-100 shadow-[0_4px_14px_rgba(var(--pl-accent-rgb),0.28)]'
-                      : 'bg-[var(--pl-surface-soft)] dark:bg-yellow-400/[0.14] hover:bg-yellow-400/35 dark:hover:bg-yellow-400/[0.24] border-[var(--pl-cta-border)]/70 dark:border-yellow-400/35 text-zinc-950 dark:text-yellow-100 shadow-[0_4px_14px_rgba(var(--pl-accent-rgb),0.18)]'
+                      ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)] shadow-xs'
+                      : 'bg-white dark:bg-zinc-900 border-slate-200/95 dark:border-zinc-800 text-slate-800 dark:text-zinc-100 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
                   }`}
                 >
                   <Bot className="w-3.5 h-3.5 shrink-0" />
@@ -678,10 +678,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               setMobileSearchOpen((prev) => !prev);
               setMobileMenuOpen(false);
             }}
-            className={`md:hidden p-2 border rounded-full transition-all cursor-pointer shrink-0 shadow-[0_0_14px_-3px_rgba(var(--pl-accent-rgb),0.45)] ${
+            className={`md:hidden w-9 h-9 inline-flex items-center justify-center border rounded-full transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] ${
               mobileSearchOpen
-                ? 'border-[var(--pl-accent)] bg-blue-50 dark:bg-yellow-400/15 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] shadow-[0_0_18px_-2px_rgba(var(--pl-accent-rgb),0.65)]'
-                : 'border-[var(--pl-accent)]/45 bg-[var(--pl-surface)] dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200'
+                ? 'border-[var(--pl-accent)] bg-white dark:bg-zinc-900 text-[var(--pl-accent-text)] dark:text-yellow-400 ring-2 ring-[var(--pl-accent)]/20'
+                : 'border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
             }`}
             aria-label={mobileSearchOpen ? 'Close tool search' : 'Search tools'}
             title="Search tools"
@@ -702,14 +702,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               onFocus={activateGoogleHover}
               onBlur={deactivateGoogleHover}
               aria-label="Sign in with Google to upload documents on your Drive"
-              title="Sign in with Google — To Upload Documents on your Drive"
-              className={`group relative z-20 inline-flex items-center overflow-hidden border transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+              title="Sign in with Google — Save & Sync to your Drive"
+              className={`group relative z-20 inline-flex items-center overflow-hidden border transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-60 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
                 googleBtnHovered || isLoggingIn
-                  ? 'h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl gap-2 bg-[var(--pl-surface)] dark:bg-zinc-900 border-[var(--pl-accent)]/85 dark:border-yellow-400/75 shadow-[0_6px_18px_-4px_rgba(var(--pl-accent-rgb),0.4)]'
-                  : `w-8 h-8 sm:w-9 sm:h-9 justify-center rounded-full bg-[var(--pl-surface)] dark:bg-zinc-900 shadow-xs ${
+                  ? 'h-9 px-3 rounded-full gap-2 bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-700 shadow-[0_4px_14px_-4px_rgba(15,23,42,0.16)]'
+                  : `w-9 h-9 justify-center rounded-full bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ${
                       showMiniRobot && currentStage.kind === 'point-google'
-                        ? 'border-[var(--pl-accent)] ring-2 ring-[var(--pl-accent)]/45 shadow-[0_0_16px_rgba(var(--pl-accent-rgb),0.55)]'
-                        : 'border-slate-300/90 dark:border-zinc-700 hover:border-[var(--pl-accent)]'
+                        ? 'border-[var(--pl-accent)] ring-2 ring-[var(--pl-accent)]/25'
+                        : 'border-slate-200/95 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
                     }`
               }`}
             >
@@ -738,13 +738,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </svg>
 
               {(googleBtnHovered || isLoggingIn) && (
-                <span className="flex flex-col items-start text-left leading-tight whitespace-nowrap pr-0.5">
-                  <span className="text-[11px] font-bold text-zinc-900 dark:text-white font-mono">
-                    {isLoggingIn ? 'Connecting...' : googleTypedLabel}
-                  </span>
-                  <span className="text-[9px] font-medium text-zinc-600 dark:text-zinc-400">
-                    To Upload Documents on your Drive
-                  </span>
+                <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100 whitespace-nowrap pr-0.5">
+                  {isLoggingIn ? 'Connecting...' : googleTypedLabel}
                 </span>
               )}
             </button>
@@ -753,11 +748,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            title="Settings (Studio / Light / Dark themes, text size & tutorial)"
+            title="Settings (Themes, layout, shortcuts & tutorial)"
             aria-label="Workspace settings"
-            className="relative z-20 p-2 text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+            className="group relative z-20 w-9 h-9 inline-flex items-center justify-center text-slate-600 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800/80 border border-slate-200/95 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 rounded-full shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
           </button>
 
           {/* Profile Button (Top-Right Corner) */}
@@ -772,13 +767,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 title={
                   user
                     ? `Signed in (${user.displayName || user.email || 'Account'}) · Open Profile Vault & Logout`
-                    : 'Profile, Biodata, IDs & Signature Vault'
+                    : 'Profile, Biodata, IDs & Presets'
                 }
                 aria-label="Open User Profile Vault"
-                className={`relative z-20 inline-flex items-center justify-center rounded-full transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                className={`relative z-20 w-9 h-9 inline-flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                   user
-                    ? 'w-8 h-8 sm:w-9 sm:h-9 p-0.5 border-2 border-emerald-500 dark:border-emerald-400 ring-2 ring-emerald-500/25 bg-[var(--pl-surface)] dark:bg-zinc-900 shadow-[0_0_12px_-2px_rgba(16,185,129,0.45)] hover:scale-105'
-                    : 'w-8 h-8 sm:w-9 sm:h-9 border border-slate-300/90 dark:border-zinc-700 bg-[var(--pl-surface)] dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:border-[var(--pl-accent)] hover:text-[var(--pl-accent-text)] dark:hover:text-[var(--pl-accent)] shadow-xs'
+                    ? 'border-2 border-emerald-500 dark:border-emerald-400 ring-2 ring-emerald-500/20 ring-offset-1 ring-offset-white dark:ring-offset-zinc-950 bg-white dark:bg-zinc-900 hover:scale-[1.04]'
+                    : 'border border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-slate-300 dark:hover:border-zinc-700 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-800/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
                 }`}
               >
                 {avatarSrc ? (
@@ -789,7 +784,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className="w-full h-full rounded-full object-cover"
                   />
                 ) : user ? (
-                  <span className="w-full h-full rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-extrabold text-xs flex items-center justify-center">
+                  <span className="w-full h-full rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center">
                     {initial}
                   </span>
                 ) : (
@@ -798,7 +793,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {hasSavedProfileData && (
                   <span
                     aria-hidden="true"
-                    className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-950"
+                    className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-950"
                   />
                 )}
               </button>
@@ -809,7 +804,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden p-2 text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white border border-zinc-200 dark:border-zinc-800 rounded-lg bg-zinc-100 dark:bg-zinc-900 cursor-pointer"
+            className="md:hidden w-9 h-9 inline-flex items-center justify-center text-slate-700 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white border border-slate-200/95 dark:border-zinc-800 rounded-full bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] cursor-pointer shrink-0 active:scale-[0.96]"
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
           >

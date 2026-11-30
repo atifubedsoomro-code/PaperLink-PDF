@@ -541,19 +541,21 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
 
   const resultsListNode = (
     <>
-      <div className="px-3 py-2 border-b border-zinc-100 dark:border-zinc-900 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-        <span className="font-medium">
-          {query.trim() ? `Matches for "${query.trim()}"` : 'Quick Jump Tools'}
+      <div className="px-3.5 py-2 border-b border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+        <span className="font-semibold tracking-tight">
+          {query.trim() ? `Results for "${query.trim()}"` : 'Quick Jump'}
         </span>
-        <span className="tabular-nums font-mono">{filteredTools.length}</span>
+        <span className="tabular-nums font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+          {filteredTools.length} {filteredTools.length === 1 ? 'tool' : 'tools'}
+        </span>
       </div>
 
       {filteredTools.length === 0 ? (
-        <div className="px-3 py-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
-          No matching tools found. Try &ldquo;merge&rdquo;, &ldquo;rearrange&rdquo;, &ldquo;word&rdquo;, or &ldquo;bg&rdquo;.
+        <div className="px-4 py-6 text-center text-xs text-slate-500 dark:text-zinc-400">
+          No matching tools. Try &ldquo;merge&rdquo;, &ldquo;letterhead&rdquo;, &ldquo;word&rdquo;, or &ldquo;enhance&rdquo;.
         </div>
       ) : (
-        <div className="max-h-72 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-900/80">
+        <div className="max-h-80 overflow-y-auto p-1.5 space-y-0.5">
           {filteredTools.map((tool, idx) => {
             const Icon = tool.icon;
             const active = idx === highlightIdx;
@@ -565,28 +567,40 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
                 aria-selected={active}
                 onMouseEnter={() => setHighlightIdx(idx)}
                 onClick={() => handlePick(tool)}
-                className={`w-full px-3 py-2.5 text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
+                className={`w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-zinc-100 dark:bg-zinc-900'
-                    : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
+                    ? 'bg-slate-100 dark:bg-zinc-900'
+                    : 'hover:bg-slate-50 dark:hover:bg-zinc-900/60'
                 }`}
               >
-                <span className="w-7 h-7 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex items-center justify-center shrink-0 text-blue-700 dark:text-yellow-400">
+                <span
+                  className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                    active
+                      ? 'border-[var(--pl-accent)]/40 bg-white dark:bg-zinc-950 text-[var(--pl-accent-text)] dark:text-yellow-400 shadow-2xs'
+                      : 'border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-slate-600 dark:text-zinc-300'
+                  }`}
+                >
                   <Icon className="w-3.5 h-3.5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-white truncate">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
                     <span className="truncate">{tool.title}</span>
-                    <span className="text-zinc-400 dark:text-zinc-500 font-normal shrink-0">·</span>
-                    <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0">
+                    <span className="text-slate-300 dark:text-zinc-600 font-normal shrink-0">·</span>
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 shrink-0">
                       {tool.category}
                     </span>
                   </span>
-                  <span className="block text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                  <span className="block text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                     {tool.description}
                   </span>
                 </span>
-                <ArrowRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                <ArrowRight
+                  className={`w-3.5 h-3.5 shrink-0 transition-all ${
+                    active
+                      ? 'text-[var(--pl-accent-text)] dark:text-yellow-400 translate-x-0 opacity-100'
+                      : 'text-slate-300 dark:text-zinc-600 -translate-x-1 opacity-0'
+                  }`}
+                />
               </button>
             );
           })}
@@ -605,34 +619,24 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
           aria-controls="paperlink-tool-search-list"
           aria-label="Search tools"
           title="Search tools (/ or Cmd+K)"
-          className={`group relative w-8 h-8 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center border transition-all duration-200 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+          className={`w-9 h-9 rounded-full inline-flex items-center justify-center border transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
             isOpen
-              ? 'border-[var(--pl-accent)] bg-[var(--pl-surface)] dark:bg-zinc-950 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] shadow-[0_0_20px_-2px_rgba(var(--pl-accent-rgb),0.7),0_0_10px_rgba(var(--pl-glow-rgb),0.38)]'
-              : 'border-[var(--pl-accent)]/60 bg-[var(--pl-surface)] dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:border-[var(--pl-accent)] hover:text-[var(--pl-accent-text)] dark:hover:text-[var(--pl-accent)] shadow-[0_0_15px_-3px_rgba(var(--pl-accent-rgb),0.5),0_0_6px_rgba(var(--pl-glow-rgb),0.26)]'
+              ? 'border-[var(--pl-accent)] bg-white dark:bg-zinc-900 text-[var(--pl-accent-text)] dark:text-yellow-400 ring-2 ring-[var(--pl-accent)]/20 shadow-xs'
+              : 'border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-slate-300 dark:hover:border-zinc-700 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-800/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
           }`}
         >
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute -inset-[2px] rounded-full blur-[5px] transition-opacity duration-300 ${
-              isOpen ? 'opacity-95' : 'opacity-60 group-hover:opacity-90'
-            }`}
-            style={{
-              background:
-                'linear-gradient(125deg, rgba(var(--pl-accent-rgb), 0.58), rgba(var(--pl-glow-rgb), 0.48), rgba(var(--pl-accent-rgb), 0.58))',
-            }}
-          />
-          <Search className="w-4 h-4 relative z-10" />
+          <Search className="w-4 h-4" />
         </button>
 
         {isOpen && (
           <div
             id="paperlink-tool-search-list"
             role="listbox"
-            className="absolute right-0 mt-2.5 w-[330px] sm:w-[370px] rounded-2xl border border-[var(--pl-accent)]/40 bg-white dark:bg-zinc-950 shadow-[0_16px_38px_-10px_rgba(0,0,0,0.38),0_0_24px_-6px_rgba(var(--pl-accent-rgb),0.35)] z-50 overflow-hidden"
+            className="absolute right-0 mt-2.5 w-[340px] sm:w-[400px] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] z-50 overflow-hidden"
           >
-            <div className="p-2.5 border-b border-zinc-100 dark:border-zinc-900 bg-zinc-50/70 dark:bg-zinc-900/50">
-              <div className="relative flex items-center rounded-full">
-                <Search className="w-3.5 h-3.5 absolute left-3 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] pointer-events-none" />
+            <div className="p-2.5 border-b border-slate-100 dark:border-zinc-800/80 bg-slate-50/75 dark:bg-zinc-900/50">
+              <div className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 absolute left-3 text-slate-400 dark:text-zinc-500 pointer-events-none" />
                 <input
                   ref={inputRef}
                   type="text"
@@ -643,8 +647,8 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={handleInputKeyDown}
-                  placeholder="Search PDF, Image, Cover tools..."
-                  className="w-full h-9 pl-8.5 pr-9 rounded-full border border-[var(--pl-accent)]/55 bg-white dark:bg-zinc-950 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:border-[var(--pl-accent)]"
+                  placeholder="Jump to PDF, Office, Cover, or Image tool..."
+                  className="w-full h-9 pl-8.5 pr-12 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-950 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-[var(--pl-accent)] focus:ring-2 focus:ring-[var(--pl-accent)]/20 transition-all"
                 />
                 {query ? (
                   <button
@@ -654,12 +658,12 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
                       inputRef.current?.focus();
                     }}
                     aria-label="Clear search"
-                    className="absolute right-2.5 p-0.5 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-white cursor-pointer"
+                    className="absolute right-2.5 p-0.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <kbd className="inline-flex items-center justify-center px-1.5 h-5 text-[10px] font-mono text-zinc-400 border border-zinc-200 dark:border-zinc-800 rounded-full absolute right-2 pointer-events-none">
+                  <kbd className="inline-flex items-center justify-center px-1.5 h-5 text-[10px] font-mono text-slate-400 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800 rounded-md bg-slate-50 dark:bg-zinc-900 absolute right-2 pointer-events-none">
                     /
                   </kbd>
                 )}
@@ -675,27 +679,8 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
-      <div className="group relative flex items-center rounded-full">
-        {/* Theme-matched rounded ambient glowing light */}
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute -inset-[2px] rounded-full blur-[6px] transition-opacity duration-300 ${
-            isOpen
-              ? 'opacity-90'
-              : 'opacity-55 group-hover:opacity-80'
-          }`}
-          style={{
-            background:
-              'linear-gradient(95deg, rgba(var(--pl-accent-rgb), 0.55), rgba(var(--pl-glow-rgb), 0.45), rgba(var(--pl-accent-rgb), 0.55))',
-          }}
-        />
-        <Search
-          className={`w-3.5 h-3.5 absolute left-3 z-10 pointer-events-none transition-colors ${
-            isOpen
-              ? 'text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)]'
-              : 'text-zinc-500 dark:text-zinc-400 group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-[var(--pl-accent)]'
-          }`}
-        />
+      <div className="relative flex items-center">
+        <Search className="w-4 h-4 absolute left-3.5 z-10 pointer-events-none text-slate-400 dark:text-zinc-500" />
         <input
           ref={inputRef}
           type="text"
@@ -710,8 +695,8 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
             setIsOpen(true);
           }}
           onKeyDown={handleInputKeyDown}
-          placeholder="Search tools..."
-          className="relative z-10 w-full h-9 pl-8.5 pr-11 rounded-full border border-[var(--pl-accent)]/50 dark:border-[var(--pl-accent)]/45 bg-[var(--pl-surface)]/95 dark:bg-zinc-900/95 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 shadow-[0_0_16px_-3px_rgba(var(--pl-accent-rgb),0.4),0_0_6px_rgba(var(--pl-glow-rgb),0.22)] hover:border-[var(--pl-accent)]/75 focus:outline-none focus:border-[var(--pl-accent)] focus:bg-[var(--pl-surface)] dark:focus:bg-zinc-950 focus:shadow-[0_0_22px_-2px_rgba(var(--pl-accent-rgb),0.65),0_0_10px_rgba(var(--pl-glow-rgb),0.35)] transition-all duration-200"
+          placeholder="Search PDF, Cover, Letterhead, or Image tools..."
+          className="relative z-10 w-full h-10 pl-10 pr-10 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-950 focus:border-[var(--pl-accent)] focus:ring-2 focus:ring-[var(--pl-accent)]/20 transition-all duration-150"
         />
         {query ? (
           <button
@@ -721,12 +706,12 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
               inputRef.current?.focus();
             }}
             aria-label="Clear tool search"
-            className="absolute right-2.5 z-10 p-0.5 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-white cursor-pointer"
+            className="absolute right-2.5 z-10 p-1 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         ) : (
-          <kbd className="hidden lg:inline-flex items-center justify-center w-5 h-5 text-[10px] font-mono text-zinc-500 dark:text-zinc-400 border border-[var(--pl-accent)]/35 rounded-full absolute right-2 z-10 pointer-events-none select-none bg-zinc-50/80 dark:bg-zinc-800/80">
+          <kbd className="hidden sm:inline-flex items-center justify-center px-1.5 h-5 text-[10px] font-mono text-slate-400 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-950 absolute right-2.5 z-10 pointer-events-none select-none">
             /
           </kbd>
         )}
@@ -736,7 +721,7 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
         <div
           id="paperlink-tool-search-list"
           role="listbox"
-          className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-full sm:w-[360px] rounded-2xl border border-[var(--pl-accent)]/35 bg-white dark:bg-zinc-950 shadow-[0_14px_34px_-10px_rgba(0,0,0,0.35),0_0_20px_-6px_rgba(var(--pl-accent-rgb),0.3)] z-50 overflow-hidden"
+          className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-full sm:w-[380px] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] z-50 overflow-hidden"
         >
           {resultsListNode}
         </div>

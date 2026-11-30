@@ -29,7 +29,6 @@ import {
   Scissors,
   ShieldCheck,
   Sliders,
-  Sparkles,
   Table2,
   Droplets,
   EyeOff,
@@ -46,7 +45,7 @@ import { ImageToolTab } from './ImageToolsPanel';
 import { FeedbackSection } from './FeedbackSection';
 import { NeonGlowMode } from './SettingsModal';
 import { LiquidCrystalButton, LiquidCrystalCard } from './LiquidCrystal';
-import { TypewriterButton } from './TypewriterButton';
+import { HeroLauncherCards } from './HeroLauncherCards';
 import { MiniAiRobot } from './MiniAiRobot';
 import { PaperLinkLogo } from './PaperLinkLogo';
 
@@ -100,7 +99,7 @@ const MARKETING_SCENES: MarketingScene[] = [
   },
   {
     id: 'offline-suite',
-    tabLabel: '32 Offline Tools',
+    tabLabel: '35 Offline Tools',
     headline: 'Complete PDF, Office & Image Studio in One Place',
     subline: 'Convert Word, PPT, Excel, merge, compress, remove image backgrounds, and sign documents locally with private client-side speed.',
     ctaLabel: 'Explore All Tools',
@@ -212,45 +211,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="font-extrabold tracking-tight text-zinc-950 dark:text-white leading-[1.08] mb-4"
                 style={{ fontSize: 'clamp(2.1rem, 3.8vw, 3.35rem)', textWrap: 'balance' }}
               >
-                One Unified Workspace to Create, Edit &amp; Manage All Your Documents.
+                One Unified{' '}
+                <span className="inline-block text-[1.18em] font-black tracking-tight align-baseline px-0.5 led-rainbow-text">
+                  Workspace
+                </span>{' '}
+                to Create, Edit &amp; Manage All Your Documents.
               </h1>
 
-              <p className="text-base text-zinc-700 dark:text-zinc-400 leading-relaxed max-w-xl mb-7">
-                Attach a scannable Google Drive QR cover — or switch on{' '}
-                <strong className="text-zinc-950 dark:text-white font-semibold">Clean Cover Only</strong> to export offline in seconds. Plus {PDF_OFFICE_TOOLS.length + DESIGNER_IMAGE_TOOLS.length} browser-private tools for PDFs, Office files, and images.
+              <p className="text-[15px] text-zinc-700 dark:text-zinc-400 leading-relaxed max-w-xl mb-6">
+                Create QR-linked Drive covers or offline{' '}
+                <strong className="text-zinc-950 dark:text-white font-semibold">Clean Covers</strong>, build{' '}
+                <strong className="text-zinc-950 dark:text-white font-semibold">Company Letterheads</strong>, and use{' '}
+                <strong className="text-zinc-950 dark:text-white font-semibold">
+                  {PDF_OFFICE_TOOLS.length + DESIGNER_IMAGE_TOOLS.length} browser-private tools
+                </strong>{' '}
+                for PDF editing, Word/PPT/Excel conversions, AI page auto-scanning, custom stamps, Vector &amp; Photo HD enhancement, AI background removal, batch export, ID profiles, and cloud Drive sync.
               </p>
 
-              {/* Primary CTA + Always-Visible Quick Launchers */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <LiquidCrystalButton
-                  variant="primary"
-                  onClick={() => onNavigate('studio')}
-                  className="px-6 py-3.5 rounded-xl text-sm whitespace-nowrap shrink-0"
-                >
-                  <span>Start Cover Studio</span>
-                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-                </LiquidCrystalButton>
-
-                <TypewriterButton
-                  variant="secondary"
-                  size="lg"
-                  alwaysExpanded
-                  onClick={() => onOpenPdfTool('pdf-edit')}
-                  icon={<Edit3 className="w-4 h-4" />}
-                  text="PDF & Office"
-                  className="whitespace-nowrap shrink-0"
-                />
-
-                <TypewriterButton
-                  variant="dark"
-                  size="lg"
-                  alwaysExpanded
-                  onClick={() => onOpenImageTool('bg-remove')}
-                  icon={<Sparkles className="w-4 h-4 text-amber-700 dark:text-yellow-400" />}
-                  text="Image Studio"
-                  className="whitespace-nowrap shrink-0"
-                />
-              </div>
+              {/* Primary Rounded-Square Infographic Launchers */}
+              <HeroLauncherCards
+                onOpenCoverStudio={() => onNavigate('studio')}
+                onOpenPdfOffice={() => onOpenPdfTool('pdf-edit')}
+                onOpenImageTools={() => onOpenImageTool('bg-remove')}
+              />
 
               <div className="mt-8 pt-5 border-t border-zinc-200 dark:border-zinc-800/80 flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs text-zinc-700 dark:text-zinc-400">
                 <span className="inline-flex items-center gap-1.5 font-medium">
@@ -521,7 +504,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                               />
                               <div className="space-y-1 text-slate-50">
                                 <p className="text-xs font-mono font-bold text-sky-300">
-                                  32 Local Browser Tools
+                                  {PDF_OFFICE_TOOLS.length + DESIGNER_IMAGE_TOOLS.length} Local Browser Tools
                                 </p>
                                 <p className="text-sm font-extrabold">Zero Upload Latency</p>
                                 <p className="text-[11px] text-slate-200 max-w-[200px]">
