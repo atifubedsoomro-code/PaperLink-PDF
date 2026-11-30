@@ -325,16 +325,17 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
   // =========================================================
   if (mode === 'watermark-remove') {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
               <Eraser className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
-              <span>Image Watermark Remover</span>
+              <span>Watermark Remover</span>
             </h2>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-              Paint over text watermarks, corner logos, or date stamps — smart pixel inpainting heals the backdrop seamlessly.
-            </p>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+              <ShieldCheck className="w-3 h-3" />
+              <span>Local</span>
+            </span>
           </div>
 
           <input
@@ -349,21 +350,37 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
             }}
           />
 
-          <button
-            type="button"
-            onClick={() => wmInputRef.current?.click()}
-            className="w-full p-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-center cursor-pointer transition-colors"
-          >
-            <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
-            <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-              {wmFile ? wmFile.name : 'Upload Image with Watermark'}
-            </p>
-            <p className="text-[11px] text-zinc-500">
-              {wmFile ? `${wmDims.w}×${wmDims.h}px` : 'PNG, JPG, WebP, or BMP'}
-            </p>
-          </button>
+          {wmFile ? (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
+              <div className="flex items-center gap-2 min-w-0">
+                <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">{wmFile.name}</span>
+                <span className="text-[11px] font-mono text-zinc-500 shrink-0 tabular-nums">
+                  {wmDims.w}×{wmDims.h}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => wmInputRef.current?.click()}
+                className="text-[11px] font-semibold text-amber-600 dark:text-yellow-400 hover:underline cursor-pointer shrink-0"
+              >
+                Replace
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => wmInputRef.current?.click()}
+              className="w-full p-3.5 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-center cursor-pointer transition-colors"
+            >
+              <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
+              <p className="text-xs font-bold text-zinc-900 dark:text-white">
+                Upload Image with Watermark
+              </p>
+            </button>
+          )}
 
-          <div className="space-y-3 text-xs">
+          <div className="space-y-2.5 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -469,7 +486,7 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
             type="button"
             disabled={!wmFile || !hasMaskStrokes || isWorking}
             onClick={handleRunWatermarkRemove}
-            className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
           >
             {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eraser className="w-4 h-4" />}
             <span>Erase Masked Watermark</span>
@@ -508,10 +525,10 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
         </div>
 
         {/* Interactive Mask Painting Stage + Result Preview */}
-        <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+        <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-              {wmResult ? 'Result Comparison (Original vs Cleaned)' : 'Paint or Box Over the Watermark'}
+              {wmResult ? 'Result (Original vs Cleaned)' : 'Paint or Box Over Watermark'}
             </h3>
             {wmOrigUrl && (
               <div className="flex items-center gap-1.5">
@@ -541,15 +558,11 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
           {!wmOrigUrl ? (
             <div
               onClick={() => wmInputRef.current?.click()}
-              className="min-h-[340px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+              className="min-h-[220px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
             >
-              <Eraser className="w-9 h-9 text-zinc-400 dark:text-zinc-600 mb-2" />
-              <p className="text-xs text-zinc-500 max-w-sm">
-                Upload any photo, certificate, or product shot, paint over unwanted text or watermarks, and heal cleanly offline.
-              </p>
-              <p className="mt-2.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Runs completely inside your browser canvas.</span>
+              <Eraser className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+              <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                Upload an image and paint over the watermark to erase it
               </p>
             </div>
           ) : (
@@ -664,16 +677,17 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
   // =========================================================
   if (mode === 'blur-redact') {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
               <EyeOff className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
-              <span>Privacy Blur, Pixelate &amp; Redact</span>
+              <span>Privacy Blur &amp; Redact</span>
             </h2>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-              Drag rectangles over sensitive info (faces, phone numbers, receipts, IDs) to blur, pixelate, or blackout permanently.
-            </p>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+              <ShieldCheck className="w-3 h-3" />
+              <span>Local</span>
+            </span>
           </div>
 
           <input
@@ -688,18 +702,32 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
             }}
           />
 
-          <button
-            type="button"
-            onClick={() => brInputRef.current?.click()}
-            className="w-full p-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-center cursor-pointer transition-colors"
-          >
-            <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
-            <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-              {brFile ? brFile.name : 'Select Screenshot or Photo'}
-            </p>
-          </button>
+          {brFile ? (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
+              <div className="flex items-center gap-2 min-w-0">
+                <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">{brFile.name}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => brInputRef.current?.click()}
+                className="text-[11px] font-semibold text-amber-600 dark:text-yellow-400 hover:underline cursor-pointer shrink-0"
+              >
+                Replace
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => brInputRef.current?.click()}
+              className="w-full p-3.5 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-center cursor-pointer transition-colors"
+            >
+              <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
+              <p className="text-xs font-bold text-zinc-900 dark:text-white">Select Screenshot or Photo</p>
+            </button>
+          )}
 
-          <div className="space-y-3 text-xs">
+          <div className="space-y-2.5 text-xs">
             <div className="grid grid-cols-3 gap-1.5">
               {[
                 { id: 'blur' as const, label: 'Blur' },
@@ -770,7 +798,7 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
             type="button"
             disabled={!brFile || brRegions.length === 0 || isWorking}
             onClick={handleRunBlurRedact}
-            className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
           >
             {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <EyeOff className="w-4 h-4" />}
             <span>Apply Redaction ({brRegions.length} Zone{brRegions.length === 1 ? '' : 's'})</span>
@@ -808,7 +836,7 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
           )}
         </div>
 
-        <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+        <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
               Drag Boxes Over Sensitive Areas
@@ -844,11 +872,11 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
           {!brOrigUrl ? (
             <div
               onClick={() => brInputRef.current?.click()}
-              className="min-h-[340px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+              className="min-h-[220px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
             >
-              <EyeOff className="w-9 h-9 text-zinc-400 dark:text-zinc-600 mb-2" />
-              <p className="text-xs text-zinc-500 max-w-sm">
-                Upload a photo or screenshot to hide personal details with permanent blur, pixelation, or solid black bars.
+              <EyeOff className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+              <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                Upload a photo to drag blur, pixelate, or solid redact boxes
               </p>
             </div>
           ) : (
@@ -951,16 +979,17 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
   // RENDER MODE 3: PHOTO GRID & ID CARD FRONT/BACK JOINER
   // =========================================================
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
-        <div>
-          <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
             <LayoutGrid className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
-            <span>Photo Grid &amp; ID Front/Back Joiner</span>
+            <span>Photo Grid &amp; ID Joiner</span>
           </h2>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-            Combine ID card front + back photos side-by-side, build stacked comparison sheets, or assemble crisp 2×2 and 3×2 grids.
-          </p>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+            <ShieldCheck className="w-3 h-3" />
+            <span>Local</span>
+          </span>
         </div>
 
         <input
@@ -978,11 +1007,11 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
         <button
           type="button"
           onClick={() => gridInputRef.current?.click()}
-          className="w-full p-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-center cursor-pointer transition-colors"
+          className="w-full p-3 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-center cursor-pointer transition-colors"
         >
-          <Plus className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
+          <Plus className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-0.5" />
           <p className="text-xs font-bold text-zinc-900 dark:text-white">
-            Add 2 to 6 Photos ({gridFiles.length} added)
+            Add 2–6 Photos ({gridFiles.length} added)
           </p>
         </button>
 
@@ -1126,14 +1155,14 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
           type="button"
           disabled={gridFiles.length === 0 || isWorking}
           onClick={handleRunGridCollage}
-          className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+          className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
         >
           {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <LayoutGrid className="w-4 h-4" />}
           <span>Generate Photo Grid</span>
         </button>
       </div>
 
-      <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+      <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
             Combined Sheet Preview
@@ -1170,11 +1199,11 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
         ) : (
           <div
             onClick={() => gridInputRef.current?.click()}
-            className="min-h-[340px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+            className="min-h-[220px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
           >
-            <LayoutGrid className="w-9 h-9 text-zinc-400 dark:text-zinc-600 mb-2" />
-            <p className="text-xs text-zinc-500 max-w-sm">
-              Upload 2 or more images on the left to combine ID fronts &amp; backs or create crisp photo grids.
+            <LayoutGrid className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+            <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              Upload 2+ images to combine IDs or photo grids
             </p>
           </div>
         )}

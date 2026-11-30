@@ -23,6 +23,54 @@ export type CoverDraggableKey =
   | 'qrBlock'
   | 'signature';
 
+export type CoverSelectableKey =
+  | CoverDraggableKey
+  | 'bannerImage'
+  | `stamp:${string}`;
+
+export type CoverLayoutStyle =
+  | 'monolith-split'
+  | 'magazine-masthead'
+  | 'bauhaus-blocks'
+  | 'executive-dossier'
+  | 'nordic-gallery'
+  | 'obsidian-nocturne'
+  | 'diagonal-wedge'
+  | 'academic-monograph'
+  | 'crimson-ribbon'
+  | 'cad-blueprint'
+  | 'spine-archive'
+  | 'framed-hero-card'
+  | 'neo-brutalist'
+  | 'duplex-horizon'
+  | 'saas-pill-modern'
+  | 'royal-charter'
+  | 'column-ledger'
+  | 'botanical-curves'
+  | 'cyber-terminal'
+  | 'terracotta-arch'
+  | 'centered-classic'
+  | 'ink-minimal-noir'
+  // Legacy layout keys supported gracefully for existing saved drafts/presets
+  | 'banner-top'
+  | 'split-vertical'
+  | 'minimal-frame'
+  | 'full-overlay'
+  | 'geometric-grid'
+  | 'bottom-accent'
+  | 'card-centered'
+  | 'bordered-formal'
+  | 'plain'
+  | 'plain-rule'
+  | 'plain-left-bar'
+  | 'plain-centered'
+  | 'ribbon-crest'
+  | 'diagonal-accent'
+  | 'split-cover'
+  | 'certificate-frame'
+  | 'executive-memo'
+  | 'full-bleed-hero';
+
 export interface CoverTheme {
   id: string;
   name: string;
@@ -44,27 +92,7 @@ export interface CoverTheme {
   backgroundColor: string;
   defaultFont: FontStyle;
   defaultImage: string;
-  layoutStyle:
-    | 'banner-top'
-    | 'split-vertical'
-    | 'minimal-frame'
-    | 'full-overlay'
-    | 'geometric-grid'
-    | 'bottom-accent'
-    | 'card-centered'
-    | 'bordered-formal'
-    // Picture-free layouts
-    | 'plain'
-    | 'plain-rule'
-    | 'plain-left-bar'
-    | 'plain-centered'
-    // Expanded architectural & official templates
-    | 'ribbon-crest'
-    | 'diagonal-accent'
-    | 'split-cover'
-    | 'certificate-frame'
-    | 'executive-memo'
-    | 'full-bleed-hero';
+  layoutStyle: CoverLayoutStyle;
   /** Dark background theme: light title and body text */
   isDark?: boolean;
 }
@@ -81,6 +109,7 @@ export interface CoverData {
   imageUrl: string;
   logoUrl?: string;
   logoSize?: 'small' | 'medium' | 'large';
+  logoScalePx?: number;
   logoPosition?: 'top-left' | 'top-center' | 'top-right' | 'qr-center';
   themeId: string;
   primaryColor: string;
@@ -91,9 +120,12 @@ export interface CoverData {
   backgroundImageUrl?: string;
   backgroundImageOpacity?: number;
   backgroundImageStyle?: 'banner' | 'full' | 'frame';
+  bannerHeightPx?: number;
   font: FontStyle;
   paperSize: PaperSize;
   qrPosition: QRPosition;
+  qrSizePx?: number;
+  qrCtaFontSize?: number;
   qrColor: string;
   qrBgColor: string;
   showLogoInQR: boolean;
@@ -103,6 +135,12 @@ export interface CoverData {
   titleFontSize?: number;
   subtitleFontSize?: number;
   summaryFontSize?: number;
+  titleAreaWidthPct?: number;
+  summaryAreaWidthPct?: number;
+  summaryLineHeight?: number;
+  metaFontSize?: number;
+  metaAreaWidthPct?: number;
+  headerMetaFontSize?: number;
   aiAnalyzedCategory?: string;
   titleBold?: boolean;
   titleItalic?: boolean;
@@ -123,6 +161,7 @@ export interface CoverData {
   /** Optional saved signature drawn directly onto the cover */
   signatureUrl?: string;
   signatureLabel?: string;
+  signatureScalePx?: number;
   /** Optional dynamic QR verification metadata printed on cover footer */
   version?: string;
   showSyncTimestamp?: boolean;
@@ -188,6 +227,8 @@ export interface AppliedPdfStamp {
   opacity: number;
   rotationDeg: number;
   pageScope: PdfStampPageScope;
+  customX?: number;
+  customY?: number;
 }
 
 export interface UserBiodataPreset {

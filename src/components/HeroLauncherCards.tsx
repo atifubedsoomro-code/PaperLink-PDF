@@ -21,7 +21,7 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         whileHover={{ y: -5 }}
         whileTap={{ scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-        className="group relative flex flex-col items-center justify-between text-center rounded-2xl border-2 border-zinc-900/85 dark:border-zinc-700 bg-white dark:bg-zinc-900/95 p-3.5 sm:aspect-square hover:border-[var(--pl-accent)] dark:hover:border-yellow-400 hover:shadow-[0_16px_30px_-10px_rgba(var(--pl-accent-rgb),0.36)] transition-[border-color,box-shadow] duration-200 cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+        className="group relative flex flex-col items-center justify-between text-center rounded-2xl border-2 border-zinc-900/85 dark:border-zinc-700 bg-white dark:bg-zinc-900/95 p-3 sm:aspect-square hover:border-[var(--pl-accent)] dark:hover:border-yellow-400 hover:shadow-[0_16px_30px_-10px_rgba(var(--pl-accent-rgb),0.36)] transition-[border-color,box-shadow] duration-200 cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
       >
         {/* Subtle animated hover gloss */}
         <span
@@ -115,7 +115,7 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         </div>
 
         <div className="relative z-10 w-full space-y-0.5 pt-1">
-          <h3 className="text-[13.5px] sm:text-sm font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-yellow-400 transition-colors whitespace-nowrap">
+          <h3 className="text-[12.5px] xl:text-[13.5px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-yellow-400 transition-colors whitespace-nowrap">
             Cover Studio
           </h3>
           <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-tight line-clamp-2">
@@ -131,7 +131,7 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         whileHover={{ y: -5 }}
         whileTap={{ scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-        className="group relative flex flex-col items-center justify-between text-center rounded-2xl border-2 border-zinc-900/85 dark:border-zinc-700 bg-white dark:bg-zinc-900/95 p-3.5 sm:aspect-square hover:border-[var(--pl-accent)] dark:hover:border-yellow-400 hover:shadow-[0_16px_30px_-10px_rgba(var(--pl-accent-rgb),0.36)] transition-[border-color,box-shadow] duration-200 cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+        className="group relative flex flex-col items-center justify-between text-center rounded-2xl border-2 border-zinc-900/85 dark:border-zinc-700 bg-white dark:bg-zinc-900/95 p-3 sm:aspect-square hover:border-[var(--pl-accent)] dark:hover:border-yellow-400 hover:shadow-[0_16px_30px_-10px_rgba(var(--pl-accent-rgb),0.36)] transition-[border-color,box-shadow] duration-200 cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
       >
         <span
           aria-hidden="true"
@@ -211,7 +211,7 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         </div>
 
         <div className="relative z-10 w-full space-y-0.5 pt-1">
-          <h3 className="text-[13.5px] sm:text-sm font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-yellow-400 transition-colors whitespace-nowrap">
+          <h3 className="text-[12.5px] xl:text-[13.5px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-yellow-400 transition-colors whitespace-nowrap">
             PDF &amp; Office
           </h3>
           <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-tight line-clamp-2">
@@ -227,7 +227,7 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         whileHover={{ y: -5 }}
         whileTap={{ scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-        className="group relative flex flex-col items-center justify-between text-center rounded-2xl border-2 border-zinc-900/85 dark:border-zinc-700 bg-white dark:bg-zinc-900/95 p-3.5 sm:aspect-square hover:border-[var(--pl-accent)] dark:hover:border-yellow-400 hover:shadow-[0_16px_30px_-10px_rgba(var(--pl-accent-rgb),0.36)] transition-[border-color,box-shadow] duration-200 cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+        className="group relative flex flex-col items-center justify-between text-center rounded-2xl border-2 border-zinc-900/85 dark:border-zinc-700 bg-white dark:bg-zinc-900/95 p-3 sm:aspect-square hover:border-[var(--pl-accent)] dark:hover:border-yellow-400 hover:shadow-[0_16px_30px_-10px_rgba(var(--pl-accent-rgb),0.36)] transition-[border-color,box-shadow] duration-200 cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
       >
         <span
           aria-hidden="true"
@@ -302,7 +302,7 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         </div>
 
         <div className="relative z-10 w-full space-y-0.5 pt-1">
-          <h3 className="text-[13px] sm:text-sm font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-yellow-400 transition-colors whitespace-nowrap">
+          <h3 className="text-[12px] sm:text-[12px] xl:text-[13px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-yellow-400 transition-colors whitespace-nowrap">
             Image &amp; Video Tools
           </h3>
           <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-tight line-clamp-2">

@@ -3,9 +3,11 @@ import fontkit from '@pdf-lib/fontkit';
 import { AppliedPdfStamp, CoverData, CoverDraggableKey, FontStyle, PdfStampPlacement } from '../types';
 import { COVER_THEMES } from '../constants/themes';
 import {
+  computeCoverRenderSignature,
   getCoverFontCssFamily,
-  hasBannerHeaderLayout,
-  isCenteredCoverLayout,
+  getTemplateGeometry,
+  normalizeLayoutStyle,
+  NormalizedCoverLayout,
   parseSummaryLines,
   resolveEffectiveColors,
 } from '../utils/coverFormatting';
@@ -157,6 +159,7 @@ function renderRichTextBlockToPng(options: {
   fontWeight: number;
   italic?: boolean;
   underline?: boolean;
+  uppercase?: boolean;
   fontFamily: string;
   colorHex: string;
   opacity?: number;
@@ -164,6 +167,7 @@ function renderRichTextBlockToPng(options: {
 }): MeasuredCanvasBlock | null {
   if (typeof document === 'undefined' || !options.text) return null;
 
+  const contentText = options.uppercase ? options.text.toUpperCase() : options.text;
   const canvas = document.createElement('canvas');
   const measureCtx = canvas.getContext('2d');
   if (!measureCtx) return null;
@@ -171,14 +175,20 @@ function renderRichTextBlockToPng(options: {
   const fontPrefix = `${options.italic ? 'italic ' : ''}${options.fontWeight} ${options.fontSize}px ${options.fontFamily}`;
   measureCtx.font = fontPrefix;
 
-  const lines = wrapLinesWithCanvasCtx(measureCtx, options.text, Math.max(20, options.maxWidth));
+  const lines = wrapLinesWithCanvasCtx(measureCtx, contentText, Math.max(16, options.maxWidth));
   if (lines.length === 0) return null;
+
+  const metrics = measureCtx.measureText('Hg');
+  const ascent = metrics.fontBoundingBoxAscent ?? options.fontSize * 0.78;
+  const descent = metrics.fontBoundingBoxDescent ?? options.fontSize * 0.22;
+  const halfLeading = Math.max(0, (options.lineHeight - (ascent + descent)) / 2);
+  const firstBaselineY = halfLeading + ascent;
 
   const scale = 3.5;
   const blockW = Math.max(12, Math.ceil(options.maxWidth));
   const blockH = Math.max(
     12,
-    Math.ceil(lines.length * options.lineHeight + options.fontSize * 0.35)
+    Math.ceil(lines.length * options.lineHeight + Math.max(2, options.fontSize * 0.14))
   );
 
   canvas.width = Math.ceil(blockW * scale);
@@ -197,7 +207,7 @@ function renderRichTextBlockToPng(options: {
     if (!line) return;
     const isRtl = HAS_RTL_RE.test(line);
     ctx.direction = isRtl ? 'rtl' : 'ltr';
-    const baselineY = options.fontSize * 0.92 + idx * options.lineHeight;
+    const baselineY = firstBaselineY + idx * options.lineHeight;
     let drawX = 0;
     if (options.align === 'center') {
       ctx.textAlign = 'center';
@@ -213,7 +223,7 @@ function renderRichTextBlockToPng(options: {
 
     if (options.underline) {
       const measuredW = Math.min(blockW, ctx.measureText(line).width);
-      const uY = baselineY + Math.max(1.2, options.fontSize * 0.12);
+      const uY = baselineY + Math.max(1.2, options.fontSize * 0.14);
       const uStart =
         options.align === 'center'
           ? (blockW - measuredW) / 2
@@ -260,6 +270,12 @@ function renderSummaryBlockToPng(options: {
 
   const normalFont = `${options.italic ? 'italic ' : ''}${options.fontWeight} ${options.fontSize}px ${options.fontFamily}`;
   const boldMarkerFont = `${options.italic ? 'italic ' : ''}700 ${options.fontSize}px ${options.fontFamily}`;
+  measureCtx.font = normalFont;
+  const metrics = measureCtx.measureText('Hg');
+  const ascent = metrics.fontBoundingBoxAscent ?? options.fontSize * 0.78;
+  const descent = metrics.fontBoundingBoxDescent ?? options.fontSize * 0.22;
+  const halfLeading = Math.max(0, (options.lineHeight - (ascent + descent)) / 2);
+
   const blockW = Math.max(20, Math.ceil(options.maxWidth));
   const blankGap = 6 * options.scalePt;
   const lineGap = 3 * options.scalePt;
@@ -287,7 +303,7 @@ function renderSummaryBlockToPng(options: {
     const indentX = options.centered ? 0 : item.indentLevel * indentUnit;
     measureCtx.font = boldMarkerFont;
     const markerW = item.marker ? measureCtx.measureText(item.marker).width + markerGap : 0;
-    const availW = Math.max(40, blockW - indentX - markerW);
+    const availW = Math.max(36, blockW - indentX - markerW);
 
     measureCtx.font = normalFont;
     const wrapped = wrapLinesWithCanvasCtx(measureCtx, item.text, availW);
@@ -307,7 +323,7 @@ function renderSummaryBlockToPng(options: {
 
   if (rows.length === 0) return null;
 
-  const blockH = Math.max(12, Math.ceil(curY + options.fontSize * 0.3));
+  const blockH = Math.max(12, Math.ceil(curY + options.fontSize * 0.25));
   const dpr = 3.5;
   canvas.width = Math.ceil(blockW * dpr);
   canvas.height = Math.ceil(blockH * dpr);
@@ -318,7 +334,7 @@ function renderSummaryBlockToPng(options: {
   ctx.textBaseline = 'alphabetic';
 
   for (const row of rows) {
-    const firstBaselineY = row.y + options.fontSize * 0.95;
+    const firstBaselineY = row.y + halfLeading + ascent;
     let totalVisualW = 0;
     if (options.centered && row.wrappedLines.length === 1) {
       ctx.font = normalFont;
@@ -363,7 +379,7 @@ function renderSummaryBlockToPng(options: {
 
       if (options.underline) {
         const w = Math.min(blockW, ctx.measureText(line).width);
-        const uY = baselineY + Math.max(1, options.fontSize * 0.12);
+        const uY = baselineY + Math.max(1, options.fontSize * 0.14);
         const uStart =
           options.centered && !row.marker
             ? (blockW - w) / 2
@@ -458,7 +474,7 @@ async function renderCroppedCoverImageBytes(
   url: string,
   targetWidthPt: number,
   targetHeightPt: number,
-  options: { withBannerScrim?: boolean; imageOpacity?: number } = {}
+  options: { withBannerScrim?: boolean; imageOpacity?: number; radiusPt?: number } = {}
 ): Promise<{ bytes: Uint8Array; format: 'png' | 'jpg' } | null> {
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -469,7 +485,7 @@ async function renderCroppedCoverImageBytes(
       el.src = url;
     });
 
-    const dpiScale = 2;
+    const dpiScale = 2.5;
     const canvasW = Math.max(1, Math.round(targetWidthPt * dpiScale));
     const canvasH = Math.max(1, Math.round(targetHeightPt * dpiScale));
     const canvas = document.createElement('canvas');
@@ -481,6 +497,23 @@ async function renderCroppedCoverImageBytes(
     const naturalW = img.naturalWidth || img.width;
     const naturalH = img.naturalHeight || img.height;
     if (!naturalW || !naturalH) return await fetchImageBytes(url);
+
+    const radiusPx = Math.max(0, (options.radiusPt || 0) * dpiScale);
+    if (radiusPx > 0) {
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(0, 0, canvasW, canvasH, radiusPx);
+      } else {
+        const r = Math.min(radiusPx, canvasW / 2, canvasH / 2);
+        ctx.moveTo(r, 0);
+        ctx.arcTo(canvasW, 0, canvasW, canvasH, r);
+        ctx.arcTo(canvasW, canvasH, 0, canvasH, r);
+        ctx.arcTo(0, canvasH, 0, 0, r);
+        ctx.arcTo(0, 0, canvasW, 0, r);
+        ctx.closePath();
+      }
+      ctx.clip();
+    }
 
     const coverScale = Math.max(canvasW / naturalW, canvasH / naturalH);
     const drawW = naturalW * coverScale;
@@ -499,17 +532,406 @@ async function renderCroppedCoverImageBytes(
       const grad = ctx.createLinearGradient(0, canvasH, 0, 0);
       grad.addColorStop(0, 'rgba(0,0,0,0.70)');
       grad.addColorStop(0.5, 'rgba(0,0,0,0.0)');
-      grad.addColorStop(1, 'rgba(0,0,0,0.32)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.28)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvasW, canvasH);
     }
 
-    const mime = options.withBannerScrim ? 'image/jpeg' : 'image/png';
-    const dataUrl = canvas.toDataURL(mime, 0.92);
+    const mime = options.radiusPt || !options.withBannerScrim ? 'image/png' : 'image/jpeg';
+    const dataUrl = canvas.toDataURL(mime, 0.94);
     return { bytes: dataUrlToUint8Array(dataUrl), format: mime === 'image/png' ? 'png' : 'jpg' };
   } catch {
     return await fetchImageBytes(url);
   }
+}
+
+async function renderRoundedBoxPngBytes(
+  widthPt: number,
+  heightPt: number,
+  radiusPt: number,
+  fillCss: string,
+  borderCss?: string,
+  borderWidthPt = 1
+): Promise<Uint8Array | null> {
+  if (typeof document === 'undefined') return null;
+  const dpi = 3.5;
+  const cw = Math.max(8, Math.round(widthPt * dpi));
+  const ch = Math.max(8, Math.round(heightPt * dpi));
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.scale(dpi, dpi);
+  const bw = borderCss ? borderWidthPt : 0;
+  const x = bw / 2;
+  const y = bw / 2;
+  const w = Math.max(1, widthPt - bw);
+  const h = Math.max(1, heightPt - bw);
+  const r = Math.max(0, Math.min(radiusPt, w / 2, h / 2));
+
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  ctx.fillStyle = fillCss;
+  ctx.fill();
+  if (borderCss) {
+    ctx.strokeStyle = borderCss;
+    ctx.lineWidth = bw;
+    ctx.stroke();
+  }
+  return dataUrlToUint8Array(canvas.toDataURL('image/png'));
+}
+
+async function rasterizeDomSvgChromeToPng(
+  svgEl: SVGSVGElement,
+  targetW: number,
+  targetH: number
+): Promise<Uint8Array | null> {
+  if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined') return null;
+  try {
+    const clone = svgEl.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const serialized = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = (err) => reject(err);
+        el.src = url;
+      });
+      const dpi = 3.5;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(targetW * dpi));
+      canvas.height = Math.max(1, Math.round(targetH * dprOrScale(dpi)));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return dataUrlToUint8Array(canvas.toDataURL('image/png'));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch (err) {
+    console.warn('SVG chrome rasterization failed, using vector/canvas fallback:', err);
+    return null;
+  }
+}
+
+function dprOrScale(n: number): number {
+  return n;
+}
+
+/**
+ * High-DPI Canvas fallback renderer for all 22 architectural templates when DOM element is not mounted.
+ */
+function renderFallbackChromePngBytes(
+  norm: NormalizedCoverLayout,
+  paperH500: number,
+  targetW: number,
+  targetH: number,
+  primary: string,
+  accent: string,
+  isDark: boolean,
+  bannerHeightPx?: number
+): Uint8Array | null {
+  if (typeof document === 'undefined') return null;
+  const dpi = 3.5;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(targetW * dpi));
+  canvas.height = Math.max(1, Math.round(targetH * dpi));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const scaleTo500 = canvas.width / PREVIEW_PAPER_W;
+  ctx.scale(scaleTo500, canvas.height / paperH500);
+
+  switch (norm) {
+    case 'monolith-split':
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, 0, 144, paperH500);
+      ctx.fillStyle = accent;
+      ctx.fillRect(144, 0, 6, paperH500);
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(28, 48);
+      ctx.lineTo(116, 48);
+      ctx.stroke();
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(44, paperH500 - 54, 14, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'magazine-masthead':
+      ctx.fillStyle = primary;
+      ctx.fillRect(44, 28, 412, 4);
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(44, 35, 412, 1.2);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = accent;
+      ctx.fillRect(206, 44, 88, 16);
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(44, 70);
+      ctx.lineTo(456, 70);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(44, paperH500 - 26);
+      ctx.lineTo(456, paperH500 - 26);
+      ctx.stroke();
+      break;
+    case 'bauhaus-blocks':
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, 0, 210, 86);
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(420, 48, 68, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(16, 138, 18, 58);
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, paperH500 - 18, 500, 18);
+      ctx.fillStyle = accent;
+      ctx.fillRect(340, paperH500 - 18, 160, 18);
+      break;
+    case 'executive-dossier': {
+      const h = bannerHeightPx ?? 168;
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, 0, 500, h);
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, h, 500, 5);
+      ctx.fillRect(42, paperH500 - 25, 416, 2);
+      break;
+    }
+    case 'nordic-gallery':
+      ctx.strokeStyle = primary;
+      ctx.globalAlpha = 0.14;
+      ctx.strokeRect(24, 24, 452, paperH500 - 48);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      [[24, 24], [476, 24], [24, paperH500 - 24], [476, paperH500 - 24]].forEach(([cx, cy]) => {
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, cy);
+        ctx.lineTo(cx + 8, cy);
+        ctx.moveTo(cx, cy - 8);
+        ctx.lineTo(cx, cy + 8);
+        ctx.stroke();
+      });
+      ctx.fillStyle = accent;
+      ctx.fillRect(24, 110, 6, 44);
+      break;
+    case 'obsidian-nocturne':
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.32;
+      ctx.strokeRect(18, 18, 464, paperH500 - 36);
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(18, 46); ctx.lineTo(18, 18); ctx.lineTo(46, 18);
+      ctx.moveTo(454, 18); ctx.lineTo(482, 18); ctx.lineTo(482, 46);
+      ctx.moveTo(18, paperH500 - 46); ctx.lineTo(18, paperH500 - 18); ctx.lineTo(46, paperH500 - 18);
+      ctx.moveTo(454, paperH500 - 18); ctx.lineTo(482, paperH500 - 18); ctx.lineTo(482, paperH500 - 46);
+      ctx.stroke();
+      break;
+    case 'diagonal-wedge':
+      ctx.fillStyle = primary;
+      ctx.beginPath();
+      ctx.moveTo(270, 0); ctx.lineTo(500, 0); ctx.lineTo(500, 230); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(242, 0); ctx.lineTo(264, 0); ctx.lineTo(500, 236); ctx.lineTo(500, 258); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, paperH500 - 10, 500, 10);
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, paperH500 - 14, 160, 4);
+      break;
+    case 'academic-monograph':
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(16, 16, 468, paperH500 - 32);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(24, 24, 452, paperH500 - 48);
+      ctx.beginPath();
+      ctx.moveTo(120, 52); ctx.lineTo(226, 52);
+      ctx.moveTo(274, 52); ctx.lineTo(380, 52);
+      ctx.stroke();
+      ctx.fillStyle = primary;
+      ctx.beginPath();
+      ctx.moveTo(250, 38); ctx.lineTo(264, 52); ctx.lineTo(250, 66); ctx.lineTo(236, 52); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(250, 43); ctx.lineTo(259, 52); ctx.lineTo(250, 61); ctx.lineTo(241, 52); ctx.closePath();
+      ctx.fill();
+      break;
+    case 'crimson-ribbon':
+      ctx.fillStyle = primary;
+      ctx.beginPath();
+      ctx.moveTo(32, 0); ctx.lineTo(78, 0); ctx.lineTo(78, 248); ctx.lineTo(55, 224); ctx.lineTo(32, 248); ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(55, 186, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    case 'cad-blueprint':
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = 0.6;
+      for (let x = 20; x < 480; x += 20) {
+        ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, paperH500 - 20); ctx.stroke();
+      }
+      for (let y = 20; y < paperH500 - 20; y += 20) {
+        ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(480, y); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(20, 20, 460, paperH500 - 40);
+      ctx.strokeRect(20, 20, 460, 54);
+      ctx.fillStyle = accent;
+      ctx.fillRect(20, 74, 460, 3);
+      break;
+    case 'spine-archive':
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, 0, 44, paperH500);
+      ctx.fillStyle = accent;
+      ctx.fillRect(44, 0, 5, paperH500);
+      break;
+    case 'framed-hero-card': {
+      const h = bannerHeightPx ?? 176;
+      ctx.fillStyle = primary;
+      ctx.fillRect(42, 38, 416, h);
+      ctx.fillStyle = accent;
+      ctx.fillRect(42, 38 + h + 8, 92, 4);
+      break;
+    }
+    case 'neo-brutalist':
+      ctx.fillStyle = primary;
+      ctx.fillRect(29, 29, 450, paperH500 - 54);
+      ctx.fillStyle = '#fefce8';
+      ctx.fillRect(22, 22, 450, paperH500 - 54);
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 3.2;
+      ctx.strokeRect(22, 22, 450, paperH500 - 54);
+      ctx.fillStyle = accent;
+      ctx.fillRect(22, 22, 450, 18);
+      ctx.strokeRect(22, 22, 450, 18);
+      break;
+    case 'duplex-horizon': {
+      const h = bannerHeightPx ?? Math.round(paperH500 * 0.42);
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, 0, 500, h);
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, h, 500, 6);
+      break;
+    }
+    case 'saas-pill-modern':
+      ctx.fillStyle = accent;
+      ctx.fillRect(44, 28, 44, 6);
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(44, paperH500 - 18, 412, 3);
+      break;
+    case 'royal-charter':
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(16, 16, 468, paperH500 - 32);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(23, 23, 454, paperH500 - 46);
+      ctx.fillStyle = accent;
+      ctx.fillRect(236, 42, 28, 28);
+      break;
+    case 'column-ledger':
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, 0, 500, 36);
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, 36, 500, 4);
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(28, 74); ctx.lineTo(28, paperH500 - 36); ctx.stroke();
+      break;
+    case 'botanical-curves':
+      ctx.fillStyle = primary;
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(310, 0);
+      ctx.bezierCurveTo(310, 105, 395, 190, 500, 190);
+      ctx.lineTo(500, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.14;
+      ctx.beginPath();
+      ctx.moveTo(0, paperH500 - 165);
+      ctx.bezierCurveTo(95, paperH500 - 165, 168, paperH500 - 92, 168, paperH500);
+      ctx.lineTo(0, paperH500);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case 'cyber-terminal':
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, 0, 500, 5);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(22, 48); ctx.lineTo(22, 24); ctx.lineTo(52, 24);
+      ctx.moveTo(448, 24); ctx.lineTo(478, 24); ctx.lineTo(478, 48);
+      ctx.stroke();
+      break;
+    case 'terracotta-arch':
+      ctx.fillStyle = primary;
+      ctx.globalAlpha = 0.1;
+      ctx.beginPath();
+      ctx.arc(250, 128, 115, Math.PI, 0);
+      ctx.lineTo(365, 200);
+      ctx.lineTo(135, 200);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.65;
+      ctx.fillRect(44, paperH500 - 26, 412, 3);
+      break;
+    case 'centered-classic':
+      ctx.fillStyle = primary;
+      ctx.fillRect(52, 34, 396, 2);
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(250, 30); ctx.lineTo(257, 36.5); ctx.lineTo(250, 43); ctx.lineTo(243, 36.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = primary;
+      ctx.globalAlpha = 0.65;
+      ctx.fillRect(52, paperH500 - 28, 396, 1);
+      break;
+    case 'ink-minimal-noir':
+    default:
+      ctx.fillStyle = accent;
+      ctx.fillRect(46, 34, 68, 6);
+      ctx.fillStyle = isDark ? '#ffffff' : primary;
+      ctx.globalAlpha = 0.2;
+      ctx.fillRect(46, paperH500 - 28, 408, 1);
+      break;
+  }
+
+  return dataUrlToUint8Array(canvas.toDataURL('image/png'));
 }
 
 /**
@@ -564,10 +986,63 @@ function wrapTextByWidth(
   return lines;
 }
 
+interface PdfSlotBox {
+  x: number;
+  topY: number;
+  bottomY: number;
+  w: number;
+  h: number;
+}
+
+function measureDomSlotsForPdf(
+  coverData: CoverData,
+  theme: (typeof COVER_THEMES)[number],
+  dims: { width: number; height: number },
+  s: number
+): {
+  slots: Record<string, PdfSlotBox>;
+  svgEl: SVGSVGElement | null;
+} | null {
+  if (typeof document === 'undefined') return null;
+  const sheetEl = document.getElementById('printable-cover-sheet');
+  if (!sheetEl) return null;
+
+  const expectedSig = computeCoverRenderSignature(coverData, theme);
+  const actualSig = sheetEl.getAttribute('data-cover-signature');
+  if (actualSig !== expectedSig) return null;
+
+  const sheetRect = sheetEl.getBoundingClientRect();
+  if (sheetRect.width < 20 || sheetRect.height < 20) return null;
+
+  const domScale = sheetRect.width / PREVIEW_PAPER_W;
+  const slots: Record<string, PdfSlotBox> = {};
+
+  sheetEl.querySelectorAll('[data-cover-slot]').forEach((node) => {
+    const key = node.getAttribute('data-cover-slot');
+    if (!key) return;
+    const r = (node as HTMLElement).getBoundingClientRect();
+    if (r.width <= 0 && r.height <= 0) return;
+    const pxLeft = (r.left - sheetRect.left) / domScale;
+    const pxTop = (r.top - sheetRect.top) / domScale;
+    const pxW = r.width / domScale;
+    const pxH = r.height / domScale;
+    slots[key] = {
+      x: pxLeft * s,
+      topY: dims.height - pxTop * s,
+      bottomY: dims.height - (pxTop + pxH) * s,
+      w: pxW * s,
+      h: pxH * s,
+    };
+  });
+
+  const svgEl = sheetEl.querySelector('svg[data-cover-chrome="true"]') as SVGSVGElement | null;
+  return { slots, svgEl };
+}
+
 /**
  * Generate a standalone high-resolution Cover Page PDF document that matches CoverPreview 1:1.
- * Synchronizes web fonts, bold/italic/underline formatting, multiline/bulleted descriptions,
- * custom borders, drag offsets, and embedded signatures.
+ * Rasterizes architectural SVG template chrome, honors every user resize/width/spacing slider,
+ * and locks every text block, image, QR card, signature, and stamp to measured preview geometry.
  */
 export async function generateCoverPagePdf(
   coverData: CoverData,
@@ -589,13 +1064,17 @@ export async function generateCoverPagePdf(
 
   const dims = PAPER_SIZES[coverData.paperSize] || PAPER_SIZES.a4;
   const s = dims.width / PREVIEW_PAPER_W;
+  const paperH500 =
+    coverData.paperSize === 'letter'
+      ? Math.round((PREVIEW_PAPER_W * 792) / 612)
+      : Math.round((PREVIEW_PAPER_W * 841.89) / 595.28);
   const page = pdfDoc.addPage([dims.width, dims.height]);
 
   const off = (key: CoverDraggableKey) => {
     const o = coverData.elementOffsets?.[key];
     return {
       dx: (o?.x ?? 0) * s,
-      dy: -(o?.y ?? 0) * s, // CSS positive Y is downward; PDF positive Y is upward
+      dy: -(o?.y ?? 0) * s,
     };
   };
 
@@ -615,6 +1094,7 @@ export async function generateCoverPagePdf(
 
   const {
     isDarkModeTheme: isDarkTheme,
+    isDuplexHorizon,
     effectiveTitleColor,
     effectiveSubtitleColor,
     effectiveTextColor,
@@ -629,23 +1109,26 @@ export async function generateCoverPagePdf(
   const bodyHex = hexToCss(effectiveTextColor, isDarkTheme ? '#cbd5e1' : '#334155');
   const borderHex = hexToCss(effectiveBorderColor, primaryHex);
 
-  const primaryRgb = hexToPdfRgb(primaryHex);
   const accentRgb = hexToPdfRgb(accentHex);
   const bgRgb = hexToPdfRgb(theme.backgroundColor, '#ffffff');
   const borderRgb = hexToPdfRgb(borderHex);
-  const dividerRgb = hexToPdfRgb(isDarkTheme ? '#334155' : '#e2e8f0');
+  const dividerRgb = hexToPdfRgb(isDarkTheme ? '#334155' : '#cbd5e1');
 
-  /** Draws rich browser-matched text via crisp 3.5x canvas or WinAnsi fallback */
+  const geom = getTemplateGeometry(theme.layoutStyle, paperH500, coverData);
+  const norm = geom.normalized;
+  const isCentered = geom.isCentered;
+
   const drawRichBlock = async (opts: {
     text: string;
     xLeft: number;
-    topY: number; // Top edge in PDF space
+    topY: number;
     maxWidth: number;
     fontSize: number;
     lineHeight: number;
     fontWeight: number;
     italic?: boolean;
     underline?: boolean;
+    uppercase?: boolean;
     fontFamily?: string;
     colorHex: string;
     opacity?: number;
@@ -663,6 +1146,7 @@ export async function generateCoverPagePdf(
         fontWeight: opts.fontWeight,
         italic: opts.italic,
         underline: opts.underline,
+        uppercase: opts.uppercase,
         fontFamily: opts.fontFamily || cssFontFamily,
         colorHex: opts.colorHex,
         opacity: opts.opacity,
@@ -680,7 +1164,8 @@ export async function generateCoverPagePdf(
       }
     }
 
-    const lines = wrapTextByWidth(opts.text, opts.fallbackFont, opts.fontSize, opts.maxWidth);
+    const displayTxt = opts.uppercase ? opts.text.toUpperCase() : opts.text;
+    const lines = wrapTextByWidth(displayTxt, opts.fallbackFont, opts.fontSize, opts.maxWidth);
     const colorRgb = hexToPdfRgb(opts.colorHex);
     let baselineY = opts.topY - opts.fontSize * 0.9;
     for (const line of lines) {
@@ -705,6 +1190,9 @@ export async function generateCoverPagePdf(
     }
     return lines.length * opts.lineHeight;
   };
+
+  // Attempt exact DOM slot extraction from #printable-cover-sheet (including hidden offscreen Page 1 anchor)
+  const domCapture = measureDomSlotsForPdf(coverData, theme, dims, s);
 
   // 1. Page Background Fill
   page.drawRectangle({
@@ -741,384 +1229,69 @@ export async function generateCoverPagePdf(
     }
   }
 
-  const layout = theme.layoutStyle;
-  const isCentered = isCenteredCoverLayout(layout);
-  const isLeftBar = layout === 'plain-left-bar';
-  const isSplitCover = layout === 'split-cover';
-  const hasBanner = hasBannerHeaderLayout(layout, !!coverData.backgroundImageUrl);
-
-  const padXRight = 40 * s;
-  const padXLeft = (isSplitCover ? 148 : isLeftBar ? 56 : 40) * s;
-  const contentWidth = dims.width - padXLeft - padXRight;
-  const bannerHeight = (layout === 'full-bleed-hero' ? 195 : 160) * s;
-
-  // 3. Theme Layout Decorations (All 17 layoutStyle variants)
-  if (hasBanner) {
-    const bannerY = dims.height - bannerHeight;
-
-    page.drawRectangle({
-      x: 0,
-      y: bannerY,
-      width: dims.width,
-      height: bannerHeight,
-      color: primaryRgb,
-    });
-
-    if (coverData.imageUrl) {
-      const bannerData = await renderCroppedCoverImageBytes(coverData.imageUrl, dims.width, bannerHeight, {
-        withBannerScrim: true,
-        imageOpacity: 0.9,
+  // 3. Architectural SVG Chrome (Rasterized 1:1 from CoverTemplateChrome or high-DPI Canvas Fallback)
+  let chromePngBytes =
+    domCapture?.svgEl ? await rasterizeDomSvgChromeToPng(domCapture.svgEl, dims.width, dims.height) : null;
+  if (!chromePngBytes) {
+    chromePngBytes = renderFallbackChromePngBytes(
+      norm,
+      paperH500,
+      dims.width,
+      dims.height,
+      primaryHex,
+      accentHex,
+      isDarkTheme,
+      coverData.bannerHeightPx
+    );
+  }
+  if (chromePngBytes) {
+    try {
+      const embeddedChrome = await pdfDoc.embedPng(chromePngBytes);
+      page.drawImage(embeddedChrome, {
+        x: 0,
+        y: 0,
+        width: dims.width,
+        height: dims.height,
       });
-      if (bannerData) {
-        try {
-          const embeddedBanner =
-            bannerData.format === 'png'
-              ? await pdfDoc.embedPng(bannerData.bytes)
-              : await pdfDoc.embedJpg(bannerData.bytes);
-          page.drawImage(embeddedBanner, {
-            x: 0,
-            y: bannerY,
-            width: dims.width,
-            height: bannerHeight,
-          });
-        } catch (e) {
-          console.warn('Banner image embed failed:', e);
-        }
-      }
+    } catch (e) {
+      console.warn('Template chrome embed failed:', e);
     }
-
-    page.drawRectangle({
-      x: 0,
-      y: bannerY,
-      width: dims.width,
-      height: 6 * s,
-      color: accentRgb,
-    });
-
-    const bannerMetaTopY = dims.height - 16 * s;
-    if (coverData.documentId) {
-      await drawRichBlock({
-        text: coverData.documentId,
-        xLeft: 24 * s,
-        topY: bannerMetaTopY,
-        maxWidth: (dims.width - 48 * s) * 0.48,
-        fontSize: 11 * s,
-        lineHeight: 13 * s,
-        fontWeight: 600,
-        fontFamily: '"JetBrains Mono", monospace',
-        colorHex: '#ffffff',
-        opacity: 0.9,
-        align: 'left',
-        fallbackFont: fontCourierBold,
-      });
-    }
-    if (coverData.organization) {
-      await drawRichBlock({
-        text: coverData.organization.toUpperCase(),
-        xLeft: 24 * s + (dims.width - 48 * s) * 0.45,
-        topY: bannerMetaTopY,
-        maxWidth: (dims.width - 48 * s) * 0.55,
-        fontSize: 11 * s,
-        lineHeight: 13 * s,
-        fontWeight: 600,
-        colorHex: '#ffffff',
-        align: 'right',
-        fallbackFont: fontHelveticaBold,
-      });
-    }
-  } else if (isSplitCover) {
-    const panelW = 124 * s;
-    page.drawRectangle({
-      x: 0,
-      y: 0,
-      width: panelW,
-      height: dims.height,
-      color: primaryRgb,
-    });
-    if (coverData.imageUrl) {
-      const splitData = await renderCroppedCoverImageBytes(coverData.imageUrl, panelW, dims.height, {
-        imageOpacity: 0.35,
-      });
-      if (splitData) {
-        try {
-          const embeddedSplit =
-            splitData.format === 'png'
-              ? await pdfDoc.embedPng(splitData.bytes)
-              : await pdfDoc.embedJpg(splitData.bytes);
-          page.drawImage(embeddedSplit, {
-            x: 0,
-            y: 0,
-            width: panelW,
-            height: dims.height,
-          });
-        } catch (e) {
-          console.warn('Split panel image embed failed:', e);
-        }
-      }
-    }
-    page.drawRectangle({
-      x: panelW - 4 * s,
-      y: 0,
-      width: 4 * s,
-      height: dims.height,
-      color: accentRgb,
-    });
-  } else if (layout === 'ribbon-crest') {
-    const barH = 44 * s;
-    page.drawRectangle({
-      x: 0,
-      y: dims.height - barH,
-      width: dims.width,
-      height: barH,
-      color: primaryRgb,
-    });
-    page.drawRectangle({
-      x: 0,
-      y: dims.height - barH - 4 * s,
-      width: dims.width,
-      height: 4 * s,
-      color: accentRgb,
-    });
-    await drawRichBlock({
-      text: (coverData.organization || 'Official Submission').toUpperCase(),
-      xLeft: 36 * s,
-      topY: dims.height - 15 * s,
-      maxWidth: (dims.width - 72 * s) * 0.65,
-      fontSize: 10 * s,
-      lineHeight: 13 * s,
-      fontWeight: 700,
-      colorHex: '#ffffff',
-      opacity: 0.95,
-      align: 'left',
-      fallbackFont: fontHelveticaBold,
-    });
-    if (coverData.documentId) {
-      await drawRichBlock({
-        text: coverData.documentId,
-        xLeft: 36 * s + (dims.width - 72 * s) * 0.65,
-        topY: dims.height - 15 * s,
-        maxWidth: (dims.width - 72 * s) * 0.35,
-        fontSize: 10 * s,
-        lineHeight: 13 * s,
-        fontWeight: 600,
-        fontFamily: '"JetBrains Mono", monospace',
-        colorHex: '#ffffff',
-        opacity: 0.9,
-        align: 'right',
-        fallbackFont: fontCourierBold,
-      });
-    }
-  } else if (layout === 'executive-memo') {
-    const pillX = 40 * s;
-    const pillW = dims.width - 80 * s;
-    const pillH = 34 * s;
-    const pillY = dims.height - 28 * s - pillH;
-    page.drawRectangle({
-      x: pillX,
-      y: pillY,
-      width: pillW,
-      height: pillH,
-      color: primaryRgb,
-    });
-    page.drawRectangle({
-      x: pillX,
-      y: pillY - 7 * s,
-      width: pillW,
-      height: 3 * s,
-      color: accentRgb,
-    });
-    await drawRichBlock({
-      text: (coverData.organization || 'Executive Dossier').toUpperCase(),
-      xLeft: pillX + 16 * s,
-      topY: pillY + pillH - 10 * s,
-      maxWidth: (pillW - 32 * s) * 0.62,
-      fontSize: 11 * s,
-      lineHeight: 14 * s,
-      fontWeight: 800,
-      colorHex: '#ffffff',
-      align: 'left',
-      fallbackFont: fontHelveticaBold,
-    });
-    const rightVal = coverData.documentId || coverData.date;
-    if (rightVal) {
-      await drawRichBlock({
-        text: rightVal,
-        xLeft: pillX + 16 * s + (pillW - 32 * s) * 0.62,
-        topY: pillY + pillH - 10 * s,
-        maxWidth: (pillW - 32 * s) * 0.38,
-        fontSize: 10 * s,
-        lineHeight: 13 * s,
-        fontWeight: 600,
-        fontFamily: '"JetBrains Mono", monospace',
-        colorHex: '#ffffff',
-        opacity: 0.9,
-        align: 'right',
-        fallbackFont: fontCourierBold,
-      });
-    }
-  } else if (layout === 'certificate-frame') {
-    const o = 14 * s;
-    const inn = 20 * s;
-    page.drawRectangle({
-      x: o,
-      y: o,
-      width: dims.width - o * 2,
-      height: dims.height - o * 2,
-      borderColor: primaryRgb,
-      borderWidth: 3 * s,
-    });
-    page.drawRectangle({
-      x: inn,
-      y: inn,
-      width: dims.width - inn * 2,
-      height: dims.height - inn * 2,
-      borderColor: accentRgb,
-      borderWidth: 1 * s,
-    });
-    const bLen = 14 * s;
-    const bThick = 2 * s;
-    page.drawLine({ start: { x: inn, y: dims.height - inn }, end: { x: inn + bLen, y: dims.height - inn }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: inn, y: dims.height - inn }, end: { x: inn, y: dims.height - inn - bLen }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: dims.width - inn, y: dims.height - inn }, end: { x: dims.width - inn - bLen, y: dims.height - inn }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: dims.width - inn, y: dims.height - inn }, end: { x: dims.width - inn, y: dims.height - inn - bLen }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: inn, y: inn }, end: { x: inn + bLen, y: inn }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: inn, y: inn }, end: { x: inn, y: inn + bLen }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: dims.width - inn, y: inn }, end: { x: dims.width - inn - bLen, y: inn }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: dims.width - inn, y: inn }, end: { x: dims.width - inn, y: inn + bLen }, thickness: bThick, color: accentRgb });
-  } else if (layout === 'diagonal-accent') {
-    const side = 240 * s;
-    const halfDiag = (side * Math.SQRT2) / 2;
-    page.drawRectangle({
-      x: 456 * s,
-      y: dims.height - 24 * s - halfDiag,
-      width: side,
-      height: side,
-      rotate: degrees(45),
-      borderColor: accentRgb,
-      borderWidth: 6 * s,
-    });
-    page.drawRectangle({
-      x: 468 * s,
-      y: dims.height - 32 * s - halfDiag,
-      width: side,
-      height: side,
-      rotate: degrees(45),
-      color: primaryRgb,
-    });
-    page.drawRectangle({
-      x: 0,
-      y: 0,
-      width: dims.width,
-      height: 5 * s,
-      color: accentRgb,
-    });
-  } else if (layout === 'bordered-formal') {
-    const outerInset = 12 * s;
-    const innerInset = 18 * s;
-    page.drawRectangle({
-      x: outerInset,
-      y: outerInset,
-      width: dims.width - outerInset * 2,
-      height: dims.height - outerInset * 2,
-      borderColor: primaryRgb,
-      borderWidth: 2 * s,
-    });
-    page.drawRectangle({
-      x: innerInset,
-      y: innerInset,
-      width: dims.width - innerInset * 2,
-      height: dims.height - innerInset * 2,
-      borderColor: accentRgb,
-      borderWidth: 1 * s,
-    });
-  } else if (layout === 'minimal-frame') {
-    const m = 16 * s;
-    page.drawRectangle({
-      x: m,
-      y: m,
-      width: dims.width - m * 2,
-      height: dims.height - m * 2,
-      borderColor: accentRgb,
-      borderOpacity: 0.35,
-      borderWidth: 1 * s,
-    });
-    const bLen = 16 * s;
-    const bThick = 2 * s;
-    page.drawLine({ start: { x: m, y: dims.height - m }, end: { x: m + bLen, y: dims.height - m }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: m, y: dims.height - m }, end: { x: m, y: dims.height - m - bLen }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: dims.width - m, y: dims.height - m }, end: { x: dims.width - m - bLen, y: dims.height - m }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: dims.width - m, y: dims.height - m }, end: { x: dims.width - m, y: dims.height - m - bLen }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: m, y: m }, end: { x: m + bLen, y: m }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: m, y: m }, end: { x: m, y: m + bLen }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: dims.width - m, y: m }, end: { x: dims.width - m - bLen, y: m }, thickness: bThick, color: accentRgb });
-    page.drawLine({ start: { x: dims.width - m, y: m }, end: { x: dims.width - m, y: m + bLen }, thickness: bThick, color: accentRgb });
-  } else if (layout === 'geometric-grid') {
-    page.drawRectangle({
-      x: 0,
-      y: dims.height - 6 * s,
-      width: dims.width,
-      height: 6 * s,
-      color: accentRgb,
-    });
-    page.drawRectangle({
-      x: 24 * s,
-      y: 0,
-      width: 6 * s,
-      height: dims.height,
-      color: accentRgb,
-      opacity: 0.28,
-    });
-  } else if (layout === 'card-centered') {
-    page.drawRectangle({
-      x: 32 * s,
-      y: 48 * s,
-      width: dims.width - 64 * s,
-      height: dims.height - 96 * s,
-      color: hexToPdfRgb(isDarkTheme ? '#18181b' : '#fafafa'),
-      borderColor: accentRgb,
-      borderOpacity: 0.25,
-      borderWidth: 1 * s,
-    });
-  } else if (layout === 'bottom-accent') {
-    page.drawRectangle({
-      x: 0,
-      y: 0,
-      width: dims.width,
-      height: 112 * s,
-      color: primaryRgb,
-      opacity: 0.15,
-    });
-  } else if (layout === 'plain-rule') {
-    page.drawLine({
-      start: { x: 40 * s, y: dims.height - 32 * s },
-      end: { x: dims.width - 40 * s, y: dims.height - 32 * s },
-      thickness: 2 * s,
-      color: primaryRgb,
-    });
-    page.drawLine({
-      start: { x: 40 * s, y: 24 * s },
-      end: { x: dims.width - 40 * s, y: 24 * s },
-      thickness: 1 * s,
-      color: accentRgb,
-    });
-  } else if (isLeftBar) {
-    page.drawRectangle({
-      x: 0,
-      y: 0,
-      width: 12 * s,
-      height: dims.height,
-      color: primaryRgb,
-    });
-    page.drawLine({
-      start: { x: 20 * s, y: 0 },
-      end: { x: 20 * s, y: dims.height },
-      thickness: 1 * s,
-      color: accentRgb,
-      opacity: 0.4,
-    });
   }
 
-  // 3b. Custom User Page Border Overlay
+  // 3b. Hero / Banner Cover Photo Slot (clipped cleanly to radius & opacity)
+  if (geom.heroRect && coverData.imageUrl && !coverData.backgroundImageUrl) {
+    const heroSlot = domCapture?.slots.bannerImage ?? {
+      x: geom.heroRect.x * s,
+      topY: dims.height - geom.heroRect.y * s,
+      bottomY: dims.height - (geom.heroRect.y + geom.heroRect.height) * s,
+      w: geom.heroRect.width * s,
+      h: geom.heroRect.height * s,
+    };
+    const isDuplexHero = norm === 'duplex-horizon';
+    const heroBytes = await renderCroppedCoverImageBytes(coverData.imageUrl, heroSlot.w, heroSlot.h, {
+      withBannerScrim: !isDuplexHero,
+      imageOpacity: isDuplexHero ? 0.25 : 0.9,
+      radiusPt: (geom.heroRect.radius || 0) * s,
+    });
+    if (heroBytes) {
+      try {
+        const embHero =
+          heroBytes.format === 'png'
+            ? await pdfDoc.embedPng(heroBytes.bytes)
+            : await pdfDoc.embedJpg(heroBytes.bytes);
+        page.drawImage(embHero, {
+          x: heroSlot.x,
+          y: heroSlot.bottomY,
+          width: heroSlot.w,
+          height: heroSlot.h,
+        });
+      } catch (e) {
+        console.warn('Hero photo embed failed:', e);
+      }
+    }
+  }
+
+  // 3c. Custom User Page Border Overlay
   const customBorder = coverData.borderStyle || 'none';
   if (customBorder === 'solid') {
     const ins = 14 * s;
@@ -1197,21 +1370,15 @@ export async function generateCoverPagePdf(
     });
   }
 
-  // 4. Bottom Footer Section (QR Card + Metadata + Verification + Signature)
-  const bottomPad = 40 * s;
+  // Common Typography & Image Resources
+  const rawTitle = (coverData.title || '').trim() || 'Document Title';
+  const rawSub = (coverData.subtitle || '').trim();
+  const rawSummary = coverData.summary || '';
   const shouldIncludeQr = coverData.includeQr !== false;
   const qrPos = coverData.qrPosition || 'bottom-right';
-  const qrImgSize = 108 * s;
-  const qrCardPad = 8 * s;
-  const qrLabelH = 16 * s;
-  const qrCardW = qrImgSize + qrCardPad * 2;
-  const qrCardH = qrImgSize + qrCardPad * 2 + qrLabelH;
   const ctaRaw =
     coverData.qrCallToAction || 'Scan with phone camera to view full soft copy on Google Drive.';
-  const ctaLineCount = shouldIncludeQr
-    ? Math.max(1, Math.min(3, Math.ceil(ctaRaw.length / 24)))
-    : 0;
-  const ctaBlockH = ctaLineCount > 0 ? 6 * s + ctaLineCount * (11.5 * s) : 0;
+  const ctaFontPx = coverData.qrCtaFontSize ?? 9;
 
   const syncStampText = coverData.showSyncTimestamp
     ? `Synced ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
@@ -1223,421 +1390,27 @@ export async function generateCoverPagePdf(
   ].filter(Boolean);
   const verificationLine = verificationParts.join(' · ');
 
-  let embeddedSignature: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
-  let sigDrawW = 0;
-  let sigDrawH = 0;
-  if (coverData.signatureUrl) {
-    embeddedSignature = await embedAnyImage(pdfDoc, coverData.signatureUrl);
-    if (embeddedSignature) {
-      const maxH = 36 * s;
-      const maxW = 125 * s;
-      const ratio = Math.min(maxW / embeddedSignature.width, maxH / embeddedSignature.height);
-      sigDrawW = embeddedSignature.width * ratio;
-      sigDrawH = embeddedSignature.height * ratio;
-    }
-  }
-  const hasSignature = !!embeddedSignature;
-  const sigTotalH = hasSignature ? sigDrawH + 16 * s : 0;
-
-  const metaStackHeight =
-    (coverData.preparedBy ? 34 * s : 0) +
-    (coverData.date ? 30 * s : 0) +
-    (verificationLine ? 16 * s : 0) +
-    (shouldIncludeQr ? 14 * s : 0);
-
-  let footerTopY = bottomPad + Math.max(qrCardH + ctaBlockH, metaStackHeight + (hasSignature ? sigTotalH + 10 * s : 0));
-  let qrCardBottomY = bottomPad + ctaBlockH;
-
-  if (!shouldIncludeQr) {
-    const nonQrH = isCentered
-      ? metaStackHeight + (hasSignature ? sigTotalH + 12 * s : 0)
-      : Math.max(28 * s, metaStackHeight, sigTotalH);
-    footerTopY = bottomPad + nonQrH;
-  } else if (qrPos === 'bottom-center') {
-    const hasMeta = Boolean(coverData.preparedBy || coverData.date || verificationLine);
-    const metaRowH = hasMeta ? (verificationLine ? 32 * s : 18 * s) + 8 * s : 0;
-    footerTopY = bottomPad + metaRowH + ctaBlockH + qrCardH + (hasSignature ? sigTotalH + 10 * s : 0);
-    qrCardBottomY = bottomPad + metaRowH + ctaBlockH;
-  }
-
-  const footerDividerY = footerTopY + 16 * s;
-
-  page.drawLine({
-    start: { x: padXLeft, y: footerDividerY },
-    end: { x: dims.width - padXRight, y: footerDividerY },
-    thickness: 0.8 * s,
-    color: dividerRgb,
-  });
-
-  const drawSignatureAt = async (centerX: number, bottomY: number) => {
-    if (!embeddedSignature) return;
-    const sigOff = off('signature');
-    const sx = centerX + sigOff.dx;
-    const sy = bottomY + sigOff.dy;
-    const lineW = 115 * s;
-    const sigLabel = coverData.signatureLabel || coverData.preparedBy || 'Authorized Signature';
-
-    page.drawImage(embeddedSignature, {
-      x: sx - sigDrawW / 2,
-      y: sy + 14 * s,
-      width: sigDrawW,
-      height: sigDrawH,
-    });
-    page.drawLine({
-      start: { x: sx - lineW / 2, y: sy + 12 * s },
-      end: { x: sx + lineW / 2, y: sy + 12 * s },
-      thickness: 0.75 * s,
-      color: hexToPdfRgb(bodyHex),
-      opacity: 0.85,
-    });
-    await drawRichBlock({
-      text: sigLabel,
-      xLeft: sx - lineW / 2,
-      topY: sy + 10 * s,
-      maxWidth: lineW,
-      fontSize: 9 * s,
-      lineHeight: 11 * s,
-      fontWeight: 600,
-      colorHex: bodyHex,
-      opacity: 0.82,
-      align: 'center',
-      fallbackFont: bodyBoldFallbackFont,
-    });
-  };
-
-  // Draw Metadata & Signature Block
-  const metaOff = off('metaBlock');
-  const metaRightAligned = shouldIncludeQr && qrPos === 'bottom-left';
-
-  if (!shouldIncludeQr) {
-    const metaMaxW = isCentered
-      ? contentWidth
-      : hasSignature
-      ? Math.max(140 * s, contentWidth - 135 * s)
-      : contentWidth;
-    let mY = bottomPad + (isCentered && hasSignature ? sigTotalH + 12 * s : 0) + metaStackHeight;
-
-    if (coverData.preparedBy) {
-      await drawRichBlock({
-        text: 'PREPARED BY',
-        xLeft: padXLeft + metaOff.dx,
-        topY: mY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 10 * s,
-        lineHeight: 12 * s,
-        fontWeight: 700,
-        colorHex: bodyHex,
-        opacity: 0.6,
-        align: isCentered ? 'center' : 'left',
-        fallbackFont: bodyBoldFallbackFont,
-      });
-      mY -= 13 * s;
-      await drawRichBlock({
-        text: coverData.preparedBy,
-        xLeft: padXLeft + metaOff.dx,
-        topY: mY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 12 * s,
-        lineHeight: 15 * s,
-        fontWeight: 600,
-        colorHex: bodyHex,
-        align: isCentered ? 'center' : 'left',
-        fallbackFont: bodyBoldFallbackFont,
-      });
-      mY -= 20 * s;
-    }
-    if (coverData.date) {
-      await drawRichBlock({
-        text: 'DATE',
-        xLeft: padXLeft + metaOff.dx,
-        topY: mY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 10 * s,
-        lineHeight: 12 * s,
-        fontWeight: 700,
-        colorHex: bodyHex,
-        opacity: 0.6,
-        align: isCentered ? 'center' : 'left',
-        fallbackFont: bodyBoldFallbackFont,
-      });
-      mY -= 13 * s;
-      await drawRichBlock({
-        text: coverData.date,
-        xLeft: padXLeft + metaOff.dx,
-        topY: mY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 12 * s,
-        lineHeight: 15 * s,
-        fontWeight: 500,
-        colorHex: bodyHex,
-        opacity: 0.9,
-        align: isCentered ? 'center' : 'left',
-        fallbackFont: bodyFallbackFont,
-      });
-      mY -= 18 * s;
-    }
-    if (verificationLine) {
-      await drawRichBlock({
-        text: verificationLine,
-        xLeft: padXLeft + metaOff.dx,
-        topY: mY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 8.5 * s,
-        lineHeight: 11 * s,
-        fontWeight: 700,
-        fontFamily: '"JetBrains Mono", monospace',
-        colorHex: accentHex,
-        align: isCentered ? 'center' : 'left',
-        fallbackFont: fontCourierBold,
-      });
-    }
-    if (hasSignature) {
-      const sigCenterX = isCentered ? padXLeft + contentWidth / 2 : dims.width - padXRight - 60 * s;
-      await drawSignatureAt(sigCenterX, bottomPad);
-    }
-  } else if (qrPos === 'bottom-center') {
-    let inlineTopY = bottomPad + (verificationLine ? 28 * s : 14 * s);
-    if (coverData.preparedBy || coverData.date) {
-      const parts = [coverData.preparedBy, coverData.date].filter(Boolean) as string[];
-      const inlineMeta = parts.join('   ·   ');
-      await drawRichBlock({
-        text: inlineMeta,
-        xLeft: padXLeft + metaOff.dx,
-        topY: inlineTopY + metaOff.dy,
-        maxWidth: contentWidth,
-        fontSize: 11 * s,
-        lineHeight: 14 * s,
-        fontWeight: 500,
-        colorHex: bodyHex,
-        align: 'center',
-        fallbackFont: bodyFallbackFont,
-      });
-      inlineTopY -= 16 * s;
-    }
-    if (verificationLine) {
-      await drawRichBlock({
-        text: verificationLine,
-        xLeft: padXLeft + metaOff.dx,
-        topY: inlineTopY + metaOff.dy,
-        maxWidth: contentWidth,
-        fontSize: 8.5 * s,
-        lineHeight: 11 * s,
-        fontWeight: 700,
-        fontFamily: '"JetBrains Mono", monospace',
-        colorHex: accentHex,
-        align: 'center',
-        fallbackFont: fontCourierBold,
-      });
-    }
-    if (hasSignature) {
-      await drawSignatureAt(padXLeft + contentWidth / 2, qrCardBottomY + qrCardH + 10 * s);
-    }
-  } else {
-    const metaMaxW = Math.max(120 * s, dims.width - padXLeft - padXRight - qrCardW - 18 * s);
-    const metaXLeft = (metaRightAligned ? padXLeft + qrCardW + 18 * s : padXLeft) + metaOff.dx;
-    const metaAlign: 'left' | 'right' = metaRightAligned ? 'right' : 'left';
-
-    let metaCursorTopY = bottomPad + metaStackHeight;
-
-    if (coverData.preparedBy) {
-      await drawRichBlock({
-        text: 'PREPARED BY',
-        xLeft: metaXLeft,
-        topY: metaCursorTopY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 10 * s,
-        lineHeight: 12 * s,
-        fontWeight: 700,
-        colorHex: bodyHex,
-        opacity: 0.6,
-        align: metaAlign,
-        fallbackFont: bodyBoldFallbackFont,
-      });
-      metaCursorTopY -= 12.5 * s;
-      await drawRichBlock({
-        text: coverData.preparedBy,
-        xLeft: metaXLeft,
-        topY: metaCursorTopY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 12 * s,
-        lineHeight: 15 * s,
-        fontWeight: 600,
-        colorHex: bodyHex,
-        align: metaAlign,
-        fallbackFont: bodyBoldFallbackFont,
-      });
-      metaCursorTopY -= 19 * s;
-    }
-
-    if (coverData.date) {
-      await drawRichBlock({
-        text: 'DATE',
-        xLeft: metaXLeft,
-        topY: metaCursorTopY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 10 * s,
-        lineHeight: 12 * s,
-        fontWeight: 700,
-        colorHex: bodyHex,
-        opacity: 0.6,
-        align: metaAlign,
-        fallbackFont: bodyBoldFallbackFont,
-      });
-      metaCursorTopY -= 12.5 * s;
-      await drawRichBlock({
-        text: coverData.date,
-        xLeft: metaXLeft,
-        topY: metaCursorTopY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 12 * s,
-        lineHeight: 15 * s,
-        fontWeight: 500,
-        colorHex: bodyHex,
-        opacity: 0.9,
-        align: metaAlign,
-        fallbackFont: bodyFallbackFont,
-      });
-      metaCursorTopY -= 18 * s;
-    }
-
-    if (verificationLine) {
-      await drawRichBlock({
-        text: verificationLine,
-        xLeft: metaXLeft,
-        topY: metaCursorTopY + metaOff.dy,
-        maxWidth: metaMaxW,
-        fontSize: 8.5 * s,
-        lineHeight: 11 * s,
-        fontWeight: 700,
-        fontFamily: '"JetBrains Mono", monospace',
-        colorHex: accentHex,
-        align: metaAlign,
-        fallbackFont: fontCourierBold,
-      });
-      metaCursorTopY -= 14 * s;
-    }
-
-    await drawRichBlock({
-      text: 'Official Soft Copy · Google Drive',
-      xLeft: metaXLeft,
-      topY: metaCursorTopY + metaOff.dy,
-      maxWidth: metaMaxW,
-      fontSize: 9 * s,
-      lineHeight: 11 * s,
-      fontWeight: 500,
-      fontFamily: '"JetBrains Mono", monospace',
-      colorHex: bodyHex,
-      opacity: 0.6,
-      align: metaAlign,
-      fallbackFont: fontCourierBold,
-    });
-
-    if (hasSignature) {
-      const sigCenterX = metaRightAligned ? dims.width - padXRight - 58 * s : padXLeft + 58 * s;
-      await drawSignatureAt(sigCenterX, bottomPad + metaStackHeight + 8 * s);
-    }
-  }
-
-  // Draw QR Code Block (only when includeQr !== false)
-  if (shouldIncludeQr) {
-    const qrOff = off('qrBlock');
-    const baseQrX =
-      qrPos === 'bottom-left'
-        ? padXLeft
-        : qrPos === 'bottom-center'
-        ? (dims.width - qrCardW) / 2
-        : dims.width - padXRight - qrCardW;
-    const qrCardX = baseQrX + qrOff.dx;
-    const adjustedQrBottomY = qrCardBottomY + qrOff.dy;
-
-    page.drawRectangle({
-      x: qrCardX,
-      y: adjustedQrBottomY,
-      width: qrCardW,
-      height: qrCardH,
-      color: hexToPdfRgb(coverData.qrBgColor || '#ffffff', '#ffffff'),
-      borderColor: hexToPdfRgb('#cbd5e1'),
-      borderWidth: 1 * s,
-    });
-
-    if (qrDataUrl) {
-      try {
-        const qrBytes = await fetch(qrDataUrl).then((r) => r.arrayBuffer());
-        const embeddedQr = await pdfDoc.embedPng(new Uint8Array(qrBytes));
-        page.drawImage(embeddedQr, {
-          x: qrCardX + qrCardPad,
-          y: adjustedQrBottomY + qrCardPad + qrLabelH,
-          width: qrImgSize,
-          height: qrImgSize,
-        });
-      } catch (e) {
-        console.warn('QR embed error:', e);
-      }
-    }
-
-    const qrBadgeText = 'SCAN FOR DRIVE COPY';
-    const qrBadgeW = fontHelveticaBold.widthOfTextAtSize(qrBadgeText, 8 * s);
-    page.drawText(qrBadgeText, {
-      x: qrCardX + (qrCardW - qrBadgeW) / 2,
-      y: adjustedQrBottomY + qrCardPad + 4 * s,
-      size: 8 * s,
-      font: fontHelveticaBold,
-      color: hexToPdfRgb('#0f172a'),
-    });
-
-    const qrCenterX = qrCardX + qrCardW / 2;
-    await drawRichBlock({
-      text: ctaRaw,
-      xLeft: qrCenterX - 65 * s,
-      topY: adjustedQrBottomY - 6 * s,
-      maxWidth: 130 * s,
-      fontSize: 9 * s,
-      lineHeight: 11.25 * s,
-      fontWeight: 400,
-      colorHex: bodyHex,
-      opacity: 0.75,
-      align: 'center',
-      fallbackFont: bodyFallbackFont,
-    });
-  }
-
-  // 5. Middle Content Stack (Logo + Header Meta + Title + Subtitle + Accent Rule + Full Bulleted Summary)
-  const topInset =
-    layout === 'ribbon-crest'
-      ? 48 * s + 24 * s
-      : layout === 'executive-memo'
-      ? 72 * s + 24 * s
-      : hasBanner
-      ? bannerHeight + 40 * s
-      : 40 * s;
-  const topAreaStart = dims.height - topInset;
-  const availableMiddleH = Math.max(120 * s, topAreaStart - (footerDividerY + 14 * s));
-
   let embeddedLogo: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
-  let logoDrawW = 0;
-  let logoDrawH = 0;
   if (coverData.logoUrl && coverData.logoPosition !== 'qr-center') {
     embeddedLogo = await embedAnyImage(pdfDoc, coverData.logoUrl);
-    if (embeddedLogo) {
-      const maxH = (coverData.logoSize === 'large' ? 56 : coverData.logoSize === 'small' ? 32 : 40) * s;
-      const maxW = (coverData.logoSize === 'large' ? 200 : coverData.logoSize === 'small' ? 120 : 160) * s;
-      const ratio = Math.min(maxW / embeddedLogo.width, maxH / embeddedLogo.height);
-      logoDrawW = embeddedLogo.width * ratio;
-      logoDrawH = embeddedLogo.height * ratio;
+  }
+
+  let embeddedSignature: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
+  if (coverData.signatureUrl) {
+    embeddedSignature = await embedAnyImage(pdfDoc, coverData.signatureUrl);
+  }
+
+  let embeddedQr: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
+  if (shouldIncludeQr && qrDataUrl) {
+    try {
+      const qrBytes = await fetch(qrDataUrl).then((r) => r.arrayBuffer());
+      embeddedQr = await pdfDoc.embedPng(new Uint8Array(qrBytes));
+    } catch (e) {
+      console.warn('QR embed error:', e);
     }
   }
 
-  const showNonBannerMeta =
-    !hasBanner &&
-    layout !== 'ribbon-crest' &&
-    layout !== 'executive-memo' &&
-    Boolean(coverData.documentId || coverData.organization);
-
-  const rawTitle = (coverData.title || '').trim() || 'Document Title';
-  const rawSub = (coverData.subtitle || '').trim();
-  const rawSummary = coverData.summary || '';
-
-  const titlePx = Math.max(18, Math.min(48, coverData.titleFontSize || 30));
+  const titlePx = Math.max(16, Math.min(54, coverData.titleFontSize || 30));
   const titleFontSize = titlePx * s;
   const titleLineH = titleFontSize * 1.2;
   const titleWeight = coverData.titleBold === false ? 500 : 800;
@@ -1647,217 +1420,238 @@ export async function generateCoverPagePdf(
   const subLineH = subFontSize * 1.35;
   const subWeight = coverData.subtitleBold ? 700 : 500;
 
-  const sumPx = Math.max(9, Math.min(20, coverData.summaryFontSize || 12));
+  const sumPx = Math.max(8, Math.min(22, coverData.summaryFontSize || 12));
   const sumFontSize = sumPx * s;
-  const sumLineH = sumFontSize * 1.45;
+  const sumLineH = sumFontSize * (coverData.summaryLineHeight ?? 1.45);
   const sumWeight = coverData.summaryBold ? 700 : 400;
 
-  // Pre-measure heights using exact browser canvas (when available) so centered layouts match CoverPreview 1:1
-  const titleRendered =
-    typeof document !== 'undefined'
-      ? renderRichTextBlockToPng({
-          text: rawTitle,
-          maxWidth: contentWidth,
-          fontSize: titleFontSize,
-          lineHeight: titleLineH,
-          fontWeight: titleWeight,
-          italic: coverData.titleItalic,
-          underline: coverData.titleUnderline,
-          fontFamily: cssFontFamily,
-          colorHex: titleHex,
-          align: isCentered ? 'center' : 'left',
-        })
-      : null;
+  const metaFontPx = coverData.metaFontSize ?? 12;
+  const headerFontPx = coverData.headerMetaFontSize ?? 11;
 
-  const subRendered =
-    rawSub && typeof document !== 'undefined'
-      ? renderRichTextBlockToPng({
-          text: rawSub,
-          maxWidth: contentWidth,
-          fontSize: subFontSize,
-          lineHeight: subLineH,
-          fontWeight: subWeight,
-          italic: coverData.subtitleItalic,
-          underline: coverData.subtitleUnderline,
-          fontFamily: cssFontFamily,
-          colorHex: subtitleHex,
-          opacity: 0.9,
-          align: isCentered ? 'center' : 'left',
-        })
-      : null;
+  // ============================================================================
+  // PATH A: 1:1 DOM-SLOT ALIGNED EXPORT (Guarantees preview & PDF match identically)
+  // ============================================================================
+  if (domCapture) {
+    const sl = domCapture.slots;
 
-  const summaryRendered =
-    rawSummary.trim() && typeof document !== 'undefined'
-      ? renderSummaryBlockToPng({
-          rawSummary,
-          maxWidth: contentWidth,
-          fontSize: sumFontSize,
-          lineHeight: sumLineH,
-          fontWeight: sumWeight,
-          italic: coverData.summaryItalic,
-          underline: coverData.summaryUnderline,
-          fontFamily: cssFontFamily,
-          textColorHex: bodyHex,
-          accentColorHex: accentHex,
-          centered: isCentered,
-          scalePt: s,
-        })
-      : null;
-
-  const measuredTitleH = titleRendered
-    ? titleRendered.height
-    : wrapTextByWidth(rawTitle, titleFallbackFont, titleFontSize, contentWidth).length * titleLineH;
-  const measuredSubH = subRendered
-    ? subRendered.height
-    : rawSub
-    ? wrapTextByWidth(rawSub, bodyFallbackFont, subFontSize, contentWidth).length * subLineH
-    : 0;
-  const measuredSummaryH = summaryRendered
-    ? summaryRendered.height
-    : rawSummary.trim()
-    ? wrapTextByWidth(rawSummary, bodyFallbackFont, sumFontSize, contentWidth).length * sumLineH
-    : 0;
-
-  let totalMiddleH = 0;
-  if (embeddedLogo) totalMiddleH += logoDrawH + 16 * s;
-  if (showNonBannerMeta) totalMiddleH += 26 * s;
-  totalMiddleH += 8 * s + measuredTitleH;
-  if (measuredSubH > 0) totalMiddleH += 10 * s + measuredSubH;
-  totalMiddleH += 12 * s + 4 * s + 12 * s;
-  if (measuredSummaryH > 0) totalMiddleH += 12 * s + measuredSummaryH;
-
-  let cursorY = isCentered
-    ? Math.min(
-        topAreaStart,
-        footerDividerY + 14 * s + Math.max(0, (availableMiddleH - totalMiddleH) / 2) + totalMiddleH
-      )
-    : topAreaStart;
-
-  // Logo
-  if (embeddedLogo) {
-    const logoOff = off('logo');
-    const baseLx =
-      coverData.logoPosition === 'top-center'
-        ? padXLeft + (contentWidth - logoDrawW) / 2
-        : coverData.logoPosition === 'top-right'
-        ? dims.width - padXRight - logoDrawW
-        : padXLeft;
-    page.drawImage(embeddedLogo, {
-      x: baseLx + logoOff.dx,
-      y: cursorY - logoDrawH + logoOff.dy,
-      width: logoDrawW,
-      height: logoDrawH,
-    });
-    cursorY -= logoDrawH + 16 * s;
-  }
-
-  // Non-banner Header Meta (docId + organization)
-  if (showNonBannerMeta) {
-    const hOff = off('headerMeta');
-    const metaTopY = cursorY + hOff.dy;
-    if (isCentered) {
-      const parts: string[] = [];
-      if (coverData.documentId) parts.push(coverData.documentId);
-      if (coverData.organization) parts.push(coverData.organization.toUpperCase());
-      const combined = parts.join('   ·   ');
-      await drawRichBlock({
-        text: combined,
-        xLeft: padXLeft + hOff.dx,
-        topY: metaTopY,
-        maxWidth: contentWidth,
-        fontSize: 11 * s,
-        lineHeight: 13 * s,
-        fontWeight: 700,
-        colorHex: bodyHex,
-        align: 'center',
-        fallbackFont: fontHelveticaBold,
-      });
-    } else {
-      if (coverData.documentId) {
+    // Template Specific Header Chrome Overlays
+    if ((norm === 'executive-dossier' || norm === 'framed-hero-card') && (coverData.documentId || coverData.organization)) {
+      if (sl.bannerDocId && coverData.documentId) {
+        if (norm === 'framed-hero-card') {
+          const pill = await renderRoundedBoxPngBytes(sl.bannerDocId.w, sl.bannerDocId.h, 4 * s, 'rgba(0,0,0,0.52)');
+          if (pill) {
+            const embPill = await pdfDoc.embedPng(pill);
+            page.drawImage(embPill, { x: sl.bannerDocId.x, y: sl.bannerDocId.bottomY, width: sl.bannerDocId.w, height: sl.bannerDocId.h });
+          }
+        }
         await drawRichBlock({
           text: coverData.documentId,
-          xLeft: padXLeft + hOff.dx,
-          topY: metaTopY,
-          maxWidth: contentWidth * 0.48,
-          fontSize: 11 * s,
+          xLeft: sl.bannerDocId.x + (norm === 'framed-hero-card' ? 6 * s : 0),
+          topY: sl.bannerDocId.topY - (norm === 'framed-hero-card' ? 1.5 * s : 0),
+          maxWidth: Math.max(20, sl.bannerDocId.w),
+          fontSize: 10.5 * s,
           lineHeight: 13 * s,
           fontWeight: 600,
           fontFamily: '"JetBrains Mono", monospace',
-          colorHex: accentHex,
+          colorHex: '#ffffff',
+          opacity: 0.92,
           align: 'left',
           fallbackFont: fontCourierBold,
         });
       }
-      if (coverData.organization) {
+      if (sl.bannerOrg && coverData.organization) {
+        if (norm === 'framed-hero-card') {
+          const pill = await renderRoundedBoxPngBytes(sl.bannerOrg.w, sl.bannerOrg.h, 4 * s, 'rgba(0,0,0,0.52)');
+          if (pill) {
+            const embPill = await pdfDoc.embedPng(pill);
+            page.drawImage(embPill, { x: sl.bannerOrg.x, y: sl.bannerOrg.bottomY, width: sl.bannerOrg.w, height: sl.bannerOrg.h });
+          }
+        }
         await drawRichBlock({
-          text: coverData.organization.toUpperCase(),
-          xLeft: padXLeft + contentWidth * 0.48 + hOff.dx,
-          topY: metaTopY,
-          maxWidth: contentWidth * 0.52,
-          fontSize: 12 * s,
-          lineHeight: 14 * s,
+          text: coverData.organization,
+          uppercase: true,
+          xLeft: sl.bannerOrg.x - (norm === 'framed-hero-card' ? 6 * s : 0),
+          topY: sl.bannerOrg.topY - (norm === 'framed-hero-card' ? 1.5 * s : 0),
+          maxWidth: Math.max(20, sl.bannerOrg.w + 4 * s),
+          fontSize: 10.5 * s,
+          lineHeight: 13 * s,
           fontWeight: 700,
-          colorHex: isDarkTheme ? '#f8fafc' : '#0f172a',
+          colorHex: '#ffffff',
           align: 'right',
           fallbackFont: fontHelveticaBold,
         });
       }
     }
-    page.drawLine({
-      start: { x: padXLeft + hOff.dx, y: cursorY - 19 * s + hOff.dy },
-      end: { x: dims.width - padXRight + hOff.dx, y: cursorY - 19 * s + hOff.dy },
-      thickness: 0.75 * s,
-      color: dividerRgb,
-    });
-    cursorY -= 32 * s;
-  }
 
-  // Title, Subtitle & Accent Bar (share 'titleBlock' offset to match CoverPreview.tsx!)
-  const tbOff = off('titleBlock');
-  cursorY -= 8 * s;
+    if (norm === 'magazine-masthead') {
+      if (sl.mastheadOrg) {
+        await drawRichBlock({
+          text: coverData.organization || 'EDITION',
+          uppercase: true,
+          xLeft: sl.mastheadOrg.x,
+          topY: sl.mastheadOrg.topY,
+          maxWidth: Math.max(40, sl.mastheadOrg.w + 4 * s),
+          fontSize: 10 * s,
+          lineHeight: 13 * s,
+          fontWeight: 700,
+          colorHex: bodyHex,
+          align: 'left',
+          fallbackFont: fontHelveticaBold,
+        });
+      }
+      if (sl.mastheadBadge) {
+        await drawRichBlock({
+          text: coverData.documentId || 'OFFICIAL ISSUE',
+          uppercase: true,
+          xLeft: sl.mastheadBadge.x - 4 * s,
+          topY: sl.mastheadBadge.topY,
+          maxWidth: Math.max(40, sl.mastheadBadge.w + 8 * s),
+          fontSize: 8.5 * s,
+          lineHeight: 12 * s,
+          fontWeight: 800,
+          colorHex: '#ffffff',
+          align: 'center',
+          fallbackFont: fontHelveticaBold,
+        });
+      }
+      if (sl.mastheadDate && coverData.date) {
+        await drawRichBlock({
+          text: coverData.date,
+          xLeft: sl.mastheadDate.x - 4 * s,
+          topY: sl.mastheadDate.topY,
+          maxWidth: Math.max(40, sl.mastheadDate.w + 4 * s),
+          fontSize: 10 * s,
+          lineHeight: 13 * s,
+          fontWeight: 700,
+          fontFamily: '"JetBrains Mono", monospace',
+          colorHex: bodyHex,
+          align: 'right',
+          fallbackFont: fontCourierBold,
+        });
+      }
+    }
 
-  if (titleRendered) {
-    const embTitle = await pdfDoc.embedPng(dataUrlToUint8Array(titleRendered.dataUrl));
-    page.drawImage(embTitle, {
-      x: padXLeft + tbOff.dx,
-      y: cursorY - titleRendered.height + tbOff.dy,
-      width: titleRendered.width,
-      height: titleRendered.height,
-    });
-  } else {
-    await drawRichBlock({
-      text: rawTitle,
-      xLeft: padXLeft + tbOff.dx,
-      topY: cursorY + tbOff.dy,
-      maxWidth: contentWidth,
-      fontSize: titleFontSize,
-      lineHeight: titleLineH,
-      fontWeight: titleWeight,
-      italic: coverData.titleItalic,
-      underline: coverData.titleUnderline,
-      colorHex: titleHex,
-      align: isCentered ? 'center' : 'left',
-      fallbackFont: titleFallbackFont,
-    });
-  }
-  cursorY -= measuredTitleH;
+    if (norm === 'cad-blueprint') {
+      const drawCadPair = async (
+        labelSlot: PdfSlotBox | undefined,
+        valSlot: PdfSlotBox | undefined,
+        labelText: string,
+        valText: string,
+        colorHex: string,
+        align: 'left' | 'right'
+      ) => {
+        if (labelSlot) {
+          await drawRichBlock({
+            text: labelText,
+            xLeft: labelSlot.x,
+            topY: labelSlot.topY,
+            maxWidth: Math.max(30, labelSlot.w + 2 * s),
+            fontSize: 8 * s,
+            lineHeight: 10 * s,
+            fontWeight: 500,
+            fontFamily: '"JetBrains Mono", monospace',
+            colorHex: bodyHex,
+            opacity: 0.55,
+            align,
+            fallbackFont: fontCourierBold,
+          });
+        }
+        if (valSlot) {
+          await drawRichBlock({
+            text: valText,
+            xLeft: valSlot.x,
+            topY: valSlot.topY,
+            maxWidth: Math.max(30, valSlot.w + 2 * s),
+            fontSize: 9.5 * s,
+            lineHeight: 12 * s,
+            fontWeight: 700,
+            fontFamily: '"JetBrains Mono", monospace',
+            colorHex,
+            align,
+            fallbackFont: fontCourierBold,
+          });
+        }
+      };
+      await drawCadPair(sl.cadOrgLabel, sl.cadOrg, 'PROJECT / ORG', coverData.organization || 'SPECIFICATION', primaryHex, 'left');
+      await drawCadPair(sl.cadDocLabel, sl.cadDocId, 'DOC REF NO.', coverData.documentId || 'DOC-001', accentHex, 'left');
+      await drawCadPair(sl.cadDateLabel, sl.cadDate, 'ISSUE DATE', coverData.date || 'CURRENT', primaryHex, 'right');
+    }
 
-  if (rawSub) {
-    cursorY -= 10 * s;
-    if (subRendered) {
-      const embSub = await pdfDoc.embedPng(dataUrlToUint8Array(subRendered.dataUrl));
-      page.drawImage(embSub, {
-        x: padXLeft + tbOff.dx,
-        y: cursorY - subRendered.height + tbOff.dy,
-        width: subRendered.width,
-        height: subRendered.height,
+    // Logo
+    if (embeddedLogo && sl.logo) {
+      page.drawImage(embeddedLogo, {
+        x: sl.logo.x,
+        y: sl.logo.bottomY,
+        width: sl.logo.w,
+        height: sl.logo.h,
       });
-    } else {
+    }
+
+    // Inline Header Meta
+    if (sl.headerMeta) {
+      page.drawLine({
+        start: { x: sl.headerMeta.x, y: sl.headerMeta.bottomY },
+        end: { x: sl.headerMeta.x + sl.headerMeta.w, y: sl.headerMeta.bottomY },
+        thickness: 0.8 * s,
+        color: hexToPdfRgb(isDuplexHorizon ? '#a7f3d0' : isDarkTheme ? '#475569' : '#cbd5e1'),
+        opacity: isDuplexHorizon ? 0.35 : 0.65,
+      });
+    }
+    if (sl.headerDocId && coverData.documentId) {
+      await drawRichBlock({
+        text: coverData.documentId,
+        xLeft: sl.headerDocId.x - 1 * s,
+        topY: sl.headerDocId.topY,
+        maxWidth: Math.max(20, sl.headerDocId.w + 2 * s),
+        fontSize: headerFontPx * s,
+        lineHeight: headerFontPx * 1.3 * s,
+        fontWeight: 600,
+        fontFamily: '"JetBrains Mono", monospace',
+        colorHex: isDuplexHorizon ? '#a7f3d0' : accentHex,
+        align: isCentered ? 'center' : 'left',
+        fallbackFont: fontCourierBold,
+      });
+    }
+    if (sl.headerOrg && coverData.organization) {
+      await drawRichBlock({
+        text: coverData.organization,
+        uppercase: true,
+        xLeft: sl.headerOrg.x - 2 * s,
+        topY: sl.headerOrg.topY,
+        maxWidth: Math.max(20, sl.headerOrg.w + 4 * s),
+        fontSize: headerFontPx * s,
+        lineHeight: headerFontPx * 1.3 * s,
+        fontWeight: 700,
+        colorHex: isDuplexHorizon || isDarkTheme ? '#ffffff' : '#0f172a',
+        align: isCentered ? 'center' : 'right',
+        fallbackFont: fontHelveticaBold,
+      });
+    }
+
+    // Title, Subtitle & Accent Bar
+    if (sl.title) {
+      await drawRichBlock({
+        text: rawTitle,
+        xLeft: sl.title.x - 1 * s,
+        topY: sl.title.topY,
+        maxWidth: Math.max(20, sl.title.w + 2 * s),
+        fontSize: titleFontSize,
+        lineHeight: titleLineH,
+        fontWeight: titleWeight,
+        italic: coverData.titleItalic,
+        underline: coverData.titleUnderline,
+        colorHex: titleHex,
+        align: isCentered ? 'center' : 'left',
+        fallbackFont: titleFallbackFont,
+      });
+    }
+
+    if (sl.subtitle && rawSub) {
       await drawRichBlock({
         text: rawSub,
-        xLeft: padXLeft + tbOff.dx,
-        topY: cursorY + tbOff.dy,
-        maxWidth: contentWidth,
+        xLeft: sl.subtitle.x - 1 * s,
+        topY: sl.subtitle.topY,
+        maxWidth: Math.max(20, sl.subtitle.w + 2 * s),
         fontSize: subFontSize,
         lineHeight: subLineH,
         fontWeight: subWeight,
@@ -1869,55 +1663,505 @@ export async function generateCoverPagePdf(
         fallbackFont: bodyFallbackFont,
       });
     }
-    cursorY -= measuredSubH;
-  }
 
-  // Accent Pill Bar
-  cursorY -= 12 * s;
-  page.drawRectangle({
-    x: (isCentered ? padXLeft + (contentWidth - 48 * s) / 2 : padXLeft) + tbOff.dx,
-    y: cursorY - 4 * s + tbOff.dy,
-    width: 48 * s,
-    height: 4 * s,
-    color: accentRgb,
-  });
-  cursorY -= 16 * s;
-
-  // Multiline / Bulleted Summary Description (Zero truncation)
-  if (rawSummary.trim()) {
-    cursorY -= 12 * s;
-    const sumOff = off('summary');
-    const maxAllowedSumH = Math.max(40 * s, cursorY - (footerDividerY + 12 * s));
-
-    if (summaryRendered) {
-      const embSum = await pdfDoc.embedPng(dataUrlToUint8Array(summaryRendered.dataUrl));
-      const drawH = Math.min(summaryRendered.height, maxAllowedSumH);
-      const scaleFit = drawH < summaryRendered.height ? drawH / summaryRendered.height : 1;
-      const drawW = summaryRendered.width * scaleFit;
-      page.drawImage(embSum, {
-        x: (isCentered ? padXLeft + (contentWidth - drawW) / 2 : padXLeft) + sumOff.dx,
-        y: cursorY - drawH + sumOff.dy,
-        width: drawW,
-        height: drawH,
+    if (sl.accentBar) {
+      page.drawRectangle({
+        x: sl.accentBar.x,
+        y: sl.accentBar.bottomY,
+        width: sl.accentBar.w,
+        height: sl.accentBar.h,
+        color: accentRgb,
       });
-    } else {
-      await drawRichBlock({
-        text: rawSummary,
-        xLeft: padXLeft + sumOff.dx,
-        topY: cursorY + sumOff.dy,
-        maxWidth: contentWidth,
+    }
+
+    // Summary Block
+    if (sl.summary && rawSummary.trim()) {
+      const sumImg = renderSummaryBlockToPng({
+        rawSummary,
+        maxWidth: Math.max(24, sl.summary.w + 2 * s),
         fontSize: sumFontSize,
         lineHeight: sumLineH,
         fontWeight: sumWeight,
         italic: coverData.summaryItalic,
         underline: coverData.summaryUnderline,
+        fontFamily: cssFontFamily,
+        textColorHex: bodyHex,
+        accentColorHex: accentHex,
+        centered: isCentered,
+        scalePt: s,
+      });
+      if (sumImg) {
+        const embSum = await pdfDoc.embedPng(dataUrlToUint8Array(sumImg.dataUrl));
+        const fitScale = sumImg.height > sl.summary.h + 14 * s ? sl.summary.h / sumImg.height : 1;
+        page.drawImage(embSum, {
+          x: sl.summary.x,
+          y: sl.summary.topY - sumImg.height * fitScale,
+          width: sumImg.width * fitScale,
+          height: sumImg.height * fitScale,
+        });
+      }
+    }
+
+    // Footer Divider Rule
+    if (sl.footerDivider) {
+      page.drawLine({
+        start: { x: sl.footerDivider.x, y: sl.footerDivider.topY },
+        end: { x: sl.footerDivider.x + sl.footerDivider.w, y: sl.footerDivider.topY },
+        thickness: 0.85 * s,
+        color: dividerRgb,
+        opacity: 0.65,
+      });
+    }
+
+    // Footer Metadata
+    const metaRightAligned = shouldIncludeQr && qrPos === 'bottom-left';
+    const metaAlign: 'left' | 'center' | 'right' =
+      isCentered && !shouldIncludeQr ? 'center' : metaRightAligned ? 'right' : 'left';
+
+    const drawMetaSlot = async (
+      slot: PdfSlotBox | undefined,
+      text: string,
+      fontSizePx: number,
+      fontWeight: number,
+      colorHex: string,
+      opts: { opacity?: number; uppercase?: boolean; mono?: boolean } = {}
+    ) => {
+      if (!slot || !text) return;
+      await drawRichBlock({
+        text,
+        uppercase: opts.uppercase,
+        xLeft: slot.x - 1 * s,
+        topY: slot.topY,
+        maxWidth: Math.max(24, slot.w + 4 * s),
+        fontSize: fontSizePx * s,
+        lineHeight: fontSizePx * 1.25 * s,
+        fontWeight,
+        fontFamily: opts.mono ? '"JetBrains Mono", monospace' : cssFontFamily,
+        colorHex,
+        opacity: opts.opacity,
+        align: metaAlign,
+        fallbackFont: opts.mono ? fontCourierBold : bodyBoldFallbackFont,
+      });
+    };
+
+    if (shouldIncludeQr && qrPos === 'bottom-center') {
+      if (sl.metaInlineRow && (coverData.preparedBy || coverData.date)) {
+        const inlineTxt = [coverData.preparedBy, coverData.date].filter(Boolean).join('   ·   ');
+        const inlineSz = Math.max(9, metaFontPx - 1);
+        await drawRichBlock({
+          text: inlineTxt,
+          xLeft: sl.metaInlineRow.x - 4 * s,
+          topY: sl.metaInlineRow.topY,
+          maxWidth: Math.max(40, sl.metaInlineRow.w + 8 * s),
+          fontSize: inlineSz * s,
+          lineHeight: inlineSz * 1.3 * s,
+          fontWeight: 500,
+          colorHex: bodyHex,
+          align: 'center',
+          fallbackFont: bodyFallbackFont,
+        });
+      }
+      if (sl.metaInlineVerif && verificationLine) {
+        await drawRichBlock({
+          text: verificationLine,
+          xLeft: sl.metaInlineVerif.x - 4 * s,
+          topY: sl.metaInlineVerif.topY,
+          maxWidth: Math.max(40, sl.metaInlineVerif.w + 8 * s),
+          fontSize: 8.5 * s,
+          lineHeight: 11 * s,
+          fontWeight: 700,
+          fontFamily: '"JetBrains Mono", monospace',
+          colorHex: accentHex,
+          align: 'center',
+          fallbackFont: fontCourierBold,
+        });
+      }
+    } else {
+      await drawMetaSlot(
+        sl.metaPreparedLabel,
+        'Prepared By',
+        Math.max(8, metaFontPx - 2),
+        700,
+        bodyHex,
+        { opacity: 0.6, uppercase: true }
+      );
+      await drawMetaSlot(
+        sl.metaPreparedVal,
+        coverData.preparedBy,
+        metaFontPx,
+        600,
+        bodyHex
+      );
+      await drawMetaSlot(
+        sl.metaDateLabel,
+        'Date',
+        Math.max(8, metaFontPx - 2),
+        700,
+        bodyHex,
+        { opacity: 0.6, uppercase: true }
+      );
+      await drawMetaSlot(
+        sl.metaDateVal,
+        coverData.date,
+        metaFontPx,
+        500,
+        bodyHex,
+        { opacity: 0.9 }
+      );
+      await drawMetaSlot(
+        sl.metaVerification,
+        verificationLine,
+        Math.max(7.5, metaFontPx - 3.5),
+        700,
+        accentHex,
+        { mono: true }
+      );
+      await drawMetaSlot(
+        sl.metaSoftCopy,
+        'Official Soft Copy · Google Drive',
+        Math.max(7.5, metaFontPx - 3),
+        500,
+        bodyHex,
+        { opacity: 0.6, mono: true }
+      );
+    }
+
+    // Authorized Signature
+    if (embeddedSignature && sl.signatureImg) {
+      page.drawImage(embeddedSignature, {
+        x: sl.signatureImg.x,
+        y: sl.signatureImg.bottomY,
+        width: sl.signatureImg.w,
+        height: sl.signatureImg.h,
+      });
+    }
+    if (sl.signatureLine) {
+      page.drawLine({
+        start: { x: sl.signatureLine.x, y: sl.signatureLine.topY },
+        end: { x: sl.signatureLine.x + sl.signatureLine.w, y: sl.signatureLine.topY },
+        thickness: 0.8 * s,
+        color: hexToPdfRgb(bodyHex),
+        opacity: 0.85,
+      });
+    }
+    if (sl.signatureLabel) {
+      const sigLabel = coverData.signatureLabel || coverData.preparedBy || 'Authorized Signature';
+      await drawRichBlock({
+        text: sigLabel,
+        xLeft: sl.signatureLabel.x,
+        topY: sl.signatureLabel.topY,
+        maxWidth: Math.max(40, sl.signatureLabel.w),
+        fontSize: 9 * s,
+        lineHeight: 11 * s,
+        fontWeight: 600,
         colorHex: bodyHex,
+        opacity: 0.82,
+        align: 'center',
+        fallbackFont: bodyBoldFallbackFont,
+      });
+    }
+
+    // QR Code Card + Badge + CTA
+    if (shouldIncludeQr && sl.qrCard) {
+      const cardPng = await renderRoundedBoxPngBytes(
+        sl.qrCard.w,
+        sl.qrCard.h,
+        10 * s,
+        coverData.qrBgColor || '#ffffff',
+        '#cbd5e1',
+        1 * s
+      );
+      if (cardPng) {
+        const embCard = await pdfDoc.embedPng(cardPng);
+        page.drawImage(embCard, {
+          x: sl.qrCard.x,
+          y: sl.qrCard.bottomY,
+          width: sl.qrCard.w,
+          height: sl.qrCard.h,
+        });
+      } else {
+        page.drawRectangle({
+          x: sl.qrCard.x,
+          y: sl.qrCard.bottomY,
+          width: sl.qrCard.w,
+          height: sl.qrCard.h,
+          color: hexToPdfRgb(coverData.qrBgColor || '#ffffff', '#ffffff'),
+          borderColor: hexToPdfRgb('#cbd5e1'),
+          borderWidth: 1 * s,
+        });
+      }
+
+      if (embeddedQr && sl.qrImg) {
+        page.drawImage(embeddedQr, {
+          x: sl.qrImg.x,
+          y: sl.qrImg.bottomY,
+          width: sl.qrImg.w,
+          height: sl.qrImg.h,
+        });
+      }
+
+      if (sl.qrBadge) {
+        await drawRichBlock({
+          text: 'SCAN FOR DRIVE COPY',
+          xLeft: sl.qrBadge.x - 4 * s,
+          topY: sl.qrBadge.topY,
+          maxWidth: Math.max(40, sl.qrBadge.w + 8 * s),
+          fontSize: 8 * s,
+          lineHeight: 9.5 * s,
+          fontWeight: 700,
+          colorHex: '#0f172a',
+          align: 'center',
+          fallbackFont: fontHelveticaBold,
+        });
+      }
+
+      if (sl.qrCta) {
+        await drawRichBlock({
+          text: ctaRaw,
+          xLeft: sl.qrCta.x - 2 * s,
+          topY: sl.qrCta.topY,
+          maxWidth: Math.max(60, sl.qrCta.w + 4 * s),
+          fontSize: ctaFontPx * s,
+          lineHeight: ctaFontPx * 1.25 * s,
+          fontWeight: 400,
+          colorHex: bodyHex,
+          opacity: 0.75,
+          align: 'center',
+          fallbackFont: bodyFallbackFont,
+        });
+      }
+    }
+  } else {
+    // ==========================================================================
+    // PATH B: CLEAN GEOMETRY FALLBACK (Headless / Off-view generation)
+    // ==========================================================================
+    const padXLeft = geom.padLeft * s;
+    const padXRight = geom.padRight * s;
+    const padBottom = geom.padBottom * s;
+    const contentWidth = dims.width - padXLeft - padXRight;
+
+    const qrImgSize = (coverData.qrSizePx ?? 108) * s;
+    const qrCardPad = 8 * s;
+    const qrLabelH = 16 * s;
+    const qrCardW = qrImgSize + qrCardPad * 2;
+    const qrCardH = qrImgSize + qrCardPad * 2 + qrLabelH;
+    const ctaLineCount = shouldIncludeQr ? Math.max(1, Math.min(3, Math.ceil(ctaRaw.length / 24))) : 0;
+    const ctaBlockH = ctaLineCount > 0 ? 6 * s + ctaLineCount * (ctaFontPx * 1.25 * s) : 0;
+
+    let sigDrawW = 0;
+    let sigDrawH = 0;
+    if (embeddedSignature) {
+      const maxH = (coverData.signatureScalePx ?? 36) * s;
+      const maxW = maxH * 3.4;
+      const ratio = Math.min(maxW / embeddedSignature.width, maxH / embeddedSignature.height);
+      sigDrawW = embeddedSignature.width * ratio;
+      sigDrawH = embeddedSignature.height * ratio;
+    }
+    const hasSignature = !!embeddedSignature;
+    const sigTotalH = hasSignature ? sigDrawH + 18 * s : 0;
+
+    const metaStackHeight =
+      (coverData.preparedBy ? 34 * s : 0) +
+      (coverData.date ? 30 * s : 0) +
+      (verificationLine ? 16 * s : 0) +
+      (shouldIncludeQr ? 14 * s : 0);
+
+    let footerTopY = padBottom + Math.max(qrCardH + ctaBlockH, metaStackHeight + (hasSignature ? sigTotalH + 10 * s : 0));
+    let qrCardBottomY = padBottom + ctaBlockH;
+
+    if (!shouldIncludeQr) {
+      footerTopY = padBottom + (isCentered ? metaStackHeight + (hasSignature ? sigTotalH + 12 * s : 0) : Math.max(28 * s, metaStackHeight, sigTotalH));
+    } else if (qrPos === 'bottom-center') {
+      const hasMeta = Boolean(coverData.preparedBy || coverData.date || verificationLine);
+      const metaRowH = hasMeta ? (verificationLine ? 32 * s : 18 * s) + 8 * s : 0;
+      footerTopY = padBottom + metaRowH + ctaBlockH + qrCardH + (hasSignature ? sigTotalH + 10 * s : 0);
+      qrCardBottomY = padBottom + metaRowH + ctaBlockH;
+    }
+
+    const footerDividerY = footerTopY + 16 * s;
+    page.drawLine({
+      start: { x: padXLeft, y: footerDividerY },
+      end: { x: dims.width - padXRight, y: footerDividerY },
+      thickness: 0.8 * s,
+      color: dividerRgb,
+    });
+
+    if (shouldIncludeQr && embeddedQr) {
+      const qrOff = off('qrBlock');
+      const baseQrX =
+        qrPos === 'bottom-left'
+          ? padXLeft
+          : qrPos === 'bottom-center'
+          ? (dims.width - qrCardW) / 2
+          : dims.width - padXRight - qrCardW;
+      const qrCardX = baseQrX + qrOff.dx;
+      const adjQrY = qrCardBottomY + qrOff.dy;
+
+      const cardPng = await renderRoundedBoxPngBytes(qrCardW, qrCardH, 10 * s, coverData.qrBgColor || '#ffffff', '#cbd5e1', 1 * s);
+      if (cardPng) {
+        const embCard = await pdfDoc.embedPng(cardPng);
+        page.drawImage(embCard, { x: qrCardX, y: adjQrY, width: qrCardW, height: qrCardH });
+      }
+      page.drawImage(embeddedQr, {
+        x: qrCardX + qrCardPad,
+        y: adjQrY + qrCardPad + qrLabelH,
+        width: qrImgSize,
+        height: qrImgSize,
+      });
+      await drawRichBlock({
+        text: 'SCAN FOR DRIVE COPY',
+        xLeft: qrCardX,
+        topY: adjQrY + qrCardPad + qrLabelH - 2 * s,
+        maxWidth: qrCardW,
+        fontSize: 8 * s,
+        lineHeight: 9.5 * s,
+        fontWeight: 700,
+        colorHex: '#0f172a',
+        align: 'center',
+        fallbackFont: fontHelveticaBold,
+      });
+      await drawRichBlock({
+        text: ctaRaw,
+        xLeft: qrCardX + qrCardW / 2 - 65 * s,
+        topY: adjQrY - 6 * s,
+        maxWidth: 130 * s,
+        fontSize: ctaFontPx * s,
+        lineHeight: ctaFontPx * 1.25 * s,
+        fontWeight: 400,
+        colorHex: bodyHex,
+        opacity: 0.75,
+        align: 'center',
+        fallbackFont: bodyFallbackFont,
+      });
+    }
+
+    // Middle Stack
+    const topAreaStart = dims.height - geom.padTop * s;
+    const titleAreaFrac = Math.max(0.4, Math.min(1, (coverData.titleAreaWidthPct ?? 100) / 100));
+    const titleBoxW = contentWidth * titleAreaFrac;
+    const titleBoxX = isCentered ? padXLeft + (contentWidth - titleBoxW) / 2 : padXLeft;
+    const sumAreaFrac = Math.max(0.4, Math.min(1, (coverData.summaryAreaWidthPct ?? 100) / 100));
+    const sumBoxW = contentWidth * sumAreaFrac;
+    const sumBoxX = isCentered ? padXLeft + (contentWidth - sumBoxW) / 2 : padXLeft;
+
+    let cursorY = topAreaStart;
+    if (embeddedLogo) {
+      const maxH = (coverData.logoScalePx ?? 40) * s;
+      const ratio = Math.min((maxH * 3.8) / embeddedLogo.width, maxH / embeddedLogo.height);
+      const lw = embeddedLogo.width * ratio;
+      const lh = embeddedLogo.height * ratio;
+      const lOff = off('logo');
+      const lx =
+        coverData.logoPosition === 'top-center'
+          ? padXLeft + (contentWidth - lw) / 2
+          : coverData.logoPosition === 'top-right'
+          ? dims.width - padXRight - lw
+          : padXLeft;
+      page.drawImage(embeddedLogo, { x: lx + lOff.dx, y: cursorY - lh + lOff.dy, width: lw, height: lh });
+      cursorY -= lh + 16 * s;
+    }
+
+    const tbOff = off('titleBlock');
+    const usedTitleH = await drawRichBlock({
+      text: rawTitle,
+      xLeft: titleBoxX + tbOff.dx,
+      topY: cursorY + tbOff.dy,
+      maxWidth: titleBoxW,
+      fontSize: titleFontSize,
+      lineHeight: titleLineH,
+      fontWeight: titleWeight,
+      italic: coverData.titleItalic,
+      underline: coverData.titleUnderline,
+      colorHex: titleHex,
+      align: isCentered ? 'center' : 'left',
+      fallbackFont: titleFallbackFont,
+    });
+    cursorY -= usedTitleH + 10 * s;
+
+    if (rawSub) {
+      const usedSubH = await drawRichBlock({
+        text: rawSub,
+        xLeft: titleBoxX + tbOff.dx,
+        topY: cursorY + tbOff.dy,
+        maxWidth: titleBoxW,
+        fontSize: subFontSize,
+        lineHeight: subLineH,
+        fontWeight: subWeight,
+        italic: coverData.subtitleItalic,
+        underline: coverData.subtitleUnderline,
+        colorHex: subtitleHex,
+        opacity: 0.9,
         align: isCentered ? 'center' : 'left',
         fallbackFont: bodyFallbackFont,
+      });
+      cursorY -= usedSubH + 10 * s;
+    }
+
+    page.drawRectangle({
+      x: (isCentered ? padXLeft + (contentWidth - 52 * s) / 2 : padXLeft) + tbOff.dx,
+      y: cursorY - 4 * s + tbOff.dy,
+      width: 52 * s,
+      height: 4 * s,
+      color: accentRgb,
+    });
+    cursorY -= 16 * s;
+
+    if (rawSummary.trim()) {
+      const sumOff = off('summary');
+      const sumImg = renderSummaryBlockToPng({
+        rawSummary,
+        maxWidth: sumBoxW,
+        fontSize: sumFontSize,
+        lineHeight: sumLineH,
+        fontWeight: sumWeight,
+        italic: coverData.summaryItalic,
+        underline: coverData.summaryUnderline,
+        fontFamily: cssFontFamily,
+        textColorHex: bodyHex,
+        accentColorHex: accentHex,
+        centered: isCentered,
+        scalePt: s,
+      });
+      if (sumImg) {
+        const embSum = await pdfDoc.embedPng(dataUrlToUint8Array(sumImg.dataUrl));
+        page.drawImage(embSum, {
+          x: sumBoxX + sumOff.dx,
+          y: cursorY - sumImg.height + sumOff.dy,
+          width: sumImg.width,
+          height: sumImg.height,
+        });
+      }
+    }
+
+    // Metadata & Signature Fallback
+    const metaOff = off('metaBlock');
+    if (coverData.preparedBy || coverData.date) {
+      const metaText = [coverData.preparedBy, coverData.date].filter(Boolean).join(' · ');
+      await drawRichBlock({
+        text: metaText,
+        xLeft: padXLeft + metaOff.dx,
+        topY: footerDividerY - 14 * s + metaOff.dy,
+        maxWidth: contentWidth,
+        fontSize: metaFontPx * s,
+        lineHeight: metaFontPx * 1.3 * s,
+        fontWeight: 600,
+        colorHex: bodyHex,
+        align: isCentered && !shouldIncludeQr ? 'center' : qrPos === 'bottom-left' ? 'right' : 'left',
+        fallbackFont: bodyBoldFallbackFont,
+      });
+    }
+    if (embeddedSignature) {
+      const sigOff = off('signature');
+      page.drawImage(embeddedSignature, {
+        x: padXLeft + sigOff.dx,
+        y: padBottom + 16 * s + sigOff.dy,
+        width: sigDrawW,
+        height: sigDrawH,
       });
     }
   }
 
+  // 4. Applied Cover Stamps (Supports dragged customX / customY)
   const coverScopedStamps = (coverData.appliedStamps || []).filter(
     (st) => st.pageScope === 'cover-only' || st.pageScope === 'all-including-cover'
   );
@@ -2003,13 +2247,19 @@ async function drawAppliedStampsOnPage(
       drawH *= shrink;
     }
 
-    const { cx, cy } = resolveStampCenterPoint(
-      stamp.position || 'bottom-right',
-      width,
-      height,
-      drawW,
-      drawH
-    );
+    const { cx, cy } =
+      stamp.customX !== undefined && stamp.customY !== undefined
+        ? {
+            cx: width * (stamp.customX / 100),
+            cy: height * (1 - stamp.customY / 100),
+          }
+        : resolveStampCenterPoint(
+            stamp.position || 'bottom-right',
+            width,
+            height,
+            drawW,
+            drawH
+          );
 
     const pdfAngleDeg = -(Number(stamp.rotationDeg) || 0);
     const rad = (pdfAngleDeg * Math.PI) / 180;

@@ -36,7 +36,6 @@ import { DriveSyncPanel } from './components/DriveSyncPanel';
 import { ExportModal } from './components/ExportModal';
 import { EmailShareModal } from './components/EmailShareModal';
 import { HistoryDashboard } from './components/HistoryDashboard';
-import { BatchProcessingPanel } from './components/BatchProcessingPanel';
 import { PdfToolsPanel, PdfToolTab } from './components/PdfToolsPanel';
 import { ImageToolsPanel, ImageToolTab } from './components/ImageToolsPanel';
 import { TypewriterWelcome } from './components/TypewriterWelcome';
@@ -61,7 +60,6 @@ import {
 import { OnboardingTutorial } from './components/OnboardingTutorial';
 import { PaperLinkChatbot } from './components/PaperLinkChatbot';
 import { DocumentPreviewModal, PreviewTarget } from './components/DocumentPreviewModal';
-import { StudioScanCropPanel } from './components/StudioScanCropPanel';
 import { UserProfileModal } from './components/UserProfileModal';
 import { COVER_THEMES } from './constants/themes';
 import { parseUploadedDocument } from './services/documentParser';
@@ -84,7 +82,6 @@ import {
   LetterheadPresetRecord,
   SavedDocRecord,
   UploadedDocInfo,
-  BatchItem,
   UserProfileData,
 } from './types';
 import { generateQRCodeDataUrl } from './services/qrService';
@@ -113,15 +110,12 @@ import {
   Layers,
   AlertCircle,
   Loader2,
-  Files,
   FolderOpen,
   Eye,
   Save,
   QrCode,
   ShieldCheck,
   HelpCircle,
-  ScanLine,
-  Maximize2,
   Sparkles,
   ChevronDown,
   ChevronUp,
@@ -130,8 +124,8 @@ import {
 } from 'lucide-react';
 
 type Step = 1 | 2 | 3 | 4 | 5;
-type StudioSection = 'editor' | 'scan-crop' | 'batch' | 'library';
-const STUDIO_SECTION_ORDER: StudioSection[] = ['editor', 'scan-crop', 'batch', 'library'];
+type StudioSection = 'editor' | 'library';
+const STUDIO_SECTION_ORDER: StudioSection[] = ['editor', 'library'];
 
 interface FooterAction {
   text: string;
@@ -595,9 +589,6 @@ export default function App() {
   const [downloadSuccessMsg, setDownloadSuccessMsg] = useState<string | null>(null);
   const [downloadErrorMsg, setDownloadErrorMsg] = useState<string | null>(null);
 
-  // Batch items
-  const [batchItems, setBatchItems] = useState<BatchItem[]>([]);
-
   // Modals
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
@@ -614,12 +605,12 @@ export default function App() {
   const [letterheadPresets, setLetterheadPresets] = useState<LetterheadPresetRecord[]>([]);
   const [pendingLetterheadPreset, setPendingLetterheadPreset] = useState<LetterheadPresetRecord | null>(null);
 
-  // Route switcher syncing /privacy & /terms URLs and nesting Batch/Library inside Cover Studio
+  // Route switcher syncing /privacy & /terms URLs and nesting Library inside Cover Studio
   const navigateView = useCallback((view: AppView | 'batch' | 'library') => {
     setAuthErrorMsg(null);
     if (view === 'batch') {
-      setActiveView('studio');
-      selectStudioSection('batch');
+      setActivePdfTool('pdf-merge');
+      setActiveView('tools');
     } else if (view === 'library') {
       setActiveView('studio');
       selectStudioSection('library');
@@ -1577,8 +1568,12 @@ export default function App() {
       ...prev,
       themeId: theme.id,
       primaryColor: theme.primaryColor,
-      accentColor: prev.accentColor || theme.accentColor,
-      font: prev.font || theme.defaultFont,
+      accentColor: theme.accentColor,
+      titleColor: undefined,
+      subtitleColor: undefined,
+      textColor: undefined,
+      bannerHeightPx: undefined,
+      font: theme.defaultFont,
       imageUrl: theme.defaultImage,
     }));
   };
@@ -1725,17 +1720,17 @@ export default function App() {
 
   const STEPS_NAV = includeQr
     ? [
-        { num: 1 as Step, displayNum: 1, label: 'Pick Your File', short: 'File', icon: UploadCloud },
-        { num: 2 as Step, displayNum: 2, label: 'Cover Look', short: 'Look', icon: Layout },
-        { num: 3 as Step, displayNum: 3, label: 'Customize', short: 'Customize', icon: Palette },
-        { num: 4 as Step, displayNum: 4, label: 'Save to Drive', short: 'Drive QR', icon: HardDrive },
-        { num: 5 as Step, displayNum: 5, label: 'Download PDF', short: 'Save', icon: FileCheck2 },
+        { num: 1 as Step, displayNum: 1, label: 'File', short: 'File', icon: UploadCloud },
+        { num: 2 as Step, displayNum: 2, label: 'Theme', short: 'Theme', icon: Layout },
+        { num: 3 as Step, displayNum: 3, label: 'Design', short: 'Design', icon: Palette },
+        { num: 4 as Step, displayNum: 4, label: 'Drive QR', short: 'QR', icon: HardDrive },
+        { num: 5 as Step, displayNum: 5, label: 'Export', short: 'Export', icon: FileCheck2 },
       ]
     : [
-        { num: 1 as Step, displayNum: 1, label: 'Pick Your File', short: 'File', icon: UploadCloud },
-        { num: 2 as Step, displayNum: 2, label: 'Cover Look', short: 'Look', icon: Layout },
-        { num: 3 as Step, displayNum: 3, label: 'Customize', short: 'Customize', icon: Palette },
-        { num: 5 as Step, displayNum: 4, label: 'Download PDF', short: 'Save', icon: FileCheck2 },
+        { num: 1 as Step, displayNum: 1, label: 'File', short: 'File', icon: UploadCloud },
+        { num: 2 as Step, displayNum: 2, label: 'Theme', short: 'Theme', icon: Layout },
+        { num: 3 as Step, displayNum: 3, label: 'Design', short: 'Design', icon: Palette },
+        { num: 5 as Step, displayNum: 4, label: 'Export', short: 'Export', icon: FileCheck2 },
       ];
 
   const currentDisplayStep =
@@ -2067,12 +2062,12 @@ export default function App() {
               onPreviewDocument={setPreviewTarget}
             />
           ) : (
-            /* COVER STUDIO WORKSPACE: FIXED-VIEWPORT DESKTOP WORKBENCH + CONSTANT NEXT BUTTON + ZERO CLUTTER */
-            <div className="space-y-3">
-              {/* Unified Studio Control Bar (Single Navigation Row for Editor / Crop / Batch / Library + Mode Switch) */}
-              <LiquidCrystalCard accentGlow="yellow" className="rounded-2xl px-3 py-2 sm:px-4">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  {/* Left: Brand Title + Step Readout + Studio Companion Robot */}
+            /* COVER STUDIO WORKSPACE: ENLARGED FITTED PREVIEW + STREAMLINED EDITOR + COMPACT COVER STEPS */
+            <div className="space-y-2">
+              {/* Compact Studio Header */}
+              <LiquidCrystalCard accentGlow="yellow" className="rounded-2xl px-3 py-1.5 sm:px-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Left: Brand Title + Step Readout */}
                   <div className="flex items-center gap-2 min-w-0">
                     {showMiniRobot && (
                       <MiniAiRobot
@@ -2084,7 +2079,7 @@ export default function App() {
                           setIsSettingsOpen(true);
                         }}
                         title="Click to say hi to PaperLink Bot!"
-                        sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]"
+                        sizeClassName="w-7 h-7 overflow-visible drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]"
                       />
                     )}
                     <span className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-white whitespace-nowrap">
@@ -2094,27 +2089,25 @@ export default function App() {
                       ·
                     </span>
                     <span className="text-xs font-mono font-semibold text-amber-700 dark:text-yellow-400 tabular-nums whitespace-nowrap">
-                      {studioSection === 'scan-crop'
-                        ? 'Crop & Scan'
-                        : studioSection === 'batch'
-                        ? `Batch (${batchItems.length})`
-                        : studioSection === 'library'
+                      {studioSection === 'library'
                         ? `Library (${savedDocs.length})`
-                        : `Step ${currentDisplayStep} / ${totalStudioSteps}`}
+                        : `Step ${currentDisplayStep}/${totalStudioSteps}`}
                     </span>
                   </div>
 
-                  {/* Center: Clean Unified Studio Mode Tabs with Proper Boundaries */}
+                  {/* Center: Simplified Editor / Library Switch */}
                   <div
                     role="tablist"
                     aria-label="Cover Studio workspace sections"
-                    className="flex items-center gap-1 p-1 rounded-2xl bg-slate-100/95 dark:bg-zinc-950/95 border border-slate-200/95 dark:border-zinc-700/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_10px_-3px_rgba(15,23,42,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-x-auto no-scrollbar max-w-full"
+                    className="flex items-center gap-1 p-0.5 rounded-xl bg-slate-100/95 dark:bg-zinc-950/95 border border-slate-200/95 dark:border-zinc-700/85"
                   >
                     {[
-                      { id: 'editor' as StudioSection, label: 'Cover Editor', icon: Layout },
-                      { id: 'scan-crop' as StudioSection, label: 'Crop / Scan', icon: ScanLine },
-                      { id: 'batch' as StudioSection, label: `Batch (${batchItems.length})`, icon: Files },
-                      { id: 'library' as StudioSection, label: `Library (${savedDocs.length})`, icon: FolderOpen },
+                      { id: 'editor' as StudioSection, label: 'Editor', icon: Layout },
+                      {
+                        id: 'library' as StudioSection,
+                        label: savedDocs.length > 0 ? `Library (${savedDocs.length})` : 'Library',
+                        icon: FolderOpen,
+                      },
                     ].map((tab) => {
                       const Icon = tab.icon;
                       const isActive = studioSection === tab.id;
@@ -2125,17 +2118,17 @@ export default function App() {
                           aria-selected={isActive}
                           type="button"
                           onClick={() => selectStudioSection(tab.id)}
-                          className={`relative px-2.5 sm:px-3.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                          className={`relative px-2.5 sm:px-3 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                             isActive
                               ? 'text-[var(--pl-cta-text)] border-[var(--pl-cta-border)]'
-                              : 'text-slate-700 dark:text-zinc-300 border-transparent hover:text-slate-950 dark:hover:text-white hover:border-slate-300/85 dark:hover:border-zinc-700 hover:bg-white/80 dark:hover:bg-zinc-900/75'
+                              : 'text-slate-700 dark:text-zinc-300 border-transparent hover:text-slate-950 dark:hover:text-white'
                           }`}
                         >
                           {isActive && (
                             <motion.span
                               layoutId="studioSectionPill"
                               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-[11px] bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                              className="absolute inset-0 rounded-[7px] bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
                             />
                           )}
                           <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
@@ -2145,31 +2138,32 @@ export default function App() {
                     })}
                   </div>
 
-                  {/* Right: Step Guide (Hover Typewriter 6.5s) + QR / Offline Mode Switch */}
-                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  {/* Right: Compact Guide Icon + QR / Clean Cover Switch */}
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {studioSection === 'editor' && (
-                      <TypewriterButton
-                        variant="dark"
-                        size="sm"
-                        lingerMs={6500}
-                        icon={<HelpCircle className="w-3.5 h-3.5 text-amber-700 dark:text-yellow-400" />}
-                        text="Step Guide"
+                      <button
+                        type="button"
                         onClick={() => {
                           setCurrentStep(1);
                           setTimeout(() => setIsTutorialOpen(true), 80);
                         }}
-                      />
+                        title="Step Guide"
+                        aria-label="Open Step Guide"
+                        className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100/90 dark:bg-zinc-900 text-amber-700 dark:text-yellow-400 hover:border-[var(--pl-accent)] transition-colors cursor-pointer"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" />
+                      </button>
                     )}
 
                     <div
                       data-tour-target="studio-mode-toggle"
                       role="group"
                       aria-label="Cover output mode"
-                      className={`relative grid grid-cols-2 p-1 rounded-xl border bg-zinc-100/95 dark:bg-zinc-950 transition-shadow duration-300 shrink-0 ${
+                      className={`relative grid grid-cols-2 p-0.5 rounded-xl border bg-zinc-100/95 dark:bg-zinc-950 transition-shadow duration-300 shrink-0 ${
                         neonGlowMode === 'full'
                           ? includeQr
-                            ? 'border-[var(--pl-accent)]/75 dark:border-yellow-400/75 shadow-[0_0_18px_-4px_rgba(var(--pl-accent-rgb),0.4)]'
-                            : 'border-sky-600/70 dark:border-cyan-400/75 shadow-[0_0_18px_-4px_rgba(var(--pl-glow-rgb),0.4)]'
+                            ? 'border-[var(--pl-accent)]/75 dark:border-yellow-400/75 shadow-[0_0_16px_-4px_rgba(var(--pl-accent-rgb),0.35)]'
+                            : 'border-sky-600/70 dark:border-cyan-400/75 shadow-[0_0_16px_-4px_rgba(var(--pl-glow-rgb),0.35)]'
                           : 'border-zinc-200 dark:border-zinc-700'
                       }`}
                     >
@@ -2177,7 +2171,7 @@ export default function App() {
                         type="button"
                         onClick={() => handleToggleQrMode(true)}
                         aria-pressed={includeQr}
-                        className={`relative z-10 px-2.5 py-1 rounded-lg flex items-center justify-center gap-1.5 text-left transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`relative z-10 px-2 py-1 rounded-lg flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                           includeQr ? 'text-[var(--pl-cta-text)]' : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'
                         }`}
                       >
@@ -2188,15 +2182,15 @@ export default function App() {
                             className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))]"
                           />
                         )}
-                        <QrCode className="w-3.5 h-3.5 relative z-10 shrink-0 stroke-[2.25]" />
-                        <span className="relative z-10 text-[11px] font-extrabold">Cover + QR</span>
+                        <QrCode className="w-3 h-3 relative z-10 shrink-0 stroke-[2.25]" />
+                        <span className="relative z-10 text-[11px] font-extrabold">QR Cover</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleToggleQrMode(false)}
                         aria-pressed={!includeQr}
-                        className={`relative z-10 px-2.5 py-1 rounded-lg flex items-center justify-center gap-1.5 text-left transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`relative z-10 px-2 py-1 rounded-lg flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                           !includeQr ? 'text-[var(--pl-cta-text)]' : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'
                         }`}
                       >
@@ -2207,57 +2201,42 @@ export default function App() {
                             className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] dark:bg-cyan-400 dark:bg-none"
                           />
                         )}
-                        <ShieldCheck className="w-3.5 h-3.5 relative z-10 shrink-0 stroke-[2.25]" />
-                        <span className="relative z-10 text-[11px] font-extrabold">Clean Cover</span>
+                        <ShieldCheck className="w-3 h-3 relative z-10 shrink-0 stroke-[2.25]" />
+                        <span className="relative z-10 text-[11px] font-extrabold">Clean</span>
                       </button>
                     </div>
                   </div>
                 </div>
               </LiquidCrystalCard>
 
-              {/* Mobile Collapsible Preview Toggle & Doc Scale Strip (< md) */}
+              {/* Mobile Collapsible Preview Toggle (< md) */}
               {studioSection === 'editor' && (
-                <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800">
+                <div className="md:hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800">
                   <button
                     type="button"
                     onClick={() => setMobilePreviewOpen((p) => !p)}
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-white cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5 text-blue-700 dark:text-yellow-400" />
-                    <span>{mobilePreviewOpen ? 'Hide Cover Preview' : 'Show Live Preview'}</span>
+                    <span>{mobilePreviewOpen ? 'Hide Preview' : 'Show Live Preview'}</span>
                     {mobilePreviewOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                   </button>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-zinc-600 dark:text-zinc-400 font-semibold">Scale</span>
-                    <input
-                      type="range"
-                      min={50}
-                      max={125}
-                      step={1}
-                      aria-label="Mobile document page scale"
-                      value={coverData.documentPageScale ?? 100}
-                      onChange={(e) =>
-                        setCoverData((prev) => ({ ...prev, documentPageScale: Number(e.target.value) }))
-                      }
-                      className="w-20 h-1.5 accent-[var(--pl-accent)] dark:accent-yellow-400 cursor-pointer"
-                    />
-                    <span className="font-mono text-[11px] font-bold text-blue-700 dark:text-yellow-400 tabular-nums">
-                      {coverData.documentPageScale ?? 100}%
-                    </span>
-                  </div>
+                  <span className="text-[11px] font-mono font-semibold text-amber-700 dark:text-yellow-400 tabular-nums">
+                    {totalPages} {totalPages === 1 ? 'Pg' : 'Pgs'}
+                  </span>
                 </div>
               )}
 
-              {/* 3-COLUMN LOCKED-HEIGHT WORKBENCH: CONSTANT LEFT PREVIEW · CENTER PANEL WITH FIXED FOOTER · RIGHT INSPECTOR */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch lg:h-[calc(100vh-8.75rem)] lg:min-h-[540px]">
-                {/* 1. VERY LEFT CONSTANT COVER PREVIEW (Always pinned left on md+; collapsible on mobile) */}
+              {/* 3-COLUMN WORKBENCH: LARGE FITTED LEFT PREVIEW · STREAMLINED CENTER · COMPACT COVER STEPS */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch lg:h-[calc(100vh-7.75rem)] lg:min-h-[560px]">
+                {/* 1. ENLARGED FITTED COVER PREVIEW (Always pinned left on md+; collapsible on mobile) */}
                 <div
                   data-tour-target="studio-preview"
                   className={`${
-                    mobilePreviewOpen ? 'block h-[420px]' : 'hidden md:block'
-                  } md:col-span-5 lg:col-span-4 md:h-[calc(100vh-10rem)] lg:h-full min-h-0 min-w-0`}
+                    mobilePreviewOpen ? 'block h-[500px]' : 'hidden md:block'
+                  } md:col-span-6 lg:col-span-5 md:h-[calc(100vh-8.75rem)] lg:h-full min-h-0 min-w-0`}
                 >
-                  <div className="h-full min-h-0 flex flex-col p-3 bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-xs">
+                  <div className="h-full min-h-0 flex flex-col p-2 bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-xs">
                     <CoverPreview
                       coverData={coverData}
                       currentDoc={currentDoc}
@@ -2272,8 +2251,8 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 2. CENTER WORKSPACE (Fixed-position Back/Next bar pinned at bottom on md+ with smooth directional slide-in between sections) */}
-                <div className="md:col-span-7 lg:col-span-5 lg:h-full flex flex-col min-h-0 min-w-0 overflow-hidden">
+                {/* 2. CENTER WORKSPACE */}
+                <div className="md:col-span-6 lg:col-span-5 lg:h-full flex flex-col min-h-0 min-w-0 overflow-hidden">
                   <AnimatePresence mode="wait" custom={studioSlideDir}>
                     <motion.div
                       key={studioSection}
@@ -2284,39 +2263,7 @@ export default function App() {
                       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                       className="flex-1 flex flex-col min-h-0 min-w-0"
                     >
-                      {studioSection === 'scan-crop' ? (
-                        <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5">
-                          <StudioScanCropPanel
-                            onApplyPdfToCoverStudio={handleReceivePdfFromTools}
-                            onPreviewDocument={setPreviewTarget}
-                            onTaskComplete={triggerTaskTypewriter}
-                            onBackToEditor={() => selectStudioSection('editor')}
-                          />
-                        </div>
-                      ) : studioSection === 'batch' ? (
-                        <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5">
-                          <BatchProcessingPanel
-                            batchItems={batchItems}
-                            setBatchItems={setBatchItems}
-                            currentCoverTheme={coverData}
-                            accessToken={token}
-                            userEmail={user?.email || undefined}
-                            onRequireAuth={(needsConsent) => {
-                              if (needsConsent) setForceConsent(true);
-                              setAuthGateAction(
-                                needsConsent
-                                  ? 'Reconnect Google Drive With File Permissions'
-                                  : 'Upload Batch Documents to Google Drive'
-                              );
-                              setIsAuthGateOpen(true);
-                            }}
-                            onShareDoc={(title, link, qrUrl) => {
-                              setEmailShareTarget({ title, link, qrUrl });
-                              setIsEmailModalOpen(true);
-                            }}
-                          />
-                        </div>
-                      ) : studioSection === 'library' ? (
+                      {studioSection === 'library' ? (
                         <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5">
                           <HistoryDashboard
                             documents={savedDocs}
@@ -2342,84 +2289,78 @@ export default function App() {
                       ) : (
                         <LiquidCrystalCard
                           accentGlow="yellow"
-                          className="flex-1 flex flex-col min-h-0 md:h-[calc(100vh-10rem)] lg:h-full rounded-2xl overflow-hidden"
+                          className="flex-1 flex flex-col min-h-0 md:h-[calc(100vh-8.75rem)] lg:h-full rounded-2xl overflow-hidden"
                         >
-                      {/* Pinned Top Step Rail + Auto-Save Status */}
-                      <div className="shrink-0 px-3.5 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/80 space-y-2">
-                        <div className={`grid gap-1.5 ${STEPS_NAV.length === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
-                          {STEPS_NAV.map((step) => {
-                            const isActive = currentStep === step.num;
-                            const isCompleted =
-                              currentStep > step.num ||
-                              (step.num === 1 && !!currentDoc) ||
-                              (step.num === 4 && !!uploadResult);
-                            const canOpen = step.num === 1 || !!currentDoc || isCompleted;
+                      {/* Compact Step Bar (< lg shows full step pills; lg+ shows minimal header since Cover Steps sidebar sits beside it) */}
+                      {(hasDraftEdits || true) && (
+                        <div
+                          className={`shrink-0 px-3 py-2 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/80 space-y-1.5 ${
+                            !lastAutoSavedAt && !hasDraftEdits ? 'lg:hidden' : ''
+                          }`}
+                        >
+                          <div className={`lg:hidden grid gap-1 ${STEPS_NAV.length === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+                            {STEPS_NAV.map((step) => {
+                              const isActive = currentStep === step.num;
+                              const isCompleted =
+                                currentStep > step.num ||
+                                (step.num === 1 && !!currentDoc) ||
+                                (step.num === 4 && !!uploadResult);
+                              const canOpen = step.num === 1 || !!currentDoc || isCompleted;
 
-                            return (
-                              <button
-                                key={step.num}
-                                type="button"
-                                disabled={!canOpen}
-                                onClick={() => setCurrentStep(step.num)}
-                                aria-current={isActive ? 'step' : undefined}
-                                className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl border text-xs transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
-                                  isActive
-                                    ? 'border-[var(--pl-cta-border)] bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] font-bold shadow-xs'
-                                    : isCompleted
-                                    ? 'border-zinc-300 dark:border-zinc-700 bg-[var(--pl-surface)] text-zinc-900 dark:text-yellow-300 font-semibold hover:border-[var(--pl-accent)]'
-                                    : 'border-zinc-200 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 text-zinc-400 dark:text-zinc-500 opacity-60'
-                                }`}
-                              >
-                                <span
-                                  className={`w-4.5 h-4.5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 tabular-nums ${
+                              return (
+                                <button
+                                  key={step.num}
+                                  type="button"
+                                  disabled={!canOpen}
+                                  onClick={() => setCurrentStep(step.num)}
+                                  aria-current={isActive ? 'step' : undefined}
+                                  className={`flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg border text-[11px] transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
                                     isActive
-                                      ? 'bg-black/20 dark:bg-black text-white dark:text-yellow-400'
+                                      ? 'border-[var(--pl-cta-border)] bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] font-bold shadow-xs'
                                       : isCompleted
-                                      ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
-                                      : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500'
+                                      ? 'border-zinc-300 dark:border-zinc-700 bg-[var(--pl-surface)] text-zinc-900 dark:text-yellow-300 font-semibold'
+                                      : 'border-zinc-200 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 text-zinc-400 dark:text-zinc-500 opacity-60'
                                   }`}
                                 >
-                                  {isCompleted && !isActive ? (
-                                    <CheckCircle2 className="w-3 h-3" />
-                                  ) : (
-                                    step.displayNum
-                                  )}
-                                </span>
-                                <span className="hidden sm:inline truncate">{step.short}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {(lastAutoSavedAt || hasDraftEdits) && (
-                          <div className="flex items-center justify-between gap-2 text-[11px] px-0.5">
-                            <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
-                              <Save className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span className="tabular-nums">
-                                Draft saved locally
-                                {lastAutoSavedAt
-                                  ? ` · ${new Date(lastAutoSavedAt).toLocaleTimeString([], {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })}`
-                                  : ''}
-                              </span>
-                            </span>
-                            {hasDraftEdits && (
-                              <button
-                                type="button"
-                                onClick={handleDiscardCoverDraft}
-                                className="font-semibold text-zinc-600 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 underline underline-offset-2 cursor-pointer"
-                              >
-                                Reset draft
-                              </button>
-                            )}
+                                  <span className="tabular-nums font-bold">
+                                    {isCompleted && !isActive ? '✓' : step.displayNum}
+                                  </span>
+                                  <span className="hidden sm:inline truncate">{step.short}</span>
+                                </button>
+                              );
+                            })}
                           </div>
-                        )}
-                      </div>
 
-                      {/* Scrollable Step Canvas — Zero Layout Shift on Back/Next */}
-                      <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4">
+                          {(lastAutoSavedAt || hasDraftEdits) && (
+                            <div className="flex items-center justify-between gap-2 text-[11px] px-0.5">
+                              <span className="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+                                <Save className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span className="tabular-nums">
+                                  Draft saved
+                                  {lastAutoSavedAt
+                                    ? ` · ${new Date(lastAutoSavedAt).toLocaleTimeString([], {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })}`
+                                    : ''}
+                                </span>
+                              </span>
+                              {hasDraftEdits && (
+                                <button
+                                  type="button"
+                                  onClick={handleDiscardCoverDraft}
+                                  className="font-semibold text-zinc-600 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 underline underline-offset-2 cursor-pointer"
+                                >
+                                  Reset
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Scrollable Step Canvas */}
+                      <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-3.5">
                         <AnimatePresence mode="wait">
                           <motion.div
                             key={`studio-step-${currentStep}`}
@@ -2427,7 +2368,7 @@ export default function App() {
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -6 }}
                             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                            className="space-y-4"
+                            className="space-y-3"
                           >
                             {currentStep === 1 && (
                               <div data-tour-target="studio-upload">
@@ -2436,7 +2377,6 @@ export default function App() {
                                   onDocumentParsed={handleDocumentParsed}
                                   isLoading={isLoadingDoc}
                                   setIsLoading={setIsLoadingDoc}
-                                  onSwitchToBatch={() => selectStudioSection('batch')}
                                   onPreviewDoc={
                                     currentDoc
                                       ? () =>
@@ -2563,22 +2503,14 @@ export default function App() {
                             )}
 
                             {currentStep === 5 && (
-                              <div className="bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 sm:p-5 space-y-4 shadow-xs">
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-[11px] font-bold text-amber-700 dark:text-yellow-400 font-mono">
-                                      Step {currentDisplayStep}
-                                    </span>
-                                    <span aria-hidden="true" className="text-zinc-400">·</span>
-                                    <h3 className="text-base font-bold text-zinc-900 dark:text-white">
-                                      Download &amp; Share Your PDF
-                                    </h3>
-                                  </div>
-                                  <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 tabular-nums">
-                                    {includeQr
-                                      ? `Your QR cover attaches cleanly to Page 1 of your file (${totalPages} pages total).`
-                                      : `Your clean cover attaches to Page 1 of your file (${totalPages} pages total · No sign-in required).`}
-                                  </p>
+                              <div className="bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3.5 shadow-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
+                                    Export PDF
+                                  </h3>
+                                  <span className="text-[11px] font-mono font-semibold text-amber-700 dark:text-yellow-400 tabular-nums">
+                                    {totalPages} {totalPages === 1 ? 'Page' : 'Pages'}
+                                  </span>
                                 </div>
 
                                 {downloadSuccessMsg && (
@@ -2699,86 +2631,24 @@ export default function App() {
                   </AnimatePresence>
                 </div>
 
-                {/* 3. RIGHT SIDEBAR INSPECTOR (Doc Page Scale + Steps Overview + Packet Summary) */}
+                {/* 3. COMPACT RIGHT SIDEBAR: COVER STEPS */}
                 <aside
                   data-tour-target="studio-sidebar"
-                  aria-label="Cover Studio inspector"
-                  className="hidden lg:flex lg:col-span-3 lg:h-full lg:flex-col overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--pl-surface)]/95 backdrop-blur-md p-4 space-y-4 min-w-0"
+                  aria-label="Cover Studio steps"
+                  className="hidden lg:flex lg:col-span-2 lg:h-full lg:flex-col overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--pl-surface)]/95 backdrop-blur-md p-2.5 space-y-2.5 min-w-0"
                 >
-                  {/* Document Pages Relative Scale Control */}
-                  {studioSection === 'editor' && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 px-0.5">
-                        <label
-                          htmlFor="studio-doc-scale-slider"
-                          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-700 dark:text-zinc-300"
-                        >
-                          <Maximize2 className="w-3.5 h-3.5 text-amber-700 dark:text-yellow-400" />
-                          <span>Doc Page Scale</span>
-                        </label>
-                        <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-yellow-400 tabular-nums">
-                          {coverData.documentPageScale ?? 100}%
-                        </span>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                        <input
-                          id="studio-doc-scale-slider"
-                          type="range"
-                          min={50}
-                          max={125}
-                          step={1}
-                          value={coverData.documentPageScale ?? 100}
-                          onChange={(e) =>
-                            setCoverData((prev) => ({
-                              ...prev,
-                              documentPageScale: Number(e.target.value),
-                            }))
-                          }
-                          className="w-full h-1.5 accent-[var(--pl-accent)] dark:accent-yellow-400 cursor-pointer"
-                        />
-
-                        <div className="flex items-center justify-between gap-1">
-                          {[75, 90, 100, 115].map((preset) => {
-                            const active = (coverData.documentPageScale ?? 100) === preset;
-                            return (
-                              <button
-                                key={preset}
-                                type="button"
-                                onClick={() =>
-                                  setCoverData((prev) => ({ ...prev, documentPageScale: preset }))
-                                }
-                                className={`flex-1 py-1 rounded-md text-[10px] font-mono font-bold transition-colors cursor-pointer tabular-nums ${
-                                  active
-                                    ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)]'
-                                    : 'bg-zinc-200/70 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                                }`}
-                              >
-                                {preset === 100 ? 'Fit' : `${preset}%`}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <p className="text-[10px] text-zinc-500 dark:text-zinc-400 leading-tight">
-                          Scales Pages 2+ relative to {coverData.paperSize.toUpperCase()} cover
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Cover Editor Steps List */}
-                  <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
-                    <div className="flex items-center justify-between px-0.5">
+                  {/* Compact Cover Steps */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between px-1">
                       <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400">
                         Cover Steps
                       </span>
                       <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-yellow-400 tabular-nums">
-                        {currentDisplayStep} / {totalStudioSteps}
+                        {currentDisplayStep}/{totalStudioSteps}
                       </span>
                     </div>
 
-                    <nav className="space-y-1.5" aria-label="Cover Studio steps">
+                    <nav className="space-y-1" aria-label="Cover Studio steps">
                       {STEPS_NAV.map((step) => {
                         const Icon = step.icon;
                         const isActive = studioSection === 'editor' && currentStep === step.num;
@@ -2798,7 +2668,7 @@ export default function App() {
                               setCurrentStep(step.num);
                             }}
                             aria-current={isActive ? 'step' : undefined}
-                            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-all duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-not-allowed ${
                               isActive
                                 ? 'border-[var(--pl-cta-border)] bg-[var(--pl-accent)]/16 text-zinc-950 dark:text-yellow-200 font-bold'
                                 : isCompleted
@@ -2807,7 +2677,7 @@ export default function App() {
                             }`}
                           >
                             <span
-                              className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-mono font-bold shrink-0 ${
+                              className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-mono font-bold shrink-0 ${
                                 isActive
                                   ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)]'
                                   : isCompleted
@@ -2816,49 +2686,34 @@ export default function App() {
                               }`}
                             >
                               {isCompleted && !isActive ? (
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <CheckCircle2 className="w-3 h-3" />
                               ) : (
-                                <Icon className="w-3.5 h-3.5" />
+                                <Icon className="w-3 h-3" />
                               )}
                             </span>
 
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs font-semibold leading-tight truncate">
-                                {step.displayNum}. {step.label}
-                              </p>
-                              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                                {step.num === 1 && (currentDoc ? currentDoc.name : 'Choose PDF or Word')}
-                                {step.num === 2 && coverData.themeId}
-                                {step.num === 3 && `${coverData.paperSize.toUpperCase()} · ${coverData.font}`}
-                                {step.num === 4 && (uploadResult ? 'Drive QR ready' : 'Save & create QR')}
-                                {step.num === 5 && `${totalPages} ${totalPages === 1 ? 'page' : 'pages'} ready`}
-                              </p>
-                            </div>
+                            <span className="text-xs font-semibold truncate">
+                              {step.displayNum}. {step.label}
+                            </span>
                           </button>
                         );
                       })}
                     </nav>
                   </div>
 
-                  {/* Compact Output Summary */}
+                  {/* Compact Summary */}
                   <div
                     data-tour-target="studio-sidebar-download"
-                    className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2 mt-auto"
+                    className="p-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1 mt-auto text-[11px]"
                   >
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-zinc-500 dark:text-zinc-400 font-semibold">Output Pages</span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-zinc-500 dark:text-zinc-400">Pages</span>
                       <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                        {totalPages} {totalPages === 1 ? 'Page' : 'Pages'}
+                        {totalPages} · {coverData.paperSize.toUpperCase()}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-zinc-500 dark:text-zinc-400 font-semibold">Page Fit</span>
-                      <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                        {coverData.documentPageScale ?? 100}% · {coverData.paperSize.toUpperCase()}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-zinc-500 dark:text-zinc-400 font-semibold">QR &amp; Drive</span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-zinc-500 dark:text-zinc-400">Mode</span>
                       <span
                         className={`font-semibold ${
                           !includeQr
@@ -2868,7 +2723,7 @@ export default function App() {
                             : 'text-zinc-500 dark:text-zinc-400'
                         }`}
                       >
-                        {!includeQr ? 'No Sign-In' : uploadResult ? 'Verified Link' : 'Pending Upload'}
+                        {!includeQr ? 'Clean Cover' : uploadResult ? 'Drive Linked' : 'QR Pending'}
                       </span>
                     </div>
                   </div>

@@ -292,16 +292,17 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+    <div className="space-y-3.5">
+      <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
             <ImagePlus className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
-            <span>Add Pictures to PDF — Photos, IDs, Logos &amp; Stamps</span>
+            <span>Add Pictures to PDF</span>
           </h2>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-            Upload a PDF, add one or multiple photos, drag &amp; resize directly on any page, set rounded/circle corners, and export cleanly.
-          </p>
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <ShieldCheck className="w-3 h-3 shrink-0" />
+            <span>Local</span>
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -330,7 +331,7 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
           <button
             type="button"
             onClick={() => pdfInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 text-zinc-900 dark:text-white font-semibold text-xs cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 text-zinc-900 dark:text-white font-semibold text-xs cursor-pointer whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
             <span>{sourceFile ? 'Replace PDF' : '1. Select PDF'}</span>
@@ -340,7 +341,7 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
             type="button"
             disabled={!sourceFile}
             onClick={() => picInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>2. Upload Pictures</span>
@@ -357,24 +358,20 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
             const f = e.dataTransfer.files?.[0];
             if (f && f.name.toLowerCase().endsWith('.pdf')) void handleLoadPdf(f);
           }}
-          className="bg-white dark:bg-[var(--pl-surface)] border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 rounded-2xl p-12 text-center cursor-pointer transition-colors"
+          className="bg-white dark:bg-[var(--pl-surface)] border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 rounded-2xl p-7 text-center cursor-pointer transition-colors"
         >
-          <ImagePlus className="w-10 h-10 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-zinc-900 dark:text-white">
-            Select or drop a PDF to add pictures onto any page
+          <ImagePlus className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
+            Select or drop a PDF to add photos, IDs, or logos
           </h3>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 max-w-md mx-auto">
-            Ideal for inserting passport photos, scanned IDs, receipts, lab diagrams, or company logos directly onto existing forms and reports.
-          </p>
-          <p className="mt-3 text-xs text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <span>Processed 100% locally on your device — zero uploads.</span>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+            Drag &amp; resize pictures onto any page locally.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Interactive PDF Page Canvas */}
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-mono text-zinc-600 dark:text-zinc-400 truncate">
                 {sourceFile.name} · {pagePlacements.length} picture(s) on page {currentPage}
@@ -502,9 +499,9 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
           </div>
 
           {/* Right Panel: Picture Library + Picture Controls + Export */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className="lg:col-span-5 space-y-3">
             {/* Uploaded Pictures Shelf */}
-            <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-wider">
                   Picture Tray ({uploadedAssets.length})
@@ -523,9 +520,9 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                 <button
                   type="button"
                   onClick={() => picInputRef.current?.click()}
-                  className="w-full py-6 border border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl text-xs text-zinc-500 hover:border-yellow-400 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+                  className="w-full py-4 border border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl text-xs text-zinc-500 hover:border-yellow-400 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
                 >
-                  Click to upload photos, ID scans, logos, or diagrams
+                  Upload photos, ID scans, or logos
                 </button>
               ) : (
                 <div className="grid grid-cols-3 gap-2">
@@ -540,7 +537,7 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                       <img
                         src={asset.dataUrl}
                         alt={asset.name}
-                        className="w-full h-16 object-contain rounded"
+                        className="w-full h-14 object-contain rounded"
                       />
                       <span className="block mt-1 text-[10px] font-medium text-zinc-700 dark:text-zinc-300 truncate">
                         + Page {currentPage}
@@ -552,7 +549,7 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
             </div>
 
             {/* Selected Picture Controls */}
-            <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
                   {selected ? 'Picture Properties' : 'Select a Placed Picture'}
@@ -732,12 +729,12 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                 </div>
               )}
 
-              <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5">
+              <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
                 <button
                   type="button"
                   disabled={placements.length === 0 || isWorking}
                   onClick={handleExport}
-                  className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   {isWorking ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -745,7 +742,7 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                     <Download className="w-4 h-4" />
                   )}
                   <span>
-                    Save PDF with {placements.length} Picture{placements.length === 1 ? '' : 's'}
+                    Save PDF ({placements.length} Picture{placements.length === 1 ? '' : 's'})
                   </span>
                 </button>
 

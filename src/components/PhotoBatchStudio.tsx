@@ -1241,21 +1241,16 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
       />
 
       {/* Top Studio Header Bar */}
-      <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white tracking-tight">
-              Photo Batch Studio
-            </h2>
-            <span className="text-zinc-400" aria-hidden="true">·</span>
-            <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums truncate">
-              {items.length} {items.length === 1 ? 'photo' : 'photos'} · Look: {activeLook.name}
-              {visibleMarksCount > 0 ? ` · ${visibleMarksCount} marks` : ''}
-            </span>
-          </div>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-            Upload event or product shots, apply saved presets, drag watermarks, and export in one ZIP locally.
-          </p>
+      <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0 flex items-center gap-2">
+          <h2 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight shrink-0">
+            Photo Batch Studio
+          </h2>
+          <span className="text-zinc-400" aria-hidden="true">·</span>
+          <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums truncate">
+            {items.length} {items.length === 1 ? 'photo' : 'photos'} · Look: {activeLook.name}
+            {visibleMarksCount > 0 ? ` · ${visibleMarksCount} marks` : ''}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -1311,10 +1306,10 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
       </div>
 
       {/* Main 2-Column Studio Split */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT COLUMN: Stage + Controls + Filmstrip */}
-        <div className="xl:col-span-7 space-y-4">
-          <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+        <div className="xl:col-span-7 space-y-3.5">
+          <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
             {/* Stage File Metadata Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-bold text-zinc-900 dark:text-white truncate max-w-[260px]">
@@ -1510,7 +1505,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
           </div>
 
           {/* Batch Queue Filmstrip */}
-          <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs">
                 <h3 className="font-bold text-zinc-900 dark:text-white">Batch Queue</h3>
@@ -1550,14 +1545,11 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                   e.preventDefault();
                   if (e.dataTransfer.files?.length) void handleAddFiles(e.dataTransfer.files);
                 }}
-                className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-5 text-center cursor-pointer transition-colors"
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-4 text-center cursor-pointer transition-colors"
               >
-                <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+                <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
                 <p className="text-xs font-bold text-zinc-900 dark:text-white">
-                  Drop multiple photos here or click to browse
-                </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Supports JPG, PNG, WebP, AVIF &amp; iPhone HEIC/HEIF — processed privately in your browser.
+                  Drop photos here or click to browse (JPG, PNG, WebP, HEIC)
                 </p>
               </div>
             ) : (
@@ -1643,12 +1635,12 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
             })}
           </div>
 
-          <div className="p-4 sm:p-5 space-y-5 max-h-[680px] overflow-y-auto">
+          <div className="p-3.5 space-y-3.5 max-h-[680px] overflow-y-auto">
             {/* ===================================== */}
             {/* TAB 1: PRESETS & SAVED RECIPE LIBRARY */}
             {/* ===================================== */}
             {activeTab === 'presets' && (
-              <div className="space-y-5">
+              <div className="space-y-3.5">
                 {/* Save Current Setup as Reusable Preset */}
                 <form
                   onSubmit={(e) => void handleSavePreset(e)}
@@ -1931,7 +1923,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
             {/* TAB 2: LIGHT, COLOUR & CLARITY        */}
             {/* ===================================== */}
             {activeTab === 'adjust' && (
-              <div className="space-y-5">
+              <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
@@ -2019,7 +2011,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
             {/* TAB 3: VIGNETTE, FILM GRAIN & FRAME   */}
             {/* ===================================== */}
             {activeTab === 'effects' && (
-              <div className="space-y-5">
+              <div className="space-y-3.5">
                 {/* Vignette */}
                 <div className="space-y-3">
                   <label className="flex items-center justify-between cursor-pointer">
@@ -2643,7 +2635,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                   type="button"
                   disabled={!items.length || isExporting}
                   onClick={() => void handleRunBatchExport()}
-                  className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   {isExporting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

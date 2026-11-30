@@ -30,7 +30,57 @@ import {
   Move,
   Sparkles,
   Loader2,
+  ChevronDown,
 } from 'lucide-react';
+
+interface CompactAccordionProps {
+  title: string;
+  icon?: React.ReactNode;
+  badge?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}
+
+const CompactAccordion: React.FC<CompactAccordionProps> = ({
+  title,
+  icon,
+  badge,
+  open,
+  onToggle,
+  children,
+}) => (
+  <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/70 overflow-hidden">
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60 transition-colors cursor-pointer"
+    >
+      <span className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5 min-w-0">
+        {icon}
+        <span className="truncate">{title}</span>
+      </span>
+      <span className="flex items-center gap-2 shrink-0">
+        {badge && (
+          <span className="px-1.5 py-0.5 rounded bg-yellow-400/15 border border-yellow-400/35 text-[10px] font-bold text-amber-700 dark:text-yellow-400 tabular-nums whitespace-nowrap">
+            {badge}
+          </span>
+        )}
+        <ChevronDown
+          className={`w-4 h-4 text-zinc-500 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </span>
+    </button>
+    {open && (
+      <div className="px-3.5 pb-3.5 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2.5">
+        {children}
+      </div>
+    )}
+  </div>
+);
 
 interface ColorPreset {
   id: string;
@@ -212,6 +262,14 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
   const [subTab, setSubTab] = useState<'details' | 'colors' | 'branding'>('details');
   const [newKitName, setNewKitName] = useState('');
   const [showKitSaveInput, setShowKitSaveInput] = useState(false);
+  const [openBrandKits, setOpenBrandKits] = useState(false);
+  const [openFooterStamp, setOpenFooterStamp] = useState(false);
+  const [openTypographySize, setOpenTypographySize] = useState(false);
+  const [openPageBorder, setOpenPageBorder] = useState(false);
+  const [openSignature, setOpenSignature] = useState(false);
+  const [openBackgroundArt, setOpenBackgroundArt] = useState(false);
+  const [openPagesStamper, setOpenPagesStamper] = useState(false);
+  const [openCustomStamps, setOpenCustomStamps] = useState(false);
   const customLogoInputRef = useRef<HTMLInputElement>(null);
   const customBgInputRef = useRef<HTMLInputElement>(null);
   const includeQr = coverData.includeQr !== false;
@@ -265,30 +323,23 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
   ];
 
   return (
-    <div className="bg-white dark:bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-5 shadow-xs">
+    <div className="bg-white dark:bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3.5 shadow-xs">
       {/* Header & Section Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-yellow-400/15 text-amber-700 dark:text-yellow-400 border border-yellow-400/30">
-              Step 3
-            </span>
-            <h3 className="text-base font-bold text-zinc-900 dark:text-white">
-              Customize Your Cover
-            </h3>
-          </div>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-            {includeQr
-              ? '1. Cover text · 2. Palette & fonts · 3. Logo, stamps & QR position'
-              : '1. Cover text · 2. Palette & fonts · 3. Logo & stamps'}
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-yellow-400/15 text-amber-700 dark:text-yellow-400 border border-yellow-400/30">
+            Step 3
+          </span>
+          <h3 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
+            Customize Cover
+          </h3>
         </div>
 
         <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 shrink-0 overflow-x-auto scrollbar-none">
           {[
-            { id: 'details' as const, label: '1. Cover Text' },
-            { id: 'colors' as const, label: '2. Palette & Fonts' },
-            { id: 'branding' as const, label: '3. Logo & Stamps' },
+            { id: 'details' as const, label: '1. Text' },
+            { id: 'colors' as const, label: '2. Colors & Font' },
+            { id: 'branding' as const, label: includeQr ? '3. Logo, QR & Extras' : '3. Logo & Extras' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -306,15 +357,16 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
         </div>
       </div>
 
-      {/* Brand Kit Quick Bar */}
+      {/* Brand Kit Quick Bar (Collapsed by default) */}
       {onSaveBrandKit && (
-        <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2.5">
+        <CompactAccordion
+          title="Brand Kit Presets"
+          icon={<Bookmark className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />}
+          badge={brandKits.length > 0 ? `${brandKits.length} saved` : undefined}
+          open={openBrandKits}
+          onToggle={() => setOpenBrandKits((prev) => !prev)}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-              <Bookmark className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-              Brand Kit Presets
-            </span>
-
             {!showKitSaveInput ? (
               <button
                 type="button"
@@ -354,7 +406,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               {brandKits.map((kit) => (
                 <div
                   key={kit.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs shrink-0"
                 >
                   <button
                     type="button"
@@ -382,15 +434,15 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             </div>
           ) : (
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Save your organization, logo, fonts, and palette to reuse them across documents in one click.
+              Save your logo, fonts, and palette to reuse across documents.
             </p>
           )}
-        </div>
+        </CompactAccordion>
       )}
 
       {/* TAB 1: PALETTE, COLORS & FONT */}
       {subTab === 'colors' && (
-        <div className="space-y-5">
+        <div className="space-y-3.5">
           <div className="space-y-2">
             <span className="text-xs font-semibold text-amber-700 dark:text-yellow-400 flex items-center gap-1.5">
               <Palette className="w-3.5 h-3.5" />
@@ -450,9 +502,9 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             </div>
           </div>
 
-          <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-3">
+          <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-zinc-900 dark:text-white">Individual Colors</span>
+              <span className="text-xs font-bold text-zinc-900 dark:text-white">Custom Colors</span>
               <button
                 type="button"
                 onClick={() =>
@@ -463,279 +515,282 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                     textColor: undefined,
                   })
                 }
-                className="text-xs text-zinc-600 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-yellow-400 flex items-center gap-1 cursor-pointer"
+                className="text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-yellow-400 flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                Reset text defaults
+                Reset defaults
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               {[
                 {
-                  label: 'Title Color',
+                  label: 'Title',
                   value: coverData.titleColor || coverData.primaryColor,
                   onPick: (val: string) => updateField('titleColor', val),
                 },
                 {
-                  label: 'Accent Highlight',
+                  label: 'Accent',
                   value: coverData.accentColor,
                   onPick: (val: string) => updateField('accentColor', val),
                 },
                 {
-                  label: 'Subtitle Color',
+                  label: 'Subtitle',
                   value: coverData.subtitleColor || coverData.accentColor,
                   onPick: (val: string) => updateField('subtitleColor', val),
                 },
                 {
-                  label: 'Body Text',
+                  label: 'Body',
                   value: coverData.textColor || '#334155',
                   onPick: (val: string) => updateField('textColor', val),
                 },
               ].map((c) => (
                 <div key={c.label}>
-                  <span className="text-zinc-600 dark:text-zinc-400 block mb-1">{c.label}</span>
-                  <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">{c.label}</span>
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="color"
                       value={c.value}
                       onChange={(e) => c.onPick(e.target.value)}
-                      className="w-7 h-7 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent cursor-pointer"
+                      className="w-6 h-6 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent cursor-pointer"
                     />
-                    <span className="font-mono text-[11px] text-zinc-900 dark:text-white uppercase">{c.value}</span>
+                    <span className="font-mono text-[10px] text-zinc-900 dark:text-white uppercase">{c.value}</span>
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5 flex items-center gap-1.5">
-                  <Type className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                  Cover Typography Font
-                </label>
-                <select
-                  value={coverData.font}
-                  onChange={(e) => updateField('font', e.target.value as FontStyle)}
-                  className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 rounded-lg text-zinc-900 dark:text-white font-medium focus:border-yellow-400 focus:outline-none cursor-pointer"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
+                <Type className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
+                Font Family
+              </label>
+              <select
+                value={coverData.font}
+                onChange={(e) => updateField('font', e.target.value as FontStyle)}
+                className="w-full px-3 py-1.5 text-xs bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 rounded-lg text-zinc-900 dark:text-white font-medium focus:border-yellow-400 focus:outline-none cursor-pointer"
+              >
+                {fonts.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
+                Paper Size
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['a4', 'letter'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => updateField('paperSize', sz)}
+                    className={`py-1.5 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
+                      coverData.paperSize === sz
+                        ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300 font-bold'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                    }`}
+                  >
+                    {sz === 'a4' ? 'A4 Print' : 'US Letter'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Font Size Controls (Collapsed by default) */}
+          <CompactAccordion
+            title="Typography Sizing"
+            icon={<Type className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />}
+            badge={
+              coverData.titleFontSize || coverData.subtitleFontSize || coverData.summaryFontSize
+                ? 'Custom'
+                : undefined
+            }
+            open={openTypographySize}
+            onToggle={() => setOpenTypographySize((prev) => !prev)}
+          >
+            {(coverData.titleFontSize || coverData.subtitleFontSize || coverData.summaryFontSize) && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...coverData,
+                      titleFontSize: undefined,
+                      subtitleFontSize: undefined,
+                      summaryFontSize: undefined,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
                 >
-                  {fonts.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset sizes</span>
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Title</span>
+                  <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
+                    {coverData.titleFontSize ?? 30}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={18}
+                  max={46}
+                  step={1}
+                  value={coverData.titleFontSize ?? 30}
+                  onChange={(e) => updateField('titleFontSize', Number(e.target.value))}
+                  className="w-full accent-yellow-400 cursor-pointer"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Subtitle</span>
+                  <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
+                    {coverData.subtitleFontSize ?? 14}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={24}
+                  step={1}
+                  value={coverData.subtitleFontSize ?? 14}
+                  onChange={(e) => updateField('subtitleFontSize', Number(e.target.value))}
+                  className="w-full accent-yellow-400 cursor-pointer"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Body / Index</span>
+                  <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
+                    {coverData.summaryFontSize ?? 12}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={9}
+                  max={18}
+                  step={1}
+                  value={coverData.summaryFontSize ?? 12}
+                  onChange={(e) => updateField('summaryFontSize', Number(e.target.value))}
+                  className="w-full accent-yellow-400 cursor-pointer"
+                />
+              </div>
+            </div>
+          </CompactAccordion>
+
+          {/* Clean Page Border Controls (Collapsed by default) */}
+          <CompactAccordion
+            title="Page Border"
+            icon={<Square className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />}
+            badge={coverData.borderStyle && coverData.borderStyle !== 'none' ? coverData.borderStyle : undefined}
+            open={openPageBorder}
+            onToggle={() => setOpenPageBorder((prev) => !prev)}
+          >
+            {coverData.elementOffsets && Object.keys(coverData.elementOffsets).length > 0 && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => updateField('elementOffsets', undefined)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
+                >
+                  <Move className="w-3 h-3" />
+                  <span>Reset Drag Positions</span>
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">Style</span>
+                <select
+                  value={coverData.borderStyle || 'none'}
+                  onChange={(e) => updateField('borderStyle', e.target.value as CoverBorderStyle)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white cursor-pointer"
+                >
+                  <option value="none">Theme Default</option>
+                  <option value="solid">Solid Frame</option>
+                  <option value="double">Double Border</option>
+                  <option value="dashed">Dashed Border</option>
+                  <option value="corner-accents">Corner Brackets</option>
+                  <option value="inset-frame">Inset Frame</option>
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5 block">
-                  Paper Size
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['a4', 'letter'] as const).map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => updateField('paperSize', sz)}
-                      className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
-                        coverData.paperSize === sz
-                          ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300 font-bold'
-                          : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                      }`}
-                    >
-                      {sz === 'a4' ? 'A4 Print' : 'US Letter'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Font Size Controls */}
-            <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                  <Type className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                  Typography Sizing (1:1 PDF Match)
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">
+                  Thickness ({coverData.borderWidth ?? 2}px)
                 </span>
-                {(coverData.titleFontSize || coverData.subtitleFontSize || coverData.summaryFontSize) && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onChange({
-                        ...coverData,
-                        titleFontSize: undefined,
-                        subtitleFontSize: undefined,
-                        summaryFontSize: undefined,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Reset sizes</span>
-                  </button>
-                )}
+                <input
+                  type="range"
+                  min={1}
+                  max={6}
+                  step={1}
+                  value={coverData.borderWidth ?? 2}
+                  onChange={(e) => updateField('borderWidth', Number(e.target.value))}
+                  className="w-full accent-yellow-400 cursor-pointer mt-2"
+                />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                    <span>Title Size</span>
-                    <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                      {coverData.titleFontSize ?? 30}px
-                    </span>
-                  </div>
+              <div>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">Color</span>
+                <div className="flex items-center gap-2">
                   <input
-                    type="range"
-                    min={18}
-                    max={46}
-                    step={1}
-                    value={coverData.titleFontSize ?? 30}
-                    onChange={(e) => updateField('titleFontSize', Number(e.target.value))}
-                    className="w-full accent-yellow-400 cursor-pointer"
+                    type="color"
+                    value={coverData.borderColor || coverData.primaryColor}
+                    onChange={(e) => updateField('borderColor', e.target.value)}
+                    className="w-7 h-7 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent cursor-pointer"
                   />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                    <span>Subtitle Size</span>
-                    <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                      {coverData.subtitleFontSize ?? 14}px
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={10}
-                    max={24}
-                    step={1}
-                    value={coverData.subtitleFontSize ?? 14}
-                    onChange={(e) => updateField('subtitleFontSize', Number(e.target.value))}
-                    className="w-full accent-yellow-400 cursor-pointer"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                    <span>Body / Index</span>
-                    <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                      {coverData.summaryFontSize ?? 12}px
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={9}
-                    max={18}
-                    step={1}
-                    value={coverData.summaryFontSize ?? 12}
-                    onChange={(e) => updateField('summaryFontSize', Number(e.target.value))}
-                    className="w-full accent-yellow-400 cursor-pointer"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Clean Page Border Controls */}
-            <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                  <Square className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                  Page Border (Optional)
-                </span>
-                {coverData.elementOffsets && Object.keys(coverData.elementOffsets).length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => updateField('elementOffsets', undefined)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
-                  >
-                    <Move className="w-3 h-3" />
-                    <span>Reset Drag Positions</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">Style</span>
-                  <select
-                    value={coverData.borderStyle || 'none'}
-                    onChange={(e) => updateField('borderStyle', e.target.value as CoverBorderStyle)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white cursor-pointer"
-                  >
-                    <option value="none">Theme Default / None</option>
-                    <option value="solid">Clean Solid Frame</option>
-                    <option value="double">Classic Double Border</option>
-                    <option value="dashed">Modern Dashed Border</option>
-                    <option value="corner-accents">Corner Brackets</option>
-                    <option value="inset-frame">Executive Inset Frame</option>
-                  </select>
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">
-                    Thickness ({coverData.borderWidth ?? 2}px)
+                  <span className="font-mono text-[11px] text-zinc-900 dark:text-white uppercase">
+                    {coverData.borderColor || coverData.primaryColor}
                   </span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={6}
-                    step={1}
-                    value={coverData.borderWidth ?? 2}
-                    onChange={(e) => updateField('borderWidth', Number(e.target.value))}
-                    className="w-full accent-yellow-400 cursor-pointer mt-2"
-                  />
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">Border Color</span>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={coverData.borderColor || coverData.primaryColor}
-                      onChange={(e) => updateField('borderColor', e.target.value)}
-                      className="w-7 h-7 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent cursor-pointer"
-                    />
-                    <span className="font-mono text-[11px] text-zinc-900 dark:text-white uppercase">
-                      {coverData.borderColor || coverData.primaryColor}
-                    </span>
-                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          </CompactAccordion>
+        </div>
+      )}
 
-      {/* TAB 2: OPTIONAL COVER METADATA + TEXT FORMATTING + AI AUTO-FILL */}
+      {/* TAB 2: COVER TEXT & OPTIONAL FOOTER STAMP */}
       {subTab === 'details' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {hasUploadedDoc && onAutoAnalyzeFromFile && (
-            <div className="p-3 rounded-xl border border-yellow-400/40 bg-yellow-400/8 dark:bg-yellow-500/10 flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />
-                  <span>
-                    {coverData.aiAnalyzedCategory
-                      ? `Auto-Equipped: ${coverData.aiAnalyzedCategory}`
-                      : 'AI Smart Cover & Content Extractor'}
-                  </span>
-                </p>
-                <p className="text-[11px] text-zinc-600 dark:text-zinc-400 truncate">
-                  Re-scan uploaded document to auto-fill Title, Subtitle, clean Index bullets &amp; fitting template
-                </p>
-              </div>
+            <div className="px-3 py-2 rounded-xl border border-yellow-400/40 bg-yellow-400/8 dark:bg-yellow-500/10 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5 min-w-0 truncate">
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />
+                <span className="truncate">
+                  {coverData.aiAnalyzedCategory
+                    ? `Auto-Filled: ${coverData.aiAnalyzedCategory}`
+                    : 'Auto-Extract Title & Summary'}
+                </span>
+              </span>
               <button
                 type="button"
                 disabled={isAnalyzingDoc}
                 onClick={onAutoAnalyzeFromFile}
-                className="px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
               >
                 {isAnalyzingDoc ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3 h-3 animate-spin" />
                 ) : (
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3 h-3" />
                 )}
-                <span>{isAnalyzingDoc ? 'Analyzing...' : 'AI Auto-Fill from File'}</span>
+                <span>{isAnalyzingDoc ? 'Analyzing...' : 'Auto-Fill from File'}</span>
               </button>
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
@@ -784,15 +839,15 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 type="text"
                 value={coverData.title}
                 onChange={(e) => updateField('title', e.target.value)}
-                placeholder="Auto-filled from document filename"
-                className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-white font-semibold"
+                placeholder="Document title"
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-white font-semibold"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                  Subtitle (Optional)
+                  Subtitle
                 </label>
                 <div className="inline-flex items-center gap-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md p-0.5">
                   <button
@@ -837,59 +892,59 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 type="text"
                 value={coverData.subtitle}
                 onChange={(e) => updateField('subtitle', e.target.value)}
-                placeholder="e.g. Annual Audit or Project Dossier"
-                className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
+                placeholder="Optional subtitle"
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Author / Prepared By (Optional)
+                Prepared By
               </label>
               <input
                 type="text"
                 value={coverData.preparedBy}
                 onChange={(e) => updateField('preparedBy', e.target.value)}
-                placeholder="Your name"
-                className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
+                placeholder="Author name"
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Organization (Optional)
+                Organization
               </label>
               <input
                 type="text"
                 value={coverData.organization}
                 onChange={(e) => updateField('organization', e.target.value)}
-                placeholder="Company or institution"
-                className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
+                placeholder="Company or team"
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Document ID / Ref (Optional)
+                Document Ref
               </label>
               <input
                 type="text"
                 value={coverData.documentId}
                 onChange={(e) => updateField('documentId', e.target.value)}
                 placeholder="e.g. DOC-2026-01"
-                className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none font-mono text-amber-700 dark:text-yellow-300"
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none font-mono text-amber-700 dark:text-yellow-300"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Date (Optional)
+                Date
               </label>
               <input
                 type="text"
                 value={coverData.date}
                 onChange={(e) => updateField('date', e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
               />
             </div>
           </div>
@@ -897,7 +952,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
               <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                Summary / Description (Supports line breaks &amp; bullet points)
+                Summary / Index
               </label>
               <div className="flex items-center gap-1.5">
                 <button
@@ -954,11 +1009,11 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               </div>
             </div>
             <textarea
-              rows={4}
+              rows={3}
               value={coverData.summary}
               onChange={(e) => updateField('summary', e.target.value)}
-              placeholder={"Press Enter for new lines or start lines with - or • for bullet points\n• Key deliverable summary\n• Submission date & notes"}
-              className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200 leading-relaxed"
+              placeholder={"Press Enter for new lines or start lines with • for bullets"}
+              className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200 leading-relaxed"
             />
           </div>
 
@@ -971,30 +1026,34 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 type="text"
                 value={coverData.qrCallToAction}
                 onChange={(e) => updateField('qrCallToAction', e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:border-yellow-400 focus:outline-none text-zinc-900 dark:text-zinc-200"
               />
             </div>
           )}
 
-          {/* Dynamic QR Cover Verification Badge */}
-          <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                Verification Footer Stamp (Optional)
-              </span>
-              <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!coverData.showSyncTimestamp}
-                  onChange={(e) => updateField('showSyncTimestamp', e.target.checked)}
-                  className="w-3.5 h-3.5 accent-yellow-400"
-                />
-                <span>Print sync timestamp</span>
-              </label>
-            </div>
+          {/* Verification Footer Stamp (Collapsed by default) */}
+          <CompactAccordion
+            title="Footer Stamp & Revision"
+            icon={<ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />}
+            badge={
+              coverData.version || coverData.expiryNote || coverData.showSyncTimestamp
+                ? 'Active'
+                : undefined
+            }
+            open={openFooterStamp}
+            onToggle={() => setOpenFooterStamp((prev) => !prev)}
+          >
+            <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={!!coverData.showSyncTimestamp}
+                onChange={(e) => updateField('showSyncTimestamp', e.target.checked)}
+                className="w-3.5 h-3.5 accent-yellow-400"
+              />
+              <span>Print sync timestamp</span>
+            </label>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div>
                 <label className="block text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
                   Revision / Version
@@ -1004,31 +1063,31 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   value={coverData.version || ''}
                   onChange={(e) => updateField('version', e.target.value)}
                   placeholder="e.g. v1.0"
-                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 font-mono text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 font-mono text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="block text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                  Validity / Expiry Note
+                  Validity / Expiry
                 </label>
                 <input
                   type="text"
                   value={coverData.expiryNote || ''}
                   onChange={(e) => updateField('expiryNote', e.target.value)}
-                  placeholder="e.g. Valid through Q4 2026"
-                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
+                  placeholder="e.g. Valid Q4 2026"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 />
               </div>
             </div>
-          </div>
+          </CompactAccordion>
         </div>
       )}
 
-      {/* TAB 3: LOGO, BACKGROUND, QR & APPENDED PAGE STAMPS */}
+      {/* TAB 3: LOGO, QR & EXPANDABLE EXTRAS (Stamps, Background, Signature collapsed by default) */}
       {subTab === 'branding' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Logo Upload */}
-          <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-3">
+          <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
@@ -1104,164 +1163,9 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             )}
           </div>
 
-          {/* Profile Saved Signature Stamp on Cover */}
-          <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h4 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                  <PenTool className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                  Authorized Signature on Cover (Optional)
-                </h4>
-                <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                  Place your saved signature from Profile directly onto Page 1 (draggable in preview)
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {coverData.signatureUrl && (
-                  <button
-                    type="button"
-                    onClick={() => updateField('signatureUrl', undefined)}
-                    className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                )}
-                {savedSignatureUrl ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onChange({
-                        ...coverData,
-                        signatureUrl: savedSignatureUrl,
-                        signatureLabel: coverData.signatureLabel || savedProfileName || coverData.preparedBy || 'Signature',
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer"
-                  >
-                    {coverData.signatureUrl ? 'Refresh Profile Sig' : 'Use Saved Signature'}
-                  </button>
-                ) : onOpenProfile ? (
-                  <button
-                    type="button"
-                    onClick={onOpenProfile}
-                    className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 font-semibold text-xs hover:border-yellow-400 cursor-pointer"
-                  >
-                    Draw Signature in Profile
-                  </button>
-                ) : null}
-              </div>
-            </div>
-            {coverData.signatureUrl && (
-              <div className="flex items-center gap-3 pt-1">
-                <img
-                  src={coverData.signatureUrl}
-                  alt="Cover signature preview"
-                  className="h-9 max-w-[120px] object-contain bg-white rounded border border-zinc-200 px-2"
-                />
-                <input
-                  type="text"
-                  value={coverData.signatureLabel || ''}
-                  onChange={(e) => updateField('signatureLabel', e.target.value)}
-                  placeholder="Signature label (e.g. Authorized Signatory)"
-                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-white"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Background Image & Theme Art */}
-          <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h4 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                  Custom Background Watermark (Optional)
-                </h4>
-                <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                  Overlay a custom image across the cover sheet
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {coverData.backgroundImageUrl && (
-                  <button
-                    type="button"
-                    onClick={() => updateField('backgroundImageUrl', undefined)}
-                    className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => customBgInputRef.current?.click()}
-                  className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-yellow-400 text-zinc-800 dark:text-zinc-200 font-semibold text-xs cursor-pointer"
-                >
-                  {coverData.backgroundImageUrl ? 'Replace' : 'Upload Background'}
-                </button>
-                <input
-                  ref={customBgInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) =>
-                    handleImageFile(e, (url) =>
-                      onChange({
-                        ...coverData,
-                        backgroundImageUrl: url,
-                        backgroundImageOpacity: coverData.backgroundImageOpacity ?? 0.35,
-                      })
-                    )
-                  }
-                  className="hidden"
-                />
-              </div>
-            </div>
-
-            {coverData.backgroundImageUrl && (
-              <div className="space-y-1.5 pt-2 border-t border-zinc-200 dark:border-zinc-800 text-xs">
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
-                  <span>Background Opacity</span>
-                  <span className="font-mono text-amber-700 dark:text-yellow-400 tabular-nums">
-                    {Math.round((coverData.backgroundImageOpacity ?? 0.35) * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0.05"
-                  max="0.9"
-                  step="0.05"
-                  value={coverData.backgroundImageOpacity ?? 0.35}
-                  onChange={(e) => updateField('backgroundImageOpacity', parseFloat(e.target.value))}
-                  className="w-full accent-yellow-400 cursor-pointer"
-                />
-              </div>
-            )}
-
-            <div className="grid grid-cols-4 gap-2 pt-1">
-              {PRESET_IMAGES.map((img) => (
-                <button
-                  key={img.id}
-                  type="button"
-                  onClick={() => updateField('imageUrl', img.url)}
-                  className={`relative rounded-lg overflow-hidden h-12 border cursor-pointer ${
-                    coverData.imageUrl === img.url
-                      ? 'ring-2 ring-yellow-400 border-transparent'
-                      : 'border-zinc-200 dark:border-zinc-800'
-                  }`}
-                >
-                  <img
-                    src={img.url}
-                    alt={img.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* QR Block Placement & Colors (only when With QR mode is active) */}
+          {/* QR Block Placement & Colors (Direct Cover - shown cleanly at top when QR is active) */}
           {includeQr && (
-            <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
               <div>
                 <label className="text-zinc-700 dark:text-zinc-300 font-semibold mb-1 flex items-center gap-1.5">
                   <QrCode className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
@@ -1299,53 +1203,208 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                     onChange={(e) => updateField('showLogoInQR', e.target.checked)}
                     className="w-4 h-4 accent-yellow-400"
                   />
-                  <span>Embed logo inside QR</span>
+                  <span>Logo inside QR</span>
                 </label>
               </div>
             </div>
           )}
 
-          {/* Appended Document Pages Stamper (Pages 2..N) */}
-          <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-3 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h4 className="font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                  <Stamp className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                  Appended Pages Stamper (Pages 2+)
-                </h4>
-                <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                  Optionally stamp page numbers or a diagonal watermark across attached pages
-                </p>
+          {/* Cover Signature (Collapsed by default) */}
+          <CompactAccordion
+            title="Cover Signature"
+            icon={<PenTool className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />}
+            badge={coverData.signatureUrl ? 'Added' : undefined}
+            open={openSignature}
+            onToggle={() => setOpenSignature((prev) => !prev)}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                Place saved profile signature onto Page 1
+              </span>
+              <div className="flex items-center gap-2">
+                {coverData.signatureUrl && (
+                  <button
+                    type="button"
+                    onClick={() => updateField('signatureUrl', undefined)}
+                    className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                )}
+                {savedSignatureUrl ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...coverData,
+                        signatureUrl: savedSignatureUrl,
+                        signatureLabel: coverData.signatureLabel || savedProfileName || coverData.preparedBy || 'Signature',
+                      })
+                    }
+                    className="px-3 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer"
+                  >
+                    {coverData.signatureUrl ? 'Refresh Profile Sig' : 'Use Saved Signature'}
+                  </button>
+                ) : onOpenProfile ? (
+                  <button
+                    type="button"
+                    onClick={onOpenProfile}
+                    className="px-3 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 font-semibold text-xs hover:border-yellow-400 cursor-pointer"
+                  >
+                    Draw in Profile
+                  </button>
+                ) : null}
               </div>
+            </div>
+            {coverData.signatureUrl && (
+              <div className="flex items-center gap-2.5 pt-1">
+                <img
+                  src={coverData.signatureUrl}
+                  alt="Cover signature preview"
+                  className="h-8 max-w-[110px] object-contain bg-white rounded border border-zinc-200 px-1.5"
+                />
+                <input
+                  type="text"
+                  value={coverData.signatureLabel || ''}
+                  onChange={(e) => updateField('signatureLabel', e.target.value)}
+                  placeholder="Signature label"
+                  className="flex-1 px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-white"
+                />
+              </div>
+            )}
+          </CompactAccordion>
+
+          {/* Background Image & Theme Art (Collapsed by default) */}
+          <CompactAccordion
+            title="Background Image & Watermark"
+            icon={<ImageIcon className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />}
+            badge={coverData.backgroundImageUrl ? 'Custom' : undefined}
+            open={openBackgroundArt}
+            onToggle={() => setOpenBackgroundArt((prev) => !prev)}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                Overlay image or pick a theme photo
+              </span>
+              <div className="flex items-center gap-2">
+                {coverData.backgroundImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => updateField('backgroundImageUrl', undefined)}
+                    className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => customBgInputRef.current?.click()}
+                  className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-yellow-400 text-zinc-800 dark:text-zinc-200 font-semibold text-xs cursor-pointer"
+                >
+                  {coverData.backgroundImageUrl ? 'Replace' : 'Upload'}
+                </button>
+                <input
+                  ref={customBgInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleImageFile(e, (url) =>
+                      onChange({
+                        ...coverData,
+                        backgroundImageUrl: url,
+                        backgroundImageOpacity: coverData.backgroundImageOpacity ?? 0.35,
+                      })
+                    )
+                  }
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            {coverData.backgroundImageUrl && (
+              <div className="space-y-1 pt-1 text-xs">
+                <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
+                  <span>Opacity</span>
+                  <span className="font-mono text-amber-700 dark:text-yellow-400 tabular-nums">
+                    {Math.round((coverData.backgroundImageOpacity ?? 0.35) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0.05"
+                  max="0.9"
+                  step="0.05"
+                  value={coverData.backgroundImageOpacity ?? 0.35}
+                  onChange={(e) => updateField('backgroundImageOpacity', parseFloat(e.target.value))}
+                  className="w-full accent-yellow-400 cursor-pointer"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-4 gap-2 pt-1">
+              {PRESET_IMAGES.map((img) => (
+                <button
+                  key={img.id}
+                  type="button"
+                  onClick={() => updateField('imageUrl', img.url)}
+                  className={`relative rounded-lg overflow-hidden h-10 border cursor-pointer ${
+                    coverData.imageUrl === img.url
+                      ? 'ring-2 ring-yellow-400 border-transparent'
+                      : 'border-zinc-200 dark:border-zinc-800'
+                  }`}
+                >
+                  <img
+                    src={img.url}
+                    alt={img.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          </CompactAccordion>
+
+          {/* Appended Document Pages Stamper (Pages 2+) - Collapsed by default */}
+          <CompactAccordion
+            title="Pages 2+ Stamper & Watermark"
+            icon={<Stamp className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />}
+            badge={coverData.stampPageNumbers || coverData.watermarkText ? 'On' : undefined}
+            open={openPagesStamper}
+            onToggle={() => setOpenPagesStamper((prev) => !prev)}
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                Apply to attached document pages
+              </span>
               <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300 shrink-0">
                 <input
                   type="checkbox"
                   checked={!!coverData.stampPageNumbers}
                   onChange={(e) => updateField('stampPageNumbers', e.target.checked)}
-                  className="w-4 h-4 accent-yellow-400"
+                  className="w-3.5 h-3.5 accent-yellow-400"
                 />
                 <span>Page numbers</span>
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div>
                 <label className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">
-                  Diagonal Watermark Text (Optional)
+                  Diagonal Watermark
                 </label>
                 <input
                   type="text"
                   value={coverData.watermarkText || ''}
                   onChange={(e) => updateField('watermarkText', e.target.value)}
-                  placeholder="e.g. CONFIDENTIAL or DRAFT"
-                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
+                  placeholder="e.g. CONFIDENTIAL"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 />
               </div>
 
               {coverData.watermarkText && (
                 <div>
                   <div className="flex justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                    <span>Watermark Opacity</span>
+                    <span>Opacity</span>
                     <span className="font-mono text-amber-700 dark:text-yellow-400 tabular-nums">
                       {Math.round((coverData.watermarkOpacity ?? 0.14) * 100)}%
                     </span>
@@ -1362,18 +1421,30 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 </div>
               )}
             </div>
-          </div>
+          </CompactAccordion>
 
-          {/* Custom Uploadable Image & Text PDF Stamps Library */}
+          {/* Custom Stamps & Seals (Collapsed by default) */}
           {onSaveStampPreset && onDeleteStampPreset && (
-            <CustomStampSection
-              appliedStamps={coverData.appliedStamps || []}
-              onChangeAppliedStamps={(next) => updateField('appliedStamps', next)}
-              stampPresets={stampPresets}
-              onSaveStampPreset={onSaveStampPreset}
-              onDeleteStampPreset={onDeleteStampPreset}
-              userEmail={userEmail}
-            />
+            <CompactAccordion
+              title="PDF Stamps & Seals"
+              icon={<Stamp className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />}
+              badge={
+                (coverData.appliedStamps?.length ?? 0) > 0
+                  ? `${coverData.appliedStamps!.length} placed`
+                  : undefined
+              }
+              open={openCustomStamps}
+              onToggle={() => setOpenCustomStamps((prev) => !prev)}
+            >
+              <CustomStampSection
+                appliedStamps={coverData.appliedStamps || []}
+                onChangeAppliedStamps={(next) => updateField('appliedStamps', next)}
+                stampPresets={stampPresets}
+                onSaveStampPreset={onSaveStampPreset}
+                onDeleteStampPreset={onDeleteStampPreset}
+                userEmail={userEmail}
+              />
+            </CompactAccordion>
           )}
         </div>
       )}

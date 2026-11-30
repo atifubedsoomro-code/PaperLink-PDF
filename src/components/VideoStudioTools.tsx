@@ -16,6 +16,7 @@ import {
   Play,
   RotateCcw,
   Scissors,
+  ShieldCheck,
   Sliders,
   Sparkles,
   Square,
@@ -582,21 +583,22 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
       )}
 
       {/* Main Split Editor Stage: Left Tool Controls, Right Live Studio Video Player & Export */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT CONTROLS */}
-        <div className="xl:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xs">
-          <div className="flex items-start gap-2.5 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-            <div className="w-9 h-9 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center shrink-0 shadow-xs">
-              <HeadingIcon className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-extrabold text-zinc-950 dark:text-white tracking-tight">
+        <div className="xl:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center shrink-0">
+                <HeadingIcon className="w-3.5 h-3.5" />
+              </div>
+              <h2 className="text-sm font-extrabold text-zinc-950 dark:text-white tracking-tight truncate">
                 {toolHeading.title}
               </h2>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-400 mt-0.5 leading-snug">
-                {toolHeading.sub}
-              </p>
             </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+              <ShieldCheck className="w-3 h-3" />
+              <span>Local</span>
+            </span>
           </div>
 
           {/* 1. Source Video Picker */}
@@ -615,24 +617,24 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
             <button
               type="button"
               onClick={() => videoInputRef.current?.click()}
-              className="w-full p-3.5 border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-[var(--pl-accent)] rounded-xl bg-zinc-50 dark:bg-zinc-950/60 flex items-center justify-between gap-3 transition-colors cursor-pointer text-left"
+              className="w-full px-3 py-2 border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-[var(--pl-accent)] rounded-xl bg-zinc-50 dark:bg-zinc-950/60 flex items-center justify-between gap-2.5 transition-colors cursor-pointer text-left"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-zinc-200/80 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-700 dark:text-zinc-200">
-                  {videoFile ? <Film className="w-4 h-4 text-[var(--pl-accent-text)] dark:text-yellow-400" /> : <Upload className="w-4 h-4" />}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-zinc-200/80 dark:bg-zinc-800 flex items-center justify-center shrink-0 text-zinc-700 dark:text-zinc-200">
+                  {videoFile ? <Film className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400" /> : <Upload className="w-3.5 h-3.5" />}
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-                    {videoFile ? videoFile.name : 'Choose Video File (MP4, MOV, WebM)'}
+                    {videoFile ? videoFile.name : 'Choose Video (MP4, MOV, WebM)'}
                   </p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                    {meta
-                      ? `${meta.width}×${meta.height} · ${formatTime(meta.durationSec)} · ${formatBytes(meta.fileSizeBytes)}`
-                      : 'Runs locally in browser — zero cloud upload wait'}
-                  </p>
+                  {meta && (
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate font-mono tabular-nums">
+                      {meta.width}×{meta.height} · {formatTime(meta.durationSec)} · {formatBytes(meta.fileSizeBytes)}
+                    </p>
+                  )}
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-[11px] font-bold shrink-0">
+              <span className="px-2 py-1 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-[11px] font-bold shrink-0">
                 {videoFile ? 'Replace' : 'Browse'}
               </span>
             </button>
@@ -640,7 +642,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
 
           {/* 2. ACTIVE TOOL SPECIFIC CONTROLS */}
           {activeTool === 'video-watermark' && (
-            <div className="space-y-4 pt-1">
+            <div className="space-y-3 pt-0.5">
               {/* Mode switcher: Picture / Text / Both */}
               <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
                 {[
@@ -672,24 +674,19 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
               </div>
 
               {(wmKind === 'image' || wmKind === 'both') && (
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3.5 space-y-3">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3 space-y-2.5">
                   {/* PROMINENT FIRST CHECKBOX: Remove Background from Watermark Picture */}
-                  <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={removeWmBg}
                       onChange={(e) => setRemoveWmBg(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded accent-[var(--pl-accent)] cursor-pointer shrink-0"
+                      className="w-4 h-4 rounded accent-[var(--pl-accent)] cursor-pointer shrink-0"
                     />
-                    <div className="min-w-0 flex-1">
-                      <span className="text-xs font-extrabold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
-                        <Eraser className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400" />
-                        <span>Remove background from watermark picture</span>
-                      </span>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug mt-0.5">
-                        Automatically isolates your logo/signature onto transparency so no white box appears over video.
-                      </p>
-                    </div>
+                    <span className="text-xs font-extrabold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
+                      <Eraser className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400" />
+                      <span>Remove background from watermark picture</span>
+                    </span>
                   </label>
 
                   {removeWmBg && wmOrigUrl && (
@@ -917,7 +914,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
           )}
 
           {activeTool === 'video-enhance' && (
-            <div className="space-y-4 pt-1">
+            <div className="space-y-3 pt-0.5">
               <div className="grid grid-cols-2 gap-2">
                 {ENHANCE_PRESETS.map((p) => {
                   const active = enhance.presetName === p.id;
@@ -1037,9 +1034,9 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
           )}
 
           {activeTool === 'video-trim' && (
-            <div className="space-y-4 pt-1 text-xs">
+            <div className="space-y-3 pt-0.5 text-xs">
               {/* Trim Start / End */}
-              <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-3">
+              <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400" />
@@ -1305,10 +1302,10 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
         </div>
 
         {/* RIGHT STUDIO STAGE: Live Interactive Preview + Result Download */}
-        <div className="xl:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xs">
+        <div className="xl:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-              {exportResult ? 'Rendered Master Video Ready' : 'Live Video Studio Preview'}
+              {exportResult ? 'Rendered Master Video Ready' : 'Live Video Preview'}
             </h3>
             {videoUrl && (
               <div className="flex items-center gap-2">
@@ -1367,14 +1364,11 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
           {!videoUrl ? (
             <div
               onClick={() => videoInputRef.current?.click()}
-              className="min-h-[380px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl flex flex-col items-center justify-center p-8 text-center cursor-pointer hover:border-[var(--pl-accent)] transition-colors bg-zinc-50/50 dark:bg-zinc-950/50"
+              className="min-h-[220px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl flex flex-col items-center justify-center p-5 text-center cursor-pointer hover:border-[var(--pl-accent)] transition-colors bg-zinc-50/50 dark:bg-zinc-950/50"
             >
-              <Film className="w-10 h-10 text-zinc-400 dark:text-zinc-600 mb-3" />
-              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
-                Drop or Upload a Video to Begin
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mt-1">
-                Add transparent watermarks, boost sharpness &amp; color to studio HD, or trim clips cleanly without heavy software.
+              <Film className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+              <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                Drop or upload a video to begin
               </p>
             </div>
           ) : (

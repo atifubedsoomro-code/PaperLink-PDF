@@ -137,33 +137,28 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4 shadow-xs">
+    <div className="bg-white dark:bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3 shadow-xs">
       {/* Step Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-yellow-400/15 text-amber-700 dark:text-yellow-400 border border-yellow-400/30">
-              Step 4
-            </span>
-            <h3 className="text-base font-bold text-zinc-900 dark:text-white">
-              Save to Google Drive &amp; QR
-            </h3>
-          </div>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-            Save your file to Google Drive so scanning the cover opens it right away
-          </p>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-yellow-400/15 text-amber-700 dark:text-yellow-400 border border-yellow-400/30">
+            Step 4
+          </span>
+          <h3 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
+            Google Drive &amp; QR Sync
+          </h3>
         </div>
 
         {uploadResult && (
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Public Link Ready
+            Link Ready
           </span>
         )}
       </div>
 
       {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-zinc-200 dark:border-zinc-800 pb-2.5">
         <button
           type="button"
           onClick={() => setMode('auto')}
@@ -174,7 +169,7 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
           }`}
         >
           <HardDrive className="w-3.5 h-3.5" />
-          <span>Automatic Drive Upload</span>
+          <span>Auto Upload</span>
         </button>
 
         <button
@@ -187,7 +182,7 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
           }`}
         >
           <Link2 className="w-3.5 h-3.5" />
-          <span>Paste Existing Drive Link</span>
+          <span>Paste Drive Link</span>
         </button>
       </div>
 
@@ -195,22 +190,22 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
       {tokenExpiry?.hasToken && (tokenExpiry.isExpiringSoon || tokenExpiry.isExpired) && (
         <div
           role="status"
-          className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-800 dark:text-amber-200"
+          className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200"
         >
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
               {tokenExpiry.isExpired
-                ? 'Your 1-hour Google OAuth session has expired. Refresh to upload to Drive.'
-                : `Your Google session expires in ~${tokenExpiry.remainingMinutes} min. Refresh before large uploads.`}
+                ? 'Google session expired. Refresh to upload.'
+                : `Google session expires in ~${tokenExpiry.remainingMinutes} min.`}
             </span>
           </div>
           <button
             type="button"
             onClick={onLoginClick}
-            className="px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs shrink-0 cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs shrink-0 cursor-pointer"
           >
-            Refresh Google Session
+            Refresh Session
           </button>
         </div>
       )}
@@ -219,11 +214,11 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
       {uploadError && mode === 'auto' && !isUploading && (
         <div
           role="alert"
-          className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/40 rounded-xl flex items-start gap-2.5 text-xs text-red-700 dark:text-red-200"
+          className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/40 rounded-xl flex items-start gap-2 text-xs text-red-700 dark:text-red-200"
         >
           <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-500 dark:text-red-400" />
-          <div className="space-y-2 min-w-0">
-            <p className="font-bold text-red-800 dark:text-red-300">Upload to Google Drive failed</p>
+          <div className="space-y-1.5 min-w-0">
+            <p className="font-bold text-red-800 dark:text-red-300">Drive upload failed</p>
             <p className="break-words leading-relaxed">{uploadError.message}</p>
             {uploadError.code === 'api-disabled' && (
               <a
@@ -232,7 +227,7 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-amber-700 dark:text-yellow-400 hover:underline font-semibold"
               >
-                <span>Open Google Cloud Console to enable Drive API</span>
+                <span>Enable Drive API in Cloud Console</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
             )}
@@ -245,34 +240,30 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
         <>
           {/* Upload Content Mode Choice: Source vs Merged Packet */}
           {onUploadModeChange && !isUploading && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => onUploadModeChange('merged')}
-                className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                   uploadMode === 'merged'
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                     : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
-                <p className="text-xs font-bold">Upload Merged PDF (With Cover)</p>
-                <p className="text-[11px] opacity-80 mt-0.5">
-                  QR opens the full {totalPages}-page packet including Page 1 cover.
-                </p>
+                <p className="text-xs font-bold">Merged PDF ({totalPages}p)</p>
+                <p className="text-[11px] opacity-75">QR opens cover + document</p>
               </button>
               <button
                 type="button"
                 onClick={() => onUploadModeChange('source')}
-                className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                   uploadMode === 'source'
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                     : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
-                <p className="text-xs font-bold">Upload Source File Only</p>
-                <p className="text-[11px] opacity-80 mt-0.5">
-                  QR opens the clean original soft copy in Drive.
-                </p>
+                <p className="text-xs font-bold">Source File Only</p>
+                <p className="text-[11px] opacity-75">QR opens original soft copy</p>
               </button>
             </div>
           )}

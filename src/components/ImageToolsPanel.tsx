@@ -1135,15 +1135,16 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* TOOL 1: SINGLE BACKGROUND REMOVER                     */}
       {/* ===================================================== */}
       {activeTool === 'bg-remove' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Background Remover Studio
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Remove complex backgrounds with AI segmentation or knock out studio backdrops, logos, and solid screens with eyedropper precision.
-              </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -1158,28 +1159,47 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               }}
             />
 
-            <div
-              onClick={() => bgInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f) handleLoadSingleBgFile(f);
-              }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-5 text-center cursor-pointer transition-colors"
-            >
-              <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-200 truncate">
-                {bgFile ? bgFile.name : 'Click or drop any JPG, PNG, or WebP'}
-              </p>
-              <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
-                {bgFile ? formatBytes(bgFile.size) : 'Portraits, products, signatures, logos, stickers'}
-              </p>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1.5 inline-flex items-center justify-center gap-1">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>Your files never leave your device — processed locally.</span>
-              </p>
-            </div>
+            {bgFile ? (
+              <div
+                onClick={() => bgInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) handleLoadSingleBgFile(f);
+                }}
+                className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 flex items-center justify-between gap-2 cursor-pointer hover:border-yellow-400 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-200 truncate">
+                    {bgFile.name}
+                  </span>
+                  <span className="text-[11px] text-zinc-500 font-mono tabular-nums shrink-0">
+                    {formatBytes(bgFile.size)}
+                  </span>
+                </div>
+                <span className="text-[11px] font-bold text-amber-700 dark:text-yellow-400 shrink-0">
+                  Replace
+                </span>
+              </div>
+            ) : (
+              <div
+                onClick={() => bgInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) handleLoadSingleBgFile(f);
+                }}
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-3.5 text-center cursor-pointer transition-colors"
+              >
+                <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
+                <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-200">
+                  Click or drop JPG, PNG, or WebP
+                </p>
+              </div>
+            )}
 
             {/* Cutout Engine Selector */}
             <div className="space-y-2">
@@ -1380,7 +1400,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               type="button"
               onClick={handleRunBgRemove}
               disabled={!bgFile || isWorking}
-              className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
             >
               {isWorking ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1392,7 +1412,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
           </div>
 
           {/* Right Before/After Stage */}
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
@@ -1549,11 +1569,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             ) : !eyedropperActive ? (
               <div
                 onClick={() => bgInputRef.current?.click()}
-                className="flex-1 min-h-[300px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <Eraser className="w-9 h-9 text-zinc-400 dark:text-zinc-600 mb-2" />
-                <p className="text-xs text-zinc-500 max-w-sm">
-                  Upload any photo, logo, or product shot to strip backgrounds cleanly with transparent PNG or WebP alpha output.
+                <Eraser className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-1.5" />
+                <p className="text-xs text-zinc-500 max-w-xs">
+                  Upload a photo or logo to strip its background with transparent PNG or WebP output.
                 </p>
               </div>
             ) : null}
@@ -1565,15 +1585,16 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* TOOL 2: BULK BACKGROUND REMOVER                       */}
       {/* ===================================================== */}
       {activeTool === 'bulk-bg-remove' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-4 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Bulk Image BG Remover
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Queue product photos, headshots, or brand assets together and download every clean cutout inside one ZIP file.
-              </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -1596,18 +1617,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 e.preventDefault();
                 if (e.dataTransfer.files) handleAddBulkFiles(e.dataTransfer.files);
               }}
-              className="w-full py-5 px-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950 text-center cursor-pointer transition-colors"
+              className="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950 text-center cursor-pointer transition-colors"
             >
-              <Plus className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
+              <Plus className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
               <span className="block text-xs font-bold text-zinc-900 dark:text-white">
                 Add Images to Queue
               </span>
               <span className="block text-[11px] text-zinc-500 mt-0.5 tabular-nums">
                 {bulkItems.length} file{bulkItems.length === 1 ? '' : 's'} queued
-              </span>
-              <span className="mt-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>Your files never leave your device — processed locally.</span>
               </span>
             </button>
 
@@ -1733,7 +1750,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 type="button"
                 onClick={handleRunBulkBgRemove}
                 disabled={bulkItems.length === 0 || isWorking}
-                className="flex-1 py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Layers className="w-4 h-4" />}
                 <span>Process {bulkItems.length} Images</span>
@@ -1749,7 +1766,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   }}
                   disabled={isWorking}
                   title="Clear queue"
-                  className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-red-500 cursor-pointer"
+                  className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-red-500 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -1757,7 +1774,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             </div>
           </div>
 
-          <div className="lg:col-span-8 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
+          <div className="lg:col-span-8 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
@@ -1847,11 +1864,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             ) : (
               <div
                 onClick={() => bulkInputRef.current?.click()}
-                className="flex-1 min-h-[300px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <Layers className="w-9 h-9 text-zinc-400 dark:text-zinc-600 mb-2" />
-                <p className="text-xs text-zinc-500 max-w-sm">
-                  Drag and drop multiple images at once. PaperLink strips backgrounds across your entire batch and packs them into a single ZIP download.
+                <Layers className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-1.5" />
+                <p className="text-xs text-zinc-500 max-w-xs">
+                  Drop multiple images to strip backgrounds across your batch and export as one ZIP.
                 </p>
               </div>
             )}
@@ -1878,15 +1895,16 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* TOOL 4: IMAGE RESIZE                                  */}
       {/* ===================================================== */}
       {activeTool === 'resize' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Image Resizer &amp; Social Presets
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Resize single or batch images to exact pixel dimensions, print sizes, or social canvas formats.
-              </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -1908,9 +1926,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 e.preventDefault();
                 if (e.dataTransfer.files) void handleAddResizeFiles(e.dataTransfer.files);
               }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-5 text-center cursor-pointer transition-colors"
+              className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-3.5 text-center cursor-pointer transition-colors"
             >
-              <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+              <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
               <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-200">
                 {resizeFiles.length > 0
                   ? `${resizeFiles.length} image(s) selected`
@@ -1921,10 +1939,6 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   Source: {resizeOrigDims.w}×{resizeOrigDims.h}px
                 </p>
               )}
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1.5 inline-flex items-center justify-center gap-1">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>Your files never leave your device — resized locally.</span>
-              </p>
             </div>
 
             {/* Graphic Design Presets */}
@@ -2086,14 +2100,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               type="button"
               onClick={handleRunResize}
               disabled={resizeFiles.length === 0 || isWorking}
-              className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Maximize2 className="w-4 h-4" />}
               <span>Resize to {resizeW}×{resizeH}</span>
             </button>
           </div>
 
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Resized Results</h3>
               {resizeZipBlob && (
@@ -2138,11 +2152,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             ) : (
               <div
                 onClick={() => resizeInputRef.current?.click()}
-                className="flex-1 min-h-[280px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <Maximize2 className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
-                <p className="text-xs text-zinc-500 max-w-sm">
-                  Upload one image or a whole folder of brand graphics to resize accurately in pixels.
+                <Maximize2 className="w-7 h-7 text-zinc-400 dark:text-zinc-600 mb-1.5" />
+                <p className="text-xs text-zinc-500 max-w-xs">
+                  Upload one or multiple images to resize cleanly in pixels.
                 </p>
               </div>
             )}
@@ -2154,15 +2168,16 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* TOOL 5: IMAGE FORMAT CONVERTER                        */}
       {/* ===================================================== */}
       {activeTool === 'convert' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Image Format Converter
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Convert PNG, JPG, WebP, BMP, or multi-size ICO Favicons cleanly in single or batch mode.
-              </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -2184,17 +2199,13 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 e.preventDefault();
                 if (e.dataTransfer.files) handleAddConvertFiles(e.dataTransfer.files);
               }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-5 text-center cursor-pointer"
+              className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-3.5 text-center cursor-pointer"
             >
-              <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+              <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
               <p className="text-xs font-semibold text-zinc-900 dark:text-white">
                 {convertFiles.length > 0
                   ? `${convertFiles.length} image(s) queued`
-                  : 'Click or drop PNG, JPG, WebP, SVG, BMP files'}
-              </p>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1.5 inline-flex items-center justify-center gap-1">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>Your files never leave your device — converted locally.</span>
+                  : 'Click or drop PNG, JPG, WebP, SVG, BMP'}
               </p>
             </div>
 
@@ -2271,14 +2282,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               type="button"
               onClick={handleRunConvert}
               disabled={convertFiles.length === 0 || isWorking}
-              className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
               <span>Convert to {convertFormat.toUpperCase()}</span>
             </button>
           </div>
 
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Converted Files</h3>
               {convertZipBlob && (
@@ -2330,9 +2341,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             ) : (
               <div
                 onClick={() => convertInputRef.current?.click()}
-                className="flex-1 min-h-[280px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <RefreshCw className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+                <RefreshCw className="w-7 h-7 text-zinc-400 dark:text-zinc-600 mb-1.5" />
                 <p className="text-xs text-zinc-500">Select images on the left to convert formats locally.</p>
               </div>
             )}
@@ -2344,15 +2355,16 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* TOOL 6: CROP, ROTATE & FLIP                           */}
       {/* ===================================================== */}
       {activeTool === 'crop' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Crop, Rotate &amp; Flip Studio
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Frame exact designer aspect ratios, rotate cleanly in 90° increments, or mirror assets horizontally/vertically.
-              </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -2367,17 +2379,35 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               }}
             />
 
-            <button
-              type="button"
-              onClick={() => cropInputRef.current?.click()}
-              className="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950 text-xs font-bold text-zinc-900 dark:text-white cursor-pointer flex flex-col items-center gap-1"
-            >
-              <span>{cropFile ? `Replace Image (${cropFile.name})` : 'Upload Image to Crop & Rotate'}</span>
-              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>Your files never leave your device — edited locally.</span>
-              </span>
-            </button>
+            {cropFile ? (
+              <button
+                type="button"
+                onClick={() => cropInputRef.current?.click()}
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center justify-between gap-2 cursor-pointer hover:border-yellow-400 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-200 truncate">
+                    {cropFile.name}
+                  </span>
+                  <span className="text-[11px] text-zinc-500 font-mono tabular-nums shrink-0">
+                    {formatBytes(cropFile.size)}
+                  </span>
+                </div>
+                <span className="text-[11px] font-bold text-amber-700 dark:text-yellow-400 shrink-0">
+                  Replace
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => cropInputRef.current?.click()}
+                className="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950 text-xs font-bold text-zinc-900 dark:text-white cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
+                <span>Upload Image to Crop &amp; Rotate</span>
+              </button>
+            )}
 
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
@@ -2547,14 +2577,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               type="button"
               onClick={handleRunCrop}
               disabled={!cropFile || isWorking}
-              className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crop className="w-4 h-4" />}
               <span>Apply Crop &amp; Export</span>
             </button>
           </div>
 
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
                 {cropResult ? 'Cropped Export Preview' : 'Crop Frame Preview'}
@@ -2597,9 +2627,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             ) : (
               <div
                 onClick={() => cropInputRef.current?.click()}
-                className="flex-1 min-h-[280px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <Crop className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+                <Crop className="w-7 h-7 text-zinc-400 dark:text-zinc-600 mb-1.5" />
                 <p className="text-xs text-zinc-500">Upload an image to frame crop ratios or rotate/flip.</p>
               </div>
             )}
@@ -2611,15 +2641,16 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* TOOL 7: IMAGE COMPRESSOR                              */}
       {/* ===================================================== */}
       {activeTool === 'compress' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Web &amp; Print Image Compressor
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Shrink oversized PNG/JPG assets into fast-loading WebP or compact JPEG images while preserving crisp visual detail.
-              </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -2641,17 +2672,13 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 e.preventDefault();
                 if (e.dataTransfer.files) handleAddCompFiles(e.dataTransfer.files);
               }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-5 text-center cursor-pointer"
+              className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950/70 rounded-xl p-3.5 text-center cursor-pointer"
             >
-              <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+              <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
               <p className="text-xs font-semibold text-zinc-900 dark:text-white">
                 {compFiles.length > 0
                   ? `${compFiles.length} image(s) queued`
                   : 'Click or drop images to compress'}
-              </p>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1.5 inline-flex items-center justify-center gap-1">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>Your files never leave your device — compressed locally.</span>
               </p>
             </div>
 
@@ -2761,14 +2788,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               type="button"
               onClick={handleRunCompress}
               disabled={compFiles.length === 0 || isWorking}
-              className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Minimize2 className="w-4 h-4" />}
               <span>Compress {compFiles.length || ''} Image(s)</span>
             </button>
           </div>
 
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Compression Savings</h3>
               {compZipBlob && (
@@ -2828,10 +2855,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             ) : (
               <div
                 onClick={() => compInputRef.current?.click()}
-                className="flex-1 min-h-[280px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <Minimize2 className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
-                <p className="text-xs text-zinc-500">Drop heavy design files to compare byte savings side by side.</p>
+                <Minimize2 className="w-7 h-7 text-zinc-400 dark:text-zinc-600 mb-1.5" />
+                <p className="text-xs text-zinc-500">Drop images to compare compressed byte savings.</p>
               </div>
             )}
           </div>
@@ -2842,15 +2869,16 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* TOOL 8: FILTERS & COLOR PALETTE EXTRACTOR             */}
       {/* ===================================================== */}
       {activeTool === 'filters' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Color Grading &amp; Palette Extractor
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Tune exposure, contrast, saturation, sharpness, and extract dominant brand hex codes directly from any graphic.
-              </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -2865,17 +2893,35 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               }}
             />
 
-            <button
-              type="button"
-              onClick={() => filterInputRef.current?.click()}
-              className="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950 text-xs font-bold text-zinc-900 dark:text-white cursor-pointer flex flex-col items-center gap-1"
-            >
-              <span>{filterFile ? `Replace Asset (${filterFile.name})` : 'Upload Image to Grade & Extract Colors'}</span>
-              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>Your files never leave your device — graded locally.</span>
-              </span>
-            </button>
+            {filterFile ? (
+              <button
+                type="button"
+                onClick={() => filterInputRef.current?.click()}
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center justify-between gap-2 cursor-pointer hover:border-yellow-400 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-200 truncate">
+                    {filterFile.name}
+                  </span>
+                  <span className="text-[11px] text-zinc-500 font-mono tabular-nums shrink-0">
+                    {formatBytes(filterFile.size)}
+                  </span>
+                </div>
+                <span className="text-[11px] font-bold text-amber-700 dark:text-yellow-400 shrink-0">
+                  Replace
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => filterInputRef.current?.click()}
+                className="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950 text-xs font-bold text-zinc-900 dark:text-white cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
+                <span>Upload Image to Grade &amp; Extract Colors</span>
+              </button>
+            )}
 
             {/* Categorized Quick Presets (Professional / Minimalist / Creative) */}
             <div className="space-y-2">
@@ -3039,14 +3085,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               type="button"
               onClick={handleRunFilters}
               disabled={!filterFile || isWorking}
-              className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sliders className="w-4 h-4" />}
               <span>Render Graded Image</span>
             </button>
           </div>
 
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-5">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Live Color Grade &amp; Swatches
@@ -3122,11 +3168,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             ) : (
               <div
                 onClick={() => filterInputRef.current?.click()}
-                className="flex-1 min-h-[280px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <Sliders className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+                <Sliders className="w-7 h-7 text-zinc-400 dark:text-zinc-600 mb-1.5" />
                 <p className="text-xs text-zinc-500">
-                  Upload a graphic or photograph to adjust tone and extract its color palette swatches.
+                  Upload an image to adjust tone and extract hex palette swatches.
                 </p>
               </div>
             )}
@@ -3167,16 +3213,17 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* 13. VECTOR & PICTURE QUALITY ENHANCER (UPSCALE/CRISP) */}
       {/* ===================================================== */}
       {activeTool === 'quality-enhance' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
                 <Wand2 className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
                 <span>Vector &amp; Picture Quality Enhancer</span>
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Upscale low-res logos, SVGs, illustrations, or blurry pictures 2x/4x with edge-preserving unsharp clarity and compression noise cleanup.
-              </p>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -3191,19 +3238,35 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               }}
             />
 
-            <button
-              type="button"
-              onClick={() => enhanceInputRef.current?.click()}
-              className="w-full py-4 px-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950 text-xs font-bold text-zinc-900 dark:text-white cursor-pointer flex flex-col items-center gap-1"
-            >
-              <span>
-                {enhFile ? `Replace File (${enhFile.name})` : 'Upload Vector (.svg/.png) or Picture to Enhance'}
-              </span>
-              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>100% browser-private pixel &amp; vector enhancement</span>
-              </span>
-            </button>
+            {enhFile ? (
+              <button
+                type="button"
+                onClick={() => enhanceInputRef.current?.click()}
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center justify-between gap-2 cursor-pointer hover:border-yellow-400 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-200 truncate">
+                    {enhFile.name}
+                  </span>
+                  <span className="text-[11px] text-zinc-500 font-mono tabular-nums shrink-0">
+                    {formatBytes(enhFile.size)}
+                  </span>
+                </div>
+                <span className="text-[11px] font-bold text-amber-700 dark:text-yellow-400 shrink-0">
+                  Replace
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => enhanceInputRef.current?.click()}
+                className="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50 dark:bg-zinc-950 text-xs font-bold text-zinc-900 dark:text-white cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Upload className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
+                <span>Upload Vector (.svg/.png) or Picture</span>
+              </button>
+            )}
 
             <div className="space-y-3 text-xs">
               <div>
@@ -3328,14 +3391,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               type="button"
               disabled={!enhFile || isWorking}
               onClick={handleRunEnhanceQuality}
-              className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               <span>Enhance Quality ({enhScale}×)</span>
             </button>
           </div>
 
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
@@ -3434,11 +3497,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             ) : (
               <div
                 onClick={() => enhanceInputRef.current?.click()}
-                className="flex-1 min-h-[300px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <Wand2 className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+                <Wand2 className="w-7 h-7 text-zinc-400 dark:text-zinc-600 mb-1.5" />
                 <p className="text-xs text-zinc-500">
-                  Upload any blurry logo, vector badge, or photo to upscale 2x/4x and sharpen details.
+                  Upload any logo, vector badge, or photo to upscale 2x/4x cleanly.
                 </p>
               </div>
             )}

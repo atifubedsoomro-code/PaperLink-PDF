@@ -3,10 +3,10 @@ import { CoverData, UploadedDocInfo } from '../types';
 import { COVER_THEMES } from '../constants/themes';
 import {
   getCoverFontCssFamily,
-  hasBannerHeaderLayout,
-  isCenteredCoverLayout,
+  getTemplateGeometry,
   resolveEffectiveColors,
 } from '../utils/coverFormatting';
+import { CoverTemplateChrome } from './CoverTemplateArt';
 import { Eye, Layout, Palette, QrCode } from 'lucide-react';
 
 interface MiniPreviewProps {
@@ -39,9 +39,11 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
   const paperH = paperHeightFor(coverData.paperSize);
   const thumbH = Math.round(paperH * SCALE);
   const includeQr = coverData.includeQr !== false;
+  const geom = getTemplateGeometry(theme.layoutStyle, paperH, coverData);
 
   const {
     isDarkModeTheme,
+    isDuplexHorizon,
     effectiveTitleColor,
     effectiveSubtitleColor,
     effectiveTextColor,
@@ -49,10 +51,11 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
     effectiveBorderWidth,
   } = resolveEffectiveColors(coverData, theme);
 
-  const isCentered = isCenteredCoverLayout(theme.layoutStyle);
-  const isLeftBar = theme.layoutStyle === 'plain-left-bar';
-  const isSplitCover = theme.layoutStyle === 'split-cover';
-  const hasTopBanner = hasBannerHeaderLayout(theme.layoutStyle, !!coverData.backgroundImageUrl);
+  const isCentered = geom.isCentered;
+  const resolvedLogoH =
+    coverData.logoScalePx ??
+    (coverData.logoSize === 'large' ? 56 : coverData.logoSize === 'small' ? 32 : 40);
+  const resolvedQrSize = coverData.qrSizePx ?? 96;
 
   const getFontStyle = (): React.CSSProperties => ({
     fontFamily: getCoverFontCssFamily(coverData.font),
@@ -69,10 +72,14 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
           src={qrDataUrl}
           alt="Mini QR Preview"
           referrerPolicy="no-referrer"
-          className="w-[94px] h-[94px] object-contain rounded-[4px]"
+          style={{ width: resolvedQrSize, height: resolvedQrSize }}
+          className="object-contain rounded-[4px]"
         />
       ) : (
-        <div className="w-[94px] h-[94px] bg-slate-100 rounded-[4px] flex items-center justify-center text-slate-400">
+        <div
+          style={{ width: resolvedQrSize, height: resolvedQrSize }}
+          className="bg-slate-100 rounded-[4px] flex items-center justify-center text-slate-400"
+        >
           <QrCode className="w-8 h-8" />
         </div>
       )}
@@ -129,119 +136,38 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
               />
             )}
 
-            {hasTopBanner && (
-              <div className="relative z-10">
-                <div
-                  className="relative w-full overflow-hidden"
-                  style={{
-                    height: theme.layoutStyle === 'full-bleed-hero' ? 195 : 160,
-                    backgroundColor: coverData.primaryColor,
-                  }}
-                >
-                  {coverData.imageUrl && (
-                    <img
-                      src={coverData.imageUrl}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover opacity-90"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
-                  <div className="absolute bottom-0 inset-x-0 h-[6px]" style={{ backgroundColor: coverData.accentColor }} />
-                </div>
-              </div>
-            )}
+            <CoverTemplateChrome
+              layoutStyle={theme.layoutStyle}
+              paperH={paperH}
+              primaryColor={coverData.primaryColor}
+              accentColor={coverData.accentColor}
+              backgroundColor={theme.backgroundColor}
+              isDark={theme.isDark}
+              bannerHeightPx={coverData.bannerHeightPx}
+            />
 
-            {isSplitCover && (
-              <div className="absolute left-0 inset-y-0 w-[124px] z-0" style={{ backgroundColor: coverData.primaryColor }}>
-                <div className="absolute inset-y-0 right-0 w-[4px]" style={{ backgroundColor: coverData.accentColor }} />
-              </div>
-            )}
-
-            {theme.layoutStyle === 'ribbon-crest' && (
-              <div className="relative z-10 shrink-0">
-                <div className="h-[44px] w-full" style={{ backgroundColor: coverData.primaryColor }} />
-                <div className="h-[4px] w-full" style={{ backgroundColor: coverData.accentColor }} />
-              </div>
-            )}
-
-            {theme.layoutStyle === 'executive-memo' && (
-              <div className="relative z-10 px-[40px] pt-[28px] shrink-0">
-                <div className="h-[34px] rounded-md" style={{ backgroundColor: coverData.primaryColor }} />
-                <div className="h-[3px] w-full mt-[4px]" style={{ backgroundColor: coverData.accentColor }} />
-              </div>
-            )}
-
-            {theme.layoutStyle === 'certificate-frame' && (
-              <div className="absolute inset-[14px] border-[3px] z-10" style={{ borderColor: coverData.primaryColor }}>
-                <div className="absolute inset-[6px] border" style={{ borderColor: coverData.accentColor }} />
-              </div>
-            )}
-
-            {theme.layoutStyle === 'diagonal-accent' && (
-              <div className="absolute inset-0 overflow-hidden z-0">
-                <div className="absolute -top-[88px] -right-[88px] w-[240px] h-[240px] rotate-45" style={{ backgroundColor: coverData.primaryColor }} />
-                <div className="absolute bottom-0 inset-x-0 h-[5px]" style={{ backgroundColor: coverData.accentColor }} />
-              </div>
-            )}
-
-            {theme.layoutStyle === 'bordered-formal' && (
+            {geom.heroRect && coverData.imageUrl && !coverData.backgroundImageUrl && (
               <div
-                className="absolute inset-[12px] border-2 rounded z-10"
-                style={{ borderColor: coverData.primaryColor }}
-              >
-                <div className="absolute inset-[6px] border" style={{ borderColor: coverData.accentColor }} />
-              </div>
-            )}
-
-            {theme.layoutStyle === 'minimal-frame' && (
-              <div
-                className="absolute inset-[16px] border z-10"
-                style={{ borderColor: `${coverData.accentColor}55` }}
-              >
-                <div className="absolute top-0 left-0 w-[16px] h-[16px] border-t-2 border-l-2" style={{ borderColor: coverData.accentColor }} />
-                <div className="absolute top-0 right-0 w-[16px] h-[16px] border-t-2 border-r-2" style={{ borderColor: coverData.accentColor }} />
-                <div className="absolute bottom-0 left-0 w-[16px] h-[16px] border-b-2 border-l-2" style={{ borderColor: coverData.accentColor }} />
-                <div className="absolute bottom-0 right-0 w-[16px] h-[16px] border-b-2 border-r-2" style={{ borderColor: coverData.accentColor }} />
-              </div>
-            )}
-
-            {theme.layoutStyle === 'geometric-grid' && (
-              <div className="absolute inset-0 z-10">
-                <div className="h-[6px] w-full" style={{ backgroundColor: coverData.accentColor }} />
-                <div className="w-[6px] h-full absolute left-[24px] top-0" style={{ backgroundColor: `${coverData.accentColor}44` }} />
-              </div>
-            )}
-
-            {theme.layoutStyle === 'card-centered' && (
-              <div
-                className="absolute inset-x-[32px] top-[48px] bottom-[48px] rounded-[12px] border z-0"
+                className="absolute overflow-hidden z-10"
                 style={{
-                  borderColor: `${coverData.accentColor}40`,
-                  backgroundColor: isDarkModeTheme ? '#18181b' : '#fafafa',
+                  left: geom.heroRect.x,
+                  top: geom.heroRect.y,
+                  width: geom.heroRect.width,
+                  height: geom.heroRect.height,
+                  borderRadius: geom.heroRect.radius,
                 }}
-              />
-            )}
-
-            {theme.layoutStyle === 'bottom-accent' && (
-              <div
-                className="absolute inset-x-0 bottom-0 h-[112px] z-0 opacity-15"
-                style={{ backgroundColor: coverData.primaryColor }}
-              />
-            )}
-
-            {theme.layoutStyle === 'plain-rule' && (
-              <>
-                <div className="absolute top-[32px] inset-x-[40px] h-[2px] z-10" style={{ backgroundColor: coverData.primaryColor }} />
-                <div className="absolute bottom-[24px] inset-x-[40px] h-[1px] z-10" style={{ backgroundColor: coverData.accentColor }} />
-              </>
-            )}
-
-            {isLeftBar && (
-              <>
-                <div className="absolute left-0 inset-y-0 w-[12px] z-10" style={{ backgroundColor: coverData.primaryColor }} />
-                <div className="absolute left-[20px] inset-y-0 w-[1px] z-10" style={{ backgroundColor: `${coverData.accentColor}66` }} />
-              </>
+              >
+                <img
+                  src={coverData.imageUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                  style={{ opacity: geom.normalized === 'duplex-horizon' ? 0.25 : 0.9 }}
+                />
+                {geom.normalized !== 'duplex-horizon' && (
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/25" />
+                )}
+              </div>
             )}
 
             {coverData.borderStyle && coverData.borderStyle !== 'none' && (
@@ -255,10 +181,12 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
             )}
 
             <div
-              className="flex-1 flex flex-col justify-between z-10 relative"
+              className="flex-1 flex flex-col justify-between z-15 relative"
               style={{
-                padding: 40,
-                paddingLeft: isSplitCover ? 148 : isLeftBar ? 56 : 40,
+                paddingTop: geom.padTop,
+                paddingBottom: geom.padBottom,
+                paddingLeft: geom.padLeft,
+                paddingRight: geom.padRight,
               }}
             >
               <div className={isCentered ? 'flex-1 flex flex-col justify-center' : ''}>
@@ -276,12 +204,23 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
                       src={coverData.logoUrl}
                       alt=""
                       referrerPolicy="no-referrer"
-                      className="h-[40px] max-w-[160px] object-contain"
+                      style={{ height: resolvedLogoH, maxWidth: Math.round(resolvedLogoH * 3.8) }}
+                      className="object-contain"
                     />
                   </div>
                 )}
 
-                <div className={`mt-[8px] space-y-[10px] ${isCentered ? 'text-center' : ''}`}>
+                <div
+                  className={`mt-[8px] space-y-[10px] ${isCentered ? 'text-center' : ''}`}
+                  style={{
+                    width:
+                      coverData.titleAreaWidthPct && coverData.titleAreaWidthPct < 100
+                        ? `${coverData.titleAreaWidthPct}%`
+                        : '100%',
+                    marginLeft: isCentered ? 'auto' : undefined,
+                    marginRight: isCentered ? 'auto' : undefined,
+                  }}
+                >
                   <h4
                     className="leading-[1.2] tracking-tight break-words line-clamp-3"
                     style={{
@@ -311,8 +250,8 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
                   )}
 
                   <div
-                    className={`w-[48px] h-[4px] rounded-full my-[12px] ${isCentered ? 'mx-auto' : ''}`}
-                    style={{ backgroundColor: coverData.accentColor }}
+                    className={`w-[52px] h-[4px] rounded-full my-[8px] ${isCentered ? 'mx-auto' : ''}`}
+                    style={{ backgroundColor: isDuplexHorizon ? '#a7f3d0' : coverData.accentColor }}
                   />
                 </div>
               </div>

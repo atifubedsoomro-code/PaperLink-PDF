@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   ArrowRight,
-  CheckCircle2,
   Crop,
   Edit3,
   Eraser,
@@ -12,7 +11,6 @@ import {
   FileText,
   FileType2,
   Film,
-  HardDrive,
   Image as ImageIcon,
   Images,
   Layers,
@@ -20,12 +18,9 @@ import {
   Lock,
   Maximize2,
   Minimize2,
-  Pause,
   PenTool,
-  Play,
   Presentation,
   Puzzle,
-  QrCode,
   RefreshCw,
   Scissors,
   ShieldCheck,
@@ -47,6 +42,7 @@ import { FeedbackSection } from './FeedbackSection';
 import { NeonGlowMode } from './SettingsModal';
 import { LiquidCrystalButton, LiquidCrystalCard } from './LiquidCrystal';
 import { HeroLauncherCards } from './HeroLauncherCards';
+import { HeroMarketingVideo } from './HeroMarketingVideo';
 import { MiniAiRobot } from './MiniAiRobot';
 import { PaperLinkLogo } from './PaperLinkLogo';
 
@@ -71,42 +67,6 @@ interface LandingPageProps {
 const EASE_OUT_QUINT = [0.22, 1, 0.36, 1] as const;
 const CHROME_EXTENSION_URL =
   'https://chromewebstore.google.com/detail/paperlink-mini-pdf-image/hihihdajfamblhemnmboanfdfegfhocj';
-
-interface MarketingScene {
-  id: 'qr-sync' | 'scan-clean' | 'offline-suite';
-  tabLabel: string;
-  headline: string;
-  subline: string;
-  ctaLabel: string;
-  action: 'studio' | 'scan-crop' | 'tools';
-}
-
-const MARKETING_SCENES: MarketingScene[] = [
-  {
-    id: 'qr-sync',
-    tabLabel: 'Smart QR Covers',
-    headline: 'Bridge Printed Paperwork to Live Cloud Files',
-    subline: 'Every printout carries a crisp custom cover with an instant mobile-scannable Drive QR link — or toggle Clean Cover with zero sign-in.',
-    ctaLabel: 'Open Cover Studio',
-    action: 'studio',
-  },
-  {
-    id: 'scan-clean',
-    tabLabel: 'AI Scan & Clean',
-    headline: 'Snap Angled Pages. Flatten into Studio PDFs.',
-    subline: 'Auto-detect corners, correct perspective distortion, lift shadows, and strip diagonal watermarks directly in your browser.',
-    ctaLabel: 'Try Crop & Scan',
-    action: 'scan-crop',
-  },
-  {
-    id: 'offline-suite',
-    tabLabel: '39 Offline Tools',
-    headline: 'Complete PDF, Office, Image & Video Studio in One Place',
-    subline: 'Convert Word, PPT, Excel, merge, remove backgrounds, watermark videos, enhance HD quality & sign locally.',
-    ctaLabel: 'Explore All Tools',
-    action: 'tools',
-  },
-];
 
 const PDF_OFFICE_TOOLS: Array<{
   id: PdfToolTab;
@@ -175,35 +135,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   feedbackWebhookUrl,
   onTaskComplete,
 }) => {
-  const [sceneIdx, setSceneIdx] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(true);
+  const [isVideoExpanded, setIsVideoExpanded] = useState(false);
   const [activeSuiteTab, setActiveSuiteTab] = useState<'pdf' | 'image'>('pdf');
-
-  useEffect(() => {
-    if (!isAutoPlaying) return;
-    const timer = setInterval(() => {
-      setSceneIdx((prev) => (prev + 1) % MARKETING_SCENES.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [isAutoPlaying]);
-
-  const currentScene = MARKETING_SCENES[sceneIdx];
-
-  const handleSceneCta = () => {
-    if (currentScene.action === 'studio') onNavigate('studio');
-    else if (currentScene.action === 'scan-crop') onOpenPdfTool('pdf-scan-crop');
-    else onOpenPdfTool('pdf-edit');
-  };
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-[var(--pl-bg)] text-zinc-900 dark:text-zinc-100 transition-colors overflow-x-clip">
-        {/* 1. HERO + EYE-CATCHING MARKETING SHOWCASE STAGE */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 lg:pt-12 lg:pb-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        {/* 1. HERO + EXPANDED CONTINUOUS MARKETING VIDEO */}
+        <section className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-10 lg:pt-7 lg:pb-14">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-start">
             {/* Left Entry Proposition */}
             <motion.div
-              className="lg:col-span-6 flex flex-col justify-center"
+              className={`${isVideoExpanded ? 'lg:col-span-12' : 'lg:col-span-5'} flex flex-col justify-center`}
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: EASE_OUT_QUINT }}
@@ -259,344 +202,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </motion.div>
 
-            {/* Right Interactive Marketing Showcase Animation */}
+            {/* Right Expanded Continuous Marketing Video Reel */}
             <motion.div
-              className="lg:col-span-6 relative group"
+              className={`${isVideoExpanded ? 'lg:col-span-12' : 'lg:col-span-7 lg:-mt-1'}`}
               initial={{ opacity: 0, y: 16, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.55, delay: 0.08, ease: EASE_OUT_QUINT }}
             >
-              {neonGlowMode === 'full' && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-3 rounded-3xl bg-gradient-to-tr from-blue-600/18 via-sky-400/12 to-transparent dark:from-yellow-400/12 dark:via-amber-500/6 dark:to-transparent blur-2xl"
-                />
-              )}
-
-              <LiquidCrystalCard
-                accentGlow="yellow"
-                className={`rounded-2xl overflow-hidden transition-shadow duration-300 ${
-                  neonGlowMode === 'full'
-                    ? 'shadow-[0_18px_46px_-14px_rgba(15,23,42,0.2),0_0_26px_-6px_rgba(var(--pl-accent-rgb),0.22)] dark:shadow-[0_20px_50px_-14px_rgba(0,0,0,0.65),0_0_28px_-8px_rgba(var(--pl-accent-rgb),0.14)]'
-                    : ''
-                }`}
-              >
-                {/* Coolors Studio Ink -> Royal Cobalt -> Sky -> Gold Accent Strip */}
-                <div
-                  aria-hidden="true"
-                  className="h-1.5 w-full"
-                  style={{
-                    background:
-                      'linear-gradient(90deg, #0f172a 0%, #1e3a8a 26%, #2563eb 56%, #0ea5e9 82%, #f59e0b 100%)',
-                  }}
-                />
-
-                {/* Interactive Showcase Switcher Header */}
-                <div className="px-4 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-[var(--pl-surface-soft)]/75 dark:bg-zinc-950/90 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                    {MARKETING_SCENES.map((scene, idx) => {
-                      const active = idx === sceneIdx;
-                      return (
-                        <button
-                          key={scene.id}
-                          type="button"
-                          onClick={() => {
-                            setSceneIdx(idx);
-                            setIsAutoPlaying(false);
-                          }}
-                          className={`relative px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                            active
-                              ? 'text-[var(--pl-cta-text)]'
-                              : 'text-zinc-700 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                          }`}
-                        >
-                          {active && (
-                            <motion.span
-                              layoutId="marketingSceneTab"
-                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
-                            />
-                          )}
-                          <span className="relative z-10">{scene.tabLabel}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsAutoPlaying((p) => !p)}
-                    aria-label={isAutoPlaying ? 'Pause showcase animation' : 'Play showcase animation'}
-                    className="p-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-[var(--pl-surface)] text-zinc-800 dark:text-zinc-200 hover:border-[var(--pl-accent)] cursor-pointer shrink-0 transition-colors"
-                    title={isAutoPlaying ? 'Pause loop' : 'Auto-play scenes'}
-                  >
-                    {isAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-
-                {/* Live Animated Marketing Visual Stage */}
-                <div className="p-4 sm:p-5 space-y-4">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={currentScene.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.28, ease: EASE_OUT_QUINT }}
-                      className="space-y-4"
-                    >
-                      {/* Rich Oxford Navy + Royal Cobalt Stage Backdrop */}
-                      <div className="relative rounded-2xl overflow-hidden border border-blue-500/40 dark:border-zinc-800 bg-gradient-to-br from-[#0b132b] via-[#0f172a] to-[#1e3a8a] dark:from-zinc-950 dark:via-[#111216] dark:to-zinc-900 p-4 sm:p-5 min-h-[215px] flex items-center justify-center shadow-[inset_0_1px_0_rgba(56,189,248,0.22)]">
-                        {/* Subtle Kinetic Mesh Glow */}
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -top-12 -right-10 w-44 h-44 rounded-full blur-3xl opacity-35"
-                          style={{ background: 'radial-gradient(circle, #38bdf8 0%, transparent 70%)' }}
-                        />
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -bottom-10 -left-8 w-36 h-36 rounded-full blur-3xl opacity-30"
-                          style={{ background: 'radial-gradient(circle, #2563eb 0%, transparent 70%)' }}
-                        />
-
-                        {currentScene.id === 'qr-sync' && (
-                          <div className="relative z-10 w-full grid grid-cols-12 gap-3.5 items-center">
-                            <div className="col-span-5 relative">
-                              {/* Curious Child-Like Robot Peeking & Waving Behind the Cover Sheet */}
-                              <div className="absolute -top-6 -left-2 z-0 pointer-events-auto">
-                                <MiniAiRobot
-                                  variant="hero"
-                                  expressionOverride="child-peek"
-                                  popupPlacement="below-left"
-                                  externalPopup={null}
-                                  title="Click to say hi!"
-                                  sizeClassName="w-12 h-12 overflow-visible drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]"
-                                />
-                              </div>
-                              <motion.div
-                                initial={{ rotate: -2, y: 4 }}
-                                animate={{ rotate: [0, -1, 0], y: [0, -4, 0] }}
-                                transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut' }}
-                                className="relative z-10 bg-white rounded-xl p-3 shadow-[0_18px_36px_-10px_rgba(0,0,0,0.45)] border border-sky-300/60 space-y-2.5"
-                              >
-                                <div
-                                  className="h-2.5 w-full rounded-sm"
-                                  style={{ background: 'linear-gradient(90deg, #0f172a, #2563eb, #38bdf8)' }}
-                                />
-                                <div className="space-y-1.5">
-                                  <div className="h-2.5 w-5/6 rounded-sm bg-slate-900" />
-                                  <div className="h-1.5 w-3/5 rounded-sm bg-blue-600/65" />
-                                </div>
-
-                                <div className="pt-2 flex items-end justify-between gap-2">
-                                  <div className="space-y-1">
-                                    <div className="h-1.5 w-10 rounded bg-slate-400/50" />
-                                    <div className="h-1.5 w-8 rounded bg-slate-300/60" />
-                                  </div>
-
-                                  <div className="relative w-12 h-12 rounded-lg border-2 border-blue-600 bg-white p-1 flex items-center justify-center overflow-hidden shadow-xs">
-                                    <QrCode className="w-8 h-8 text-slate-900" />
-                                    <motion.span
-                                      aria-hidden="true"
-                                      animate={{ y: [-18, 18, -18] }}
-                                      transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
-                                      className="absolute inset-x-0 h-0.5 bg-sky-400 shadow-[0_0_8px_#38bdf8]"
-                                    />
-                                  </div>
-                                </div>
-                              </motion.div>
-                            </div>
-
-                            <div className="col-span-7 space-y-2.5 text-slate-50">
-                              <motion.div
-                                animate={{ x: [0, 4, 0] }}
-                                transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
-                                className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-sky-300"
-                              >
-                                <HardDrive className="w-3.5 h-3.5" />
-                                <span>Google Drive · Instant Soft Copy</span>
-                              </motion.div>
-
-                              <div className="rounded-xl bg-black/25 border border-sky-400/35 p-3 space-y-2">
-                                <div className="flex items-center justify-between text-[11px] font-bold">
-                                  <span>Annual_Report_Cover.pdf</span>
-                                  <span className="text-sky-300 font-mono">QR Active</span>
-                                </div>
-                                <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
-                                  <motion.div
-                                    animate={{ x: ['-40%', '100%'] }}
-                                    transition={{ repeat: Infinity, duration: 2.1, ease: 'easeInOut' }}
-                                    className="h-full w-1/2 rounded-full bg-gradient-to-r from-blue-600 via-sky-400 to-amber-300"
-                                  />
-                                </div>
-                                <p className="text-[10px] text-slate-200/90 leading-snug">
-                                  Scan printed Cover Page 1 with any phone camera to open your live file — or switch to offline Clean Cover.
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {currentScene.id === 'scan-clean' && (
-                          <div className="relative z-10 w-full flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <div className="relative flex-1 flex items-center justify-center min-h-[145px]">
-                              <motion.div
-                                animate={{
-                                  rotate: [-6, 0, 0, -6],
-                                  skewX: [4, 0, 0, 4],
-                                  scale: [0.95, 1.02, 1.02, 0.95],
-                                }}
-                                transition={{ repeat: Infinity, duration: 4.4, ease: 'easeInOut' }}
-                                className="relative w-32 h-40 rounded-xl bg-white border-2 border-sky-400 shadow-[0_14px_30px_rgba(0,0,0,0.45)] p-3 flex flex-col justify-between overflow-hidden"
-                              >
-                                <div className="space-y-1.5">
-                                  <div className="h-2 w-4/5 rounded bg-slate-900" />
-                                  <div className="h-1.5 w-full rounded bg-blue-600/45" />
-                                  <div className="h-1.5 w-2/3 rounded bg-blue-600/30" />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <div className="h-1.5 w-full rounded bg-slate-400/40" />
-                                  <div className="h-1.5 w-5/6 rounded bg-slate-400/40" />
-                                </div>
-
-                                <motion.div
-                                  animate={{ y: [-160, 170] }}
-                                  transition={{ repeat: Infinity, duration: 2.2, ease: 'linear' }}
-                                  className="pointer-events-none absolute inset-x-0 h-6 bg-gradient-to-b from-transparent via-sky-400/50 to-transparent"
-                                />
-                              </motion.div>
-                            </div>
-
-                            <div className="flex-1 flex flex-col items-center sm:items-start gap-2.5 text-slate-50">
-                              <div className="flex items-center gap-2.5">
-                                <MiniAiRobot
-                                  variant="hero"
-                                  expressionOverride="push"
-                                  sizeClassName="w-12 h-12 overflow-visible drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
-                                />
-                                <div>
-                                  <p className="text-xs font-extrabold text-sky-300">
-                                    Auto-Straighten &amp; Clean
-                                  </p>
-                                  <p className="text-[11px] text-slate-200">
-                                    Removes paper glare &amp; stamps
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="w-full h-2.5 rounded-full bg-black/35 border border-sky-400/40 overflow-hidden">
-                                <motion.div
-                                  animate={{ width: ['18%', '100%', '18%'] }}
-                                  transition={{ repeat: Infinity, duration: 3.6, ease: 'easeInOut' }}
-                                  className="h-full rounded-full"
-                                  style={{
-                                    background:
-                                      'linear-gradient(90deg, #1d4ed8, #2563eb, #38bdf8, #f59e0b)',
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {currentScene.id === 'offline-suite' && (
-                          <div className="relative z-10 w-full flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <div className="flex items-center gap-3">
-                              <MiniAiRobot
-                                variant="hero"
-                                expressionOverride="thumbs-up"
-                                sizeClassName="w-16 h-16 overflow-visible drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)]"
-                              />
-                              <div className="space-y-1 text-slate-50">
-                                <p className="text-xs font-mono font-bold text-sky-300">
-                                  {PDF_OFFICE_TOOLS.length + DESIGNER_IMAGE_TOOLS.length} Local Browser Tools
-                                </p>
-                                <p className="text-sm font-extrabold">Zero Upload Latency</p>
-                                <p className="text-[11px] text-slate-200 max-w-[200px]">
-                                  Word, PPT, Excel, PDF Merge &amp; Image Studio work privately right on your device.
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2 shrink-0 w-full sm:w-auto">
-                              {[
-                                { label: 'PDF ↔ Office', icon: FileType2 },
-                                { label: 'BG Remover', icon: Eraser },
-                                { label: 'Sign & Merge', icon: PenTool },
-                                { label: 'Compress', icon: Minimize2 },
-                              ].map((chip, i) => {
-                                const ChipIcon = chip.icon;
-                                return (
-                                  <motion.div
-                                    key={chip.label}
-                                    animate={{ y: [0, i % 2 === 0 ? -3 : 3, 0] }}
-                                    transition={{
-                                      repeat: Infinity,
-                                      duration: 2.6 + i * 0.3,
-                                      ease: 'easeInOut',
-                                    }}
-                                    className="px-2.5 py-2 rounded-xl bg-black/30 border border-sky-400/40 text-slate-100 flex items-center gap-1.5 text-[11px] font-bold"
-                                  >
-                                    <ChipIcon className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                                    <span className="whitespace-nowrap">{chip.label}</span>
-                                  </motion.div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Outcome Copy + Primary Action */}
-                      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                        <div className="space-y-1 min-w-0">
-                          <h2 className="text-base sm:text-lg font-extrabold text-zinc-950 dark:text-white leading-snug">
-                            {currentScene.headline}
-                          </h2>
-                          <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                            {currentScene.subline}
-                          </p>
-                        </div>
-
-                        <LiquidCrystalButton
-                          variant="primary"
-                          onClick={handleSceneCta}
-                          className="px-4 py-2.5 rounded-xl text-xs whitespace-nowrap shrink-0 self-start sm:self-end"
-                        >
-                          <span>{currentScene.ctaLabel}</span>
-                          <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                        </LiquidCrystalButton>
-                      </div>
-                    </motion.div>
-                  </AnimatePresence>
-
-                  {/* Scene Indicator Progress Dots */}
-                  <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-1.5">
-                      {MARKETING_SCENES.map((s, idx) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => {
-                            setSceneIdx(idx);
-                            setIsAutoPlaying(false);
-                          }}
-                          aria-label={`View ${s.tabLabel}`}
-                          className={`h-2 rounded-full transition-all cursor-pointer ${
-                            idx === sceneIdx
-                              ? 'w-7 bg-blue-600 dark:bg-yellow-400'
-                              : 'w-2 bg-zinc-300 dark:bg-zinc-700 hover:bg-zinc-400'
-                          }`}
-                        />
-                      ))}
-                    </div>
-
-                    <span className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
-                      Private in-browser processing
-                    </span>
-                  </div>
-                </div>
-              </LiquidCrystalCard>
+              <HeroMarketingVideo
+                onNavigate={onNavigate}
+                onOpenPdfTool={onOpenPdfTool}
+                onOpenImageTool={onOpenImageTool}
+                neonGlowMode={neonGlowMode}
+                isExpanded={isVideoExpanded}
+                onToggleExpand={() => setIsVideoExpanded((v) => !v)}
+              />
             </motion.div>
           </div>
         </section>

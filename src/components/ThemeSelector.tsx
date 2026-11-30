@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { COVER_THEMES } from '../constants/themes';
 import { CoverTheme } from '../types';
+import { getTemplateGeometry } from '../utils/coverFormatting';
+import { CoverTemplateChrome } from './CoverTemplateArt';
 import { Check } from 'lucide-react';
 
 interface ThemeSelectorProps {
@@ -8,67 +10,158 @@ interface ThemeSelectorProps {
   onSelectTheme: (theme: CoverTheme) => void;
 }
 
-const PlainThumb: React.FC<{ theme: CoverTheme }> = ({ theme }) => {
-  const ink = theme.isDark ? '#ffffff' : theme.primaryColor;
-  const centered =
-    theme.layoutStyle === 'plain-centered' ||
-    theme.layoutStyle === 'card-centered' ||
-    theme.layoutStyle === 'certificate-frame';
-  const leftBar = theme.layoutStyle === 'plain-left-bar';
+const MINI_W = 500;
+const MINI_H = 707;
+
+const TemplateLiveThumb: React.FC<{ theme: CoverTheme }> = ({ theme }) => {
+  const geom = getTemplateGeometry(theme.layoutStyle, MINI_H, {
+    imageUrl: theme.defaultImage,
+    bannerHeightPx: undefined,
+    backgroundImageUrl: undefined,
+  });
+
+  const titleInk =
+    theme.isDark || geom.upperTextInverted ? '#ffffff' : theme.primaryColor;
+  const subInk = geom.upperTextInverted ? '#d1fae5' : theme.accentColor;
+  const ruleInk = theme.isDark ? '#ffffff' : theme.primaryColor;
 
   return (
-    <div className="absolute inset-0 overflow-hidden" style={{ backgroundColor: theme.backgroundColor }}>
-      {theme.layoutStyle === 'plain-rule' && (
-        <>
-          <div className="absolute top-2 inset-x-3 h-0.5" style={{ backgroundColor: theme.primaryColor }} />
-          <div className="absolute bottom-2 inset-x-3 h-px" style={{ backgroundColor: theme.accentColor }} />
-        </>
-      )}
-      {leftBar && <div className="absolute left-0 inset-y-0 w-2" style={{ backgroundColor: theme.primaryColor }} />}
-      {theme.layoutStyle === 'ribbon-crest' && (
-        <>
-          <div className="absolute top-0 inset-x-0 h-3" style={{ backgroundColor: theme.primaryColor }} />
-          <div className="absolute top-3 inset-x-0 h-0.5" style={{ backgroundColor: theme.accentColor }} />
-        </>
-      )}
-      {theme.layoutStyle === 'executive-memo' && (
-        <>
-          <div className="absolute top-2 left-3 right-3 h-2.5 rounded-xs" style={{ backgroundColor: theme.primaryColor }} />
-          <div className="absolute top-5 left-3 right-3 h-[1.5px]" style={{ backgroundColor: theme.accentColor }} />
-        </>
-      )}
-      {theme.layoutStyle === 'certificate-frame' && (
-        <div className="absolute inset-1.5 border-2 rounded-xs" style={{ borderColor: theme.primaryColor }}>
-          <div className="absolute inset-1 border" style={{ borderColor: theme.accentColor }} />
-        </div>
-      )}
-      {theme.layoutStyle === 'diagonal-accent' && (
-        <div
-          className="absolute -top-6 -right-6 w-20 h-20 rotate-45"
-          style={{ backgroundColor: theme.accentColor, opacity: 0.9 }}
-        />
-      )}
-
+    <div
+      className="relative w-full aspect-[500/707] rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-800 shadow-2xs select-none pointer-events-none"
+      style={{ backgroundColor: theme.backgroundColor }}
+    >
+      {/* Scaled exact 500x707 architectural cover art */}
       <div
-        className={`absolute top-6 flex flex-col gap-1.5 ${
-          centered ? 'inset-x-4 items-center' : leftBar ? 'left-5 right-4 items-start' : 'inset-x-4 items-start'
-        }`}
+        className="origin-top-left absolute top-0 left-0"
+        style={{
+          width: MINI_W,
+          height: MINI_H,
+          transform: 'scale(var(--thumb-scale, 0.22))',
+        }}
       >
-        <div className="h-1.5 w-3/4 rounded-sm" style={{ backgroundColor: ink }} />
-        <div className="h-1 w-1/2 rounded-sm" style={{ backgroundColor: theme.accentColor }} />
-        <div className="h-0.5 w-6 rounded-full mt-0.5" style={{ backgroundColor: theme.accentColor }} />
+        <CoverTemplateChrome
+          layoutStyle={theme.layoutStyle}
+          paperH={MINI_H}
+          primaryColor={theme.primaryColor}
+          accentColor={theme.accentColor}
+          backgroundColor={theme.backgroundColor}
+          isDark={theme.isDark}
+        />
+
+        {/* Hero / Picture Slot if template showcases photography */}
+        {geom.heroRect && theme.defaultImage && (
+          <div
+            className="absolute overflow-hidden z-10"
+            style={{
+              left: geom.heroRect.x,
+              top: geom.heroRect.y,
+              width: geom.heroRect.width,
+              height: geom.heroRect.height,
+              borderRadius: geom.heroRect.radius,
+            }}
+          >
+            <img
+              src={theme.defaultImage}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover opacity-85"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25" />
+          </div>
+        )}
+
+        {/* Structural Typography Wireframe reflecting true alignment */}
+        <div
+          className="absolute inset-0 flex flex-col justify-between z-20"
+          style={{
+            paddingTop: geom.padTop,
+            paddingBottom: geom.padBottom,
+            paddingLeft: geom.padLeft,
+            paddingRight: geom.padRight,
+          }}
+        >
+          <div
+            className={`flex flex-col gap-3 ${
+              geom.isCentered ? 'flex-1 justify-center items-center text-center' : 'items-start'
+            }`}
+          >
+            {geom.showInlineHeaderMeta && (
+              <div
+                className={`w-full flex items-center pb-2.5 border-b ${
+                  geom.isCentered ? 'justify-center gap-4' : 'justify-between'
+                }`}
+                style={{ borderColor: `${ruleInk}25` }}
+              >
+                <div className="h-2.5 w-20 rounded-xs" style={{ backgroundColor: subInk, opacity: 0.8 }} />
+                <div className="h-2.5 w-24 rounded-xs" style={{ backgroundColor: titleInk, opacity: 0.55 }} />
+              </div>
+            )}
+
+            <div className={`w-full flex flex-col gap-2.5 ${geom.isCentered ? 'items-center' : 'items-start'}`}>
+              <div className="h-6 w-4/5 rounded-sm" style={{ backgroundColor: titleInk }} />
+              <div className="h-5 w-3/5 rounded-sm" style={{ backgroundColor: titleInk, opacity: 0.85 }} />
+              <div className="h-3 w-1/2 rounded-sm mt-1" style={{ backgroundColor: subInk }} />
+              <div className="h-1.5 w-14 rounded-full mt-2" style={{ backgroundColor: theme.accentColor }} />
+            </div>
+
+            <div className={`w-full flex flex-col gap-2 mt-4 ${geom.isCentered ? 'items-center' : 'items-start'}`}>
+              <div className="h-2 w-11/12 rounded-xs" style={{ backgroundColor: ruleInk, opacity: 0.2 }} />
+              <div className="h-2 w-3/4 rounded-xs" style={{ backgroundColor: ruleInk, opacity: 0.16 }} />
+              <div className="h-2 w-2/3 rounded-xs" style={{ backgroundColor: ruleInk, opacity: 0.14 }} />
+            </div>
+          </div>
+
+          <div
+            className="pt-3 border-t flex items-end justify-between"
+            style={{ borderColor: `${ruleInk}20` }}
+          >
+            <div className="space-y-1.5">
+              <div className="h-2 w-20 rounded-xs" style={{ backgroundColor: ruleInk, opacity: 0.3 }} />
+              <div className="h-2.5 w-28 rounded-xs" style={{ backgroundColor: ruleInk, opacity: 0.5 }} />
+            </div>
+            <div
+              className="w-16 h-16 rounded-md border-2 bg-white/95 flex items-center justify-center"
+              style={{ borderColor: theme.accentColor }}
+            >
+              <div className="w-10 h-10 bg-zinc-900/80 rounded-xs" />
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div
-        className="absolute bottom-3 right-3 w-5 h-5 rounded-sm border"
-        style={{ borderColor: ink, opacity: 0.5 }}
-      />
+      {/* Category Corner Badge */}
       <span
-        className="absolute bottom-3 left-4 text-[8px] font-bold uppercase tracking-wider"
-        style={{ color: ink, opacity: 0.6 }}
+        className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[8px] font-bold uppercase tracking-wider backdrop-blur-xs"
       >
         {theme.category}
       </span>
+    </div>
+  );
+};
+
+/**
+ * Container wrapper that measures true card width so `--thumb-scale` fits cleanly at any viewport.
+ */
+const ScaledThumbWrapper: React.FC<{ theme: CoverTheme }> = ({ theme }) => {
+  const [scale, setScale] = React.useState(0.24);
+  const hostRef = React.useRef<HTMLDivElement>(null);
+
+  React.useLayoutEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setScale(w / MINI_W);
+    };
+    update();
+    const obs = new ResizeObserver(update);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  return (
+    <div ref={hostRef} className="w-full" style={{ '--thumb-scale': scale } as React.CSSProperties}>
+      <TemplateLiveThumb theme={theme} />
     </div>
   );
 };
@@ -81,15 +174,15 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
 
   const categories = [
     'All',
-    'Plain',
-    'Official',
     'Corporate',
-    'Minimalist',
+    'Editorial',
     'Modern',
+    'Minimalist',
     'Creative',
     'Academic',
+    'Official',
     'Luxury',
-    'Editorial',
+    'Plain',
   ];
 
   const filteredThemes =
@@ -98,26 +191,22 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
       : COVER_THEMES.filter((t) => t.category === filterCategory);
 
   return (
-    <div className="space-y-3.5">
-      {/* Stacked Header + Full Wrapped Category Filter Strip (never clips horizontally) */}
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-500/12 dark:bg-yellow-400/15 text-blue-700 dark:text-yellow-400 border border-blue-500/25 dark:border-yellow-400/30">
-                Step 2
-              </span>
-              <h3 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
-                Pick a Cover Look
-              </h3>
-            </div>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5 tabular-nums">
-              {filteredThemes.length} of {COVER_THEMES.length} print-ready cover layouts
-            </p>
-          </div>
+    <div className="space-y-3">
+      {/* Compact Header + Category Filter Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-500/12 dark:bg-yellow-400/15 text-blue-700 dark:text-yellow-400 border border-blue-500/25 dark:border-yellow-400/30">
+            Step 2
+          </span>
+          <h3 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
+            Pick a Design
+          </h3>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+            ({filteredThemes.length})
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {categories.map((cat) => {
             const active = filterCategory === cat;
             return (
@@ -125,7 +214,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setFilterCategory(cat)}
-                className={`px-2.5 py-1 text-[11px] rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-2 py-1 text-[11px] rounded-lg whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] font-bold shadow-xs'
                     : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white border border-zinc-200 dark:border-zinc-800 font-medium'
@@ -138,8 +227,8 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
         </div>
       </div>
 
-      {/* Responsive 2 -> 3 Column Card Grid so Titles Never Squish Inside Center Workbench */}
-      <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5">
+      {/* Responsive 2 -> 3 Column Gallery Grid showing True Scaled Template Layouts */}
+      <div className="grid grid-cols-2 xl:grid-cols-3 gap-2">
         {filteredThemes.map((theme) => {
           const isSelected = theme.id === selectedThemeId;
           return (
@@ -147,39 +236,20 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
               key={theme.id}
               type="button"
               onClick={() => onSelectTheme(theme)}
-              className={`group text-left rounded-xl p-2.5 border transition-all duration-150 relative overflow-hidden flex flex-col justify-between cursor-pointer hover:-translate-y-0.5 ${
+              className={`group text-left rounded-xl p-2 border transition-all duration-150 relative overflow-hidden flex flex-col justify-between cursor-pointer hover:-translate-y-0.5 ${
                 isSelected
                   ? 'border-[var(--pl-accent)] bg-blue-50/75 dark:bg-yellow-400/10 ring-1 ring-[var(--pl-accent)]/40 shadow-xs'
                   : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 bg-zinc-50/85 dark:bg-zinc-950/60'
               }`}
             >
               {isSelected && (
-                <div className="absolute top-2 right-2 z-10 w-5 h-5 rounded-full bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] flex items-center justify-center shadow-xs">
+                <div className="absolute top-3 right-3 z-20 w-5 h-5 rounded-full bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] flex items-center justify-center shadow-sm">
                   <Check className="w-3 h-3 stroke-[3]" />
                 </div>
               )}
 
-              <div
-                className="w-full h-20 rounded-lg overflow-hidden relative mb-2 border border-zinc-200 dark:border-zinc-800"
-                style={{ backgroundColor: theme.backgroundColor }}
-              >
-                {theme.defaultImage ? (
-                  <>
-                    <img
-                      src={theme.defaultImage}
-                      alt={theme.name}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 opacity-90"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-2 text-white">
-                      <span className="text-[9px] font-bold tracking-wider text-white/95 uppercase truncate">
-                        {theme.category}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <PlainThumb theme={theme} />
-                )}
+              <div className="w-full mb-2 transition-transform duration-200 group-hover:scale-[1.015]">
+                <ScaledThumbWrapper theme={theme} />
               </div>
 
               <div>

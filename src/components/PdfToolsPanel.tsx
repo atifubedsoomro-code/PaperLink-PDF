@@ -1089,15 +1089,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
       {/* TOOL 1: PDF TO WORD */}
       {activeTool === 'pdf-to-word' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
-                Convert PDF to Microsoft Word (.docx)
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
+                PDF to Word (.docx)
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Extract structured headings and paragraphs for editing, or preserve visual layout per page for complex forms.
-              </p>
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -1115,65 +1116,71 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               }}
             />
 
-            <div
-              onClick={() => p2wInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f) {
-                  setP2wFile(f);
-                  setP2wResult(null);
-                  resetFeedback();
-                }
-              }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-8 text-center cursor-pointer transition-colors"
-            >
-              <Upload className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-              <p className="text-sm font-bold text-zinc-900 dark:text-white">
-                {p2wFile ? p2wFile.name : 'Select or drop a PDF file'}
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
-                {p2wFile ? `${formatBytes(p2wFile.size)} · Click to replace` : 'Supports single and multi-page PDF files'}
-              </p>
-              <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Your files never leave your device — converted 100% locally in your browser.</span>
-              </p>
-            </div>
+            {p2wFile ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">{p2wFile.name}</span>
+                  <span className="text-[11px] font-mono text-zinc-500 shrink-0 tabular-nums">{formatBytes(p2wFile.size)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => p2wInputRef.current?.click()}
+                  className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-yellow-400 cursor-pointer shrink-0"
+                >
+                  Replace
+                </button>
+              </div>
+            ) : (
+              <div
+                onClick={() => p2wInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) {
+                    setP2wFile(f);
+                    setP2wResult(null);
+                    resetFeedback();
+                  }
+                }}
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
+              >
+                <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">
+                  Select or drop a PDF file
+                </p>
+              </div>
+            )}
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                Conversion Mode
+                Mode
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setP2wMode('editable')}
-                  className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                     p2wMode === 'editable'
                       ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                       : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
                   }`}
                 >
-                  <p className="text-xs font-bold">Editable Text & Headings</p>
-                  <p className="text-[11px] opacity-80 mt-1">
-                    Reconstructs headings and paragraphs selectable in Word.
-                  </p>
+                  <p className="text-xs font-bold">Editable Text</p>
+                  <p className="text-[11px] opacity-80 mt-0.5">Headings &amp; paragraphs</p>
                 </button>
                 <button
                   type="button"
                   onClick={() => setP2wMode('layout')}
-                  className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                     p2wMode === 'layout'
                       ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                       : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
                   }`}
                 >
-                  <p className="text-xs font-bold">Preserve Exact Visual Layout</p>
-                  <p className="text-[11px] opacity-80 mt-1">
-                    Best for scanned pages, certificates, and complex tables.
-                  </p>
+                  <p className="text-xs font-bold">Preserve Layout</p>
+                  <p className="text-[11px] opacity-80 mt-0.5">Forms, tables &amp; scans</p>
                 </button>
               </div>
             </div>
@@ -1182,16 +1189,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               type="button"
               onClick={handleRunPdfToWord}
               disabled={!p2wFile || isWorking}
-              className="w-full py-3 px-5 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileType2 className="w-4 h-4" />}
               <span>{isWorking ? 'Converting PDF to Word...' : 'Convert to .DOCX'}</span>
             </button>
           </div>
 
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between">
             {p2wResult ? (
-              <div className="space-y-5">
+              <div className="space-y-3.5">
                 <div className="flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-5 h-5" />
                   <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Word Document Ready</h3>
@@ -1269,15 +1276,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
       {/* TOOL 2: WORD TO PDF */}
       {activeTool === 'word-to-pdf' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">
-                Convert Word (.docx) to PDF
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
+                Word (.docx) to PDF
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Preserves headings, paragraphs, numbered lists, and tables as crisp vector PDF pages.
-              </p>
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -1295,42 +1303,52 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               }}
             />
 
-            <div
-              onClick={() => w2pInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f) {
-                  setW2pFile(f);
-                  setW2pResult(null);
-                  resetFeedback();
-                }
-              }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-8 text-center cursor-pointer transition-colors"
-            >
-              <Upload className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-              <p className="text-sm font-bold text-zinc-900 dark:text-white">
-                {w2pFile ? w2pFile.name : 'Select or drop a Microsoft Word (.docx) file'}
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
-                {w2pFile ? `${formatBytes(w2pFile.size)} · Click to replace` : 'Standard Office Open XML (.docx) documents'}
-              </p>
-              <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Your files never leave your device — converted 100% locally in your browser.</span>
-              </p>
-            </div>
+            {w2pFile ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileType2 className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">{w2pFile.name}</span>
+                  <span className="text-[11px] font-mono text-zinc-500 shrink-0 tabular-nums">{formatBytes(w2pFile.size)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => w2pInputRef.current?.click()}
+                  className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-yellow-400 cursor-pointer shrink-0"
+                >
+                  Replace
+                </button>
+              </div>
+            ) : (
+              <div
+                onClick={() => w2pInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) {
+                    setW2pFile(f);
+                    setW2pResult(null);
+                    resetFeedback();
+                  }
+                }}
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
+              >
+                <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">
+                  Select or drop a Microsoft Word (.docx) file
+                </p>
+              </div>
+            )}
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                Target Page Dimensions
+                Page Size
               </span>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setW2pPaper('a4')}
-                  className={`py-2.5 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
                     w2pPaper === 'a4'
                       ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                       : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
@@ -1341,7 +1359,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setW2pPaper('letter')}
-                  className={`py-2.5 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
                     w2pPaper === 'letter'
                       ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                       : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
@@ -1356,16 +1374,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               type="button"
               onClick={handleRunWordToPdf}
               disabled={!w2pFile || isWorking}
-              className="w-full py-3 px-5 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
               <span>{isWorking ? 'Generating Vector PDF...' : 'Convert to PDF'}</span>
             </button>
           </div>
 
-          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between">
+          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between">
             {w2pResult ? (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-5 h-5" />
@@ -1433,22 +1451,22 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
       {/* TOOL 3: PDF MERGE */}
       {activeTool === 'pdf-merge' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-8 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-zinc-900 dark:text-white">Merge Multiple PDFs</h2>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                  Reorder documents and optionally enter page ranges (e.g. 1-3, 5). Leave blank for all pages.
+                <h2 className="text-sm font-bold text-zinc-900 dark:text-white">Merge PDFs</h2>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Reorder files &amp; set optional ranges (e.g. 1-3, 5)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => mergeInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Add PDF Files</span>
+                <span>Add PDFs</span>
               </button>
               <input
                 ref={mergeInputRef}
@@ -1473,18 +1491,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   e.preventDefault();
                   if (e.dataTransfer.files?.length) handleAddMergeFiles(e.dataTransfer.files);
                 }}
-                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-10 text-center cursor-pointer transition-colors"
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-6 text-center cursor-pointer transition-colors"
               >
-                <Layers className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-                <p className="text-sm font-bold text-zinc-900 dark:text-white">
+                <Layers className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-2" />
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">
                   Select or drop 2+ PDF files to combine
-                </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Combine reports, scanned assignments, or contracts into one clean PDF.
-                </p>
-                <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Your files never leave your device — merged 100% locally in your browser.</span>
                 </p>
               </div>
             ) : (
@@ -1492,21 +1503,21 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 {mergeSources.map((src, idx) => (
                   <div
                     key={src.id}
-                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-800 text-amber-700 dark:text-yellow-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-5 h-5 rounded bg-zinc-200 dark:bg-zinc-800 text-amber-700 dark:text-yellow-400 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">{src.name}</p>
                         <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-                          {src.pageCount} pages · {formatBytes(src.size)}
+                          {src.pageCount}p · {formatBytes(src.size)}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <input
                         type="text"
                         value={src.pageRange || ''}
@@ -1519,7 +1530,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                         }}
                         placeholder={`Pages (1-${src.pageCount})`}
                         aria-label={`Page range for ${src.name}`}
-                        className="w-28 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
+                        className="w-24 px-2 py-1 text-xs font-mono rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                       />
                       <button
                         type="button"
@@ -1557,9 +1568,9 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             )}
           </div>
 
-          <div className="lg:col-span-4 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between space-y-5">
-            <div className="space-y-4">
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Merge Settings</h3>
+          <div className="lg:col-span-4 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between space-y-3.5">
+            <div className="space-y-3">
+              <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Merge Output</h3>
               <div>
                 <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1.5">
                   Output File Name
@@ -1663,13 +1674,14 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
       {/* TOOL 4: PDF COMPRESS */}
       {activeTool === 'pdf-compress' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">Compress PDF File Size</h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Optimize internal PDF object streams losslessly, or downsample image-heavy scans to lower DPI.
-              </p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">Compress PDF</h2>
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -1683,40 +1695,45 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               }}
             />
 
-            <div
-              onClick={() => compressInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f) void handleSelectCompressFile(f);
-              }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-8 text-center cursor-pointer transition-colors"
-            >
-              <Upload className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-              <p className="text-sm font-bold text-zinc-900 dark:text-white">
-                {compressFile ? compressFile.name : 'Select or drop a PDF to compress'}
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
-                {compressFile
-                  ? `Original size: ${formatBytes(compressFile.size)}`
-                  : 'Works on reports, scans, and exported PDF decks'}
-              </p>
-              <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Your files never leave your device — compressed 100% locally in your browser.</span>
-              </p>
-            </div>
+            {compressFile ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Minimize2 className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">{compressFile.name}</span>
+                  <span className="text-[11px] font-mono text-zinc-500 shrink-0 tabular-nums">{formatBytes(compressFile.size)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => compressInputRef.current?.click()}
+                  className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-yellow-400 cursor-pointer shrink-0"
+                >
+                  Replace
+                </button>
+              </div>
+            ) : (
+              <div
+                onClick={() => compressInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) void handleSelectCompressFile(f);
+                }}
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
+              >
+                <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">
+                  Select or drop a PDF to compress
+                </p>
+              </div>
+            )}
 
-            <div className="space-y-3">
-              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                Compression Profile &amp; Strength Slider
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 {[
-                  { id: 'lossless' as CompressionLevel, pct: 100, title: 'Lossless Clean', desc: 'Preserves vector text via object streams.' },
-                  { id: 'balanced' as CompressionLevel, pct: 70, title: 'Balanced (144 DPI)', desc: 'Ideal for email sharing with clear readability.' },
-                  { id: 'maximum' as CompressionLevel, pct: 35, title: 'Compact (100 DPI)', desc: 'Smallest size for large scanned packets.' },
+                  { id: 'lossless' as CompressionLevel, pct: 100, title: 'Lossless', desc: 'Crisp vector text' },
+                  { id: 'balanced' as CompressionLevel, pct: 70, title: 'Balanced', desc: '144 DPI share' },
+                  { id: 'maximum' as CompressionLevel, pct: 35, title: 'Compact', desc: '100 DPI min' },
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -1726,23 +1743,22 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                       setCompressQualityPct(opt.pct);
                       setCompressResult(null);
                     }}
-                    className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors ${
                       compressLevel === opt.id
                         ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                         : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
                     }`}
                   >
                     <p className="text-xs font-bold">{opt.title}</p>
-                    <p className="text-[11px] opacity-80 mt-1">{opt.desc}</p>
+                    <p className="text-[11px] opacity-80 mt-0.5">{opt.desc}</p>
                   </button>
                 ))}
               </div>
 
-              {/* Continuous Compression Strength Slider + Live Approximate Size Reducer */}
-              <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-3">
+              <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-                    Compression Quality &amp; DPI Slider
+                    Quality &amp; DPI
                   </span>
                   <span className="font-mono font-bold text-amber-700 dark:text-yellow-400 tabular-nums">
                     {compressQualityPct >= 96 ? '100% (Lossless)' : `${compressQualityPct}% Quality`}
@@ -1765,12 +1781,6 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
 
-                <div className="flex justify-between text-[10px] font-mono text-zinc-500">
-                  <span>Max Size Reduction (15%)</span>
-                  <span>Balanced (70%)</span>
-                  <span>Lossless Vector (100%)</span>
-                </div>
-
                 {compressFile && (() => {
                   const est = estimateCompressedPdfSize(
                     compressFile.size,
@@ -1779,19 +1789,17 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   );
                   const remainingPct = Math.max(5, Math.min(100, 100 - est.reductionPct));
                   return (
-                    <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
+                    <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-zinc-500 dark:text-zinc-400">
-                          Approx. Estimated Output
-                        </span>
+                        <span className="text-zinc-500 dark:text-zinc-400">Est. Output</span>
                         <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
                           {formatBytes(compressFile.size)} → ~{formatBytes(est.estimatedBytes)}{' '}
                           <span className="text-emerald-600 dark:text-emerald-400">
-                            (~{est.reductionPct}% smaller)
+                            (-{est.reductionPct}%)
                           </span>
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                         <div
                           className="h-full bg-emerald-500 dark:bg-yellow-400 transition-all duration-150"
                           style={{ width: `${remainingPct}%` }}
@@ -1807,16 +1815,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               type="button"
               onClick={handleRunCompress}
               disabled={!compressFile || isWorking}
-              className="w-full py-3 px-5 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Minimize2 className="w-4 h-4" />}
               <span>{isWorking ? 'Compressing PDF...' : 'Compress PDF'}</span>
             </button>
           </div>
 
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-between">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between">
             {compressResult ? (
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-5 h-5" />
@@ -1971,13 +1979,14 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
       {/* TOOL 5: PDF SPLIT & EXTRACT */}
       {activeTool === 'pdf-split' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">Split PDF & Extract Pages</h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Click page thumbnails below or enter a range (e.g. 2-5, 9) to preview &amp; extract clean PDF files.
-              </p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">Split PDF &amp; Extract</h2>
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Local</span>
+              </span>
             </div>
 
             <input
@@ -1991,30 +2000,42 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               }}
             />
 
-            <div
-              onClick={() => splitInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f) void handleSelectSplitFile(f);
-              }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-8 text-center cursor-pointer transition-colors"
-            >
-              <Scissors className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-              <p className="text-sm font-bold text-zinc-900 dark:text-white">
-                {splitFile ? splitFile.name : 'Select or drop a multi-page PDF'}
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
-                {splitFile ? `${splitPageCount} total pages · ${formatBytes(splitFile.size)}` : 'Any PDF length'}
-              </p>
-              <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Your files never leave your device — split 100% locally in your browser.</span>
-              </p>
-            </div>
+            {splitFile ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Scissors className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">{splitFile.name}</span>
+                  <span className="text-[11px] font-mono text-zinc-500 shrink-0 tabular-nums">
+                    {splitPageCount}p · {formatBytes(splitFile.size)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => splitInputRef.current?.click()}
+                  className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-yellow-400 cursor-pointer shrink-0"
+                >
+                  Replace
+                </button>
+              </div>
+            ) : (
+              <div
+                onClick={() => splitInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) void handleSelectSplitFile(f);
+                }}
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
+              >
+                <Scissors className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">
+                  Select or drop a multi-page PDF
+                </p>
+              </div>
+            )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -2022,14 +2043,14 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   setSplitExpr(splitPageCount > 1 ? `1-${Math.min(3, splitPageCount)}` : '1');
                   setSplitResult(null);
                 }}
-                className={`p-3 rounded-xl border text-left cursor-pointer ${
+                className={`p-2.5 rounded-xl border text-left cursor-pointer ${
                   splitMode === 'extract-range'
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                     : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
-                <p className="text-xs font-bold">Extract Custom Pages</p>
-                <p className="text-[11px] opacity-80 mt-0.5">e.g. 1-3, 6, 8-10</p>
+                <p className="text-xs font-bold">Custom Pages</p>
+                <p className="text-[11px] opacity-80 mt-0.5">e.g. 1-3, 6</p>
               </button>
               <button
                 type="button"
@@ -2038,22 +2059,22 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   setSplitExpr('2');
                   setSplitResult(null);
                 }}
-                className={`p-3 rounded-xl border text-left cursor-pointer ${
+                className={`p-2.5 rounded-xl border text-left cursor-pointer ${
                   splitMode === 'fixed-chunks'
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                     : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
-                <p className="text-xs font-bold">Split Every N Pages</p>
-                <p className="text-[11px] opacity-80 mt-0.5">Generates multiple PDF parts</p>
+                <p className="text-xs font-bold">Every N Pages</p>
+                <p className="text-[11px] opacity-80 mt-0.5">Multiple PDF parts</p>
               </button>
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex items-center justify-between mb-1">
                 <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                   {splitMode === 'extract-range'
-                    ? `Page Range (1 to ${splitPageCount || '?'})`
+                    ? `Page Range (1–${splitPageCount || '?'})`
                     : 'Pages Per Part'}
                 </label>
                 {splitFile && splitMode === 'extract-range' && (
@@ -2065,7 +2086,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     }}
                     className="text-[11px] font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
                   >
-                    Select all pages
+                    Select all
                   </button>
                 )}
               </div>
@@ -2078,7 +2099,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   setSplitResult(null);
                 }}
                 placeholder={splitMode === 'extract-range' ? '1-3, 5' : '2'}
-                className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
+                className="w-full px-3 py-1.5 text-xs font-mono rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
               />
             </div>
 
@@ -2086,14 +2107,14 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               type="button"
               onClick={handleRunSplit}
               disabled={!splitFile || isWorking}
-              className="w-full py-3 px-5 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Scissors className="w-4 h-4" />}
               <span>{splitMode === 'extract-range' ? 'Extract Selected Pages' : 'Split PDF Into Parts'}</span>
             </button>
           </div>
 
-          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-4">
+          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
             {splitResult ? (
               <>
                 <div className="flex items-center justify-between gap-2">
@@ -2230,19 +2251,14 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
       {/* TOOL 6: IMAGE TO PDF */}
       {activeTool === 'image-to-pdf' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-bold text-zinc-900 dark:text-white">Images to PDF Scan Pack</h2>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                  Combine mobile photos, receipts, or PNG/JPG/WebP scans into a single printable PDF.
-                </p>
-              </div>
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">Images to PDF</h2>
               <button
                 type="button"
                 onClick={() => imgInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Images</span>
@@ -2268,22 +2284,17 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   e.preventDefault();
                   if (e.dataTransfer.files?.length) handleAddImageFiles(e.dataTransfer.files);
                 }}
-                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-10 text-center cursor-pointer transition-colors"
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
               >
-                <ImageIcon className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-                <p className="text-sm font-bold text-zinc-900 dark:text-white">Select or drop JPG, PNG, or WebP scans</p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Reorder images before building your PDF packet</p>
-                <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Your files never leave your device — packaged 100% locally in your browser.</span>
-                </p>
+                <ImageIcon className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">Select or drop JPG, PNG, or WebP scans</p>
               </div>
             ) : (
-              <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50 dark:bg-zinc-950 max-h-72 overflow-y-auto">
+              <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50 dark:bg-zinc-950 max-h-60 overflow-y-auto">
                 {imageFiles.map((file, idx) => (
-                  <div key={`${file.name}-${idx}`} className="p-3 flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded bg-zinc-200 dark:bg-zinc-800 text-amber-700 dark:text-yellow-400 font-mono font-bold flex items-center justify-center shrink-0">
+                  <div key={`${file.name}-${idx}`} className="p-2 flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-5 h-5 rounded bg-zinc-200 dark:bg-zinc-800 text-amber-700 dark:text-yellow-400 font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <span className="font-semibold text-zinc-900 dark:text-white truncate">{file.name}</span>
@@ -2344,14 +2355,14 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               type="button"
               onClick={handleRunImagesToPdf}
               disabled={imageFiles.length === 0 || isWorking}
-              className="w-full py-3 px-5 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-sm cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
-              <span>Build PDF from {imageFiles.length} Image(s)</span>
+              <span>Build PDF ({imageFiles.length})</span>
             </button>
           </div>
 
-          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col justify-center">
+          <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-center">
             {imgResult ? (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
@@ -2411,15 +2422,10 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
       {/* TOOL 7: ROTATE, DELETE & REORDER PAGES */}
       {activeTool === 'pdf-organize' && (
-        <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900 dark:text-white">Rotate, Reorder & Delete PDF Pages</h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                Fix upside-down scans, drop blank pages, or rearrange page sequence — with instant Undo &amp; preview.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-zinc-900 dark:text-white">Rotate, Reorder &amp; Delete Pages</h2>
+            <div className="flex flex-wrap items-center gap-1.5">
               <input
                 ref={orgInputRef}
                 type="file"
@@ -2436,7 +2442,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     type="button"
                     onClick={handleOrgUndo}
                     disabled={orgUndoStack.length === 0 || isWorking}
-                    className="px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 disabled:opacity-40 text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                    className="px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 disabled:opacity-40 text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Undo2 className="w-3.5 h-3.5" />
                     <span>Undo{orgUndoStack.length > 0 ? ` (${orgUndoStack.length})` : ''}</span>
@@ -2445,28 +2451,28 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     type="button"
                     onClick={handleOrgResetAll}
                     disabled={orgUndoStack.length === 0 || isWorking}
-                    className="px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 disabled:opacity-40 text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                    className="px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 disabled:opacity-40 text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset All</span>
+                    <span>Reset</span>
                   </button>
                 </>
               )}
               <button
                 type="button"
                 onClick={() => orgInputRef.current?.click()}
-                className="px-3.5 py-2 rounded-lg bg-zinc-900 text-yellow-300 border border-zinc-700 text-xs font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 text-yellow-300 border border-zinc-700 text-xs font-bold cursor-pointer"
               >
-                {orgFile ? 'Load Another PDF' : 'Select PDF'}
+                {orgFile ? 'Replace PDF' : 'Select PDF'}
               </button>
               {orgThumbs.length > 0 && (
                 <button
                   type="button"
                   onClick={handleRunTransform}
                   disabled={isWorking || orgThumbs.every((t) => t.deleted)}
-                  className="px-4 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black text-xs font-bold cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black text-xs font-bold cursor-pointer"
                 >
-                  Save Updated PDF
+                  Save PDF
                 </button>
               )}
             </div>
@@ -2475,14 +2481,10 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           {orgThumbs.length === 0 ? (
             <div
               onClick={() => orgInputRef.current?.click()}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-10 text-center cursor-pointer transition-colors"
+              className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-6 text-center cursor-pointer transition-colors"
             >
-              <RotateCw className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-              <p className="text-sm font-bold text-zinc-900 dark:text-white">Select a PDF to inspect thumbnails</p>
-              <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Your files never leave your device — edited 100% locally in your browser.</span>
-              </p>
+              <RotateCw className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+              <p className="text-xs font-bold text-zinc-900 dark:text-white">Select a PDF to inspect pages</p>
             </div>
           ) : (
             <>
@@ -2491,27 +2493,23 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 const deletedPages = orgThumbs.length - keptPages;
                 const rotatedPages = orgThumbs.filter((t) => !t.deleted && t.rotationDelta !== 0).length;
                 return (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
                     <span className="text-zinc-700 dark:text-zinc-300 font-medium tabular-nums">
-                      Previewing change plan: <strong className="text-zinc-950 dark:text-white">{keptPages} of {orgThumbs.length} pages kept</strong>
+                      <strong className="text-zinc-950 dark:text-white">{keptPages}/{orgThumbs.length} kept</strong>
                       {rotatedPages > 0 ? ` · ${rotatedPages} rotated` : ''}
-                      {deletedPages > 0 ? ` · ${deletedPages} marked removed` : ''}
-                    </span>
-                    <span className="text-[11px] text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 font-medium">
-                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                      <span>All edits are reversible until you click Save</span>
+                      {deletedPages > 0 ? ` · ${deletedPages} removed` : ''}
                     </span>
                   </div>
                 );
               })()}
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
                 {orgThumbs.map((page, idx) => {
                   const newPosition = orgThumbs.slice(0, idx + 1).filter((t) => !t.deleted).length;
                   return (
                     <div
                       key={page.pageNumber}
-                      className={`p-3 rounded-xl border transition-all flex flex-col gap-2 ${
+                      className={`p-2 rounded-xl border transition-all flex flex-col gap-1.5 ${
                         page.deleted
                           ? 'opacity-45 border-red-400/50 bg-red-50/40 dark:bg-red-950/20'
                           : page.rotationDelta !== 0
@@ -2667,15 +2665,10 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
       {/* TOOL 8: SIGN & STAMP PDF */}
       {activeTool === 'pdf-sign' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-bold text-zinc-900 dark:text-white">Sign & Stamp PDF</h2>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                  Draw a handwritten signature or upload a stamp PNG, then click on the target page to position it.
-                </p>
-              </div>
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-white">Sign &amp; Stamp PDF</h2>
               <input
                 ref={signInputRef}
                 type="file"
@@ -2695,7 +2688,6 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </button>
             </div>
 
-            {/* Sign Mode Switcher: Handwritten Signature vs Official Rubber Stamp Builder */}
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
               <button
                 type="button"
@@ -2717,23 +2709,22 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
                 }`}
               >
-                Rubber Stamp Builder
+                Rubber Stamp
               </button>
             </div>
 
             {signToolMode === 'signature' ? (
               <>
-            {/* Signature Drawing Canvas */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">Draw Signature Pad</span>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                <span className="font-semibold text-zinc-700 dark:text-zinc-300">Signature</span>
                 <div className="flex items-center gap-2">
                   {['#0f172a', '#1d4ed8', '#991b1b'].map((c) => (
                     <button
                       key={c}
                       type="button"
                       onClick={() => setSigColor(c)}
-                      className={`w-4 h-4 rounded-full border cursor-pointer ${sigColor === c ? 'ring-2 ring-yellow-400' : 'border-zinc-400'}`}
+                      className={`w-3.5 h-3.5 rounded-full border cursor-pointer ${sigColor === c ? 'ring-2 ring-yellow-400' : 'border-zinc-400'}`}
                       style={{ backgroundColor: c }}
                       aria-label={`Ink color ${c}`}
                     />
@@ -2744,7 +2735,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                       onClick={() => setUploadedStampUrl(savedSignatureUrl)}
                       className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                     >
-                      Use Profile Signature
+                      Use Profile
                     </button>
                   ) : onOpenProfile ? (
                     <button
@@ -2752,7 +2743,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                       onClick={onOpenProfile}
                       className="text-xs font-semibold text-blue-600 dark:text-sky-400 hover:underline cursor-pointer"
                     >
-                      Save Signature in Profile
+                      Profile Sig
                     </button>
                   ) : null}
                   <button
@@ -2760,7 +2751,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     onClick={() => stampImgInputRef.current?.click()}
                     className="text-xs font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
                   >
-                    Upload PNG Stamp
+                    Upload PNG
                   </button>
                   <input
                     ref={stampImgInputRef}
@@ -2788,14 +2779,14 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </div>
 
               {uploadedStampUrl ? (
-                <div className="h-36 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white flex items-center justify-center p-4">
+                <div className="h-28 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white flex items-center justify-center p-3">
                   <img src={uploadedStampUrl} alt="Uploaded Stamp" className="max-h-full object-contain" />
                 </div>
               ) : (
                 <canvas
                   ref={sigCanvasRef}
                   width={480}
-                  height={160}
+                  height={140}
                   onPointerDown={(e) => {
                     isDrawingRef.current = true;
                     const ctx = sigCanvasRef.current?.getContext('2d');
@@ -2817,7 +2808,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   onPointerLeave={() => {
                     isDrawingRef.current = false;
                   }}
-                  className="w-full h-36 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white touch-none cursor-crosshair"
+                  className="w-full h-28 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white touch-none cursor-crosshair"
                 />
               )}
             </div>
@@ -2983,24 +2974,24 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               type="button"
               onClick={handleRunSignPdf}
               disabled={!signFile || isWorking}
-              className="w-full py-3 px-5 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-sm cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Stamp className="w-4 h-4" />}
               <span>
                 {signToolMode === 'rubber-stamp'
                   ? stampAllPages && signPagePreviews.length > 1
                     ? `Stamp All ${signPagePreviews.length} Pages`
-                    : `Apply Rubber Stamp to Page ${signTargetPage}`
+                    : `Apply Stamp to Page ${signTargetPage}`
                   : `Apply Signature to Page ${signTargetPage}`}
               </span>
             </button>
 
             {signResult && (
-              <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 flex flex-wrap items-center justify-between gap-2">
+              <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                  Signed PDF Ready ({formatBytes(signResult.blob.size)})
+                  Ready ({formatBytes(signResult.blob.size)})
                 </span>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {onPreviewDocument && (
                     <button
                       type="button"
@@ -3012,7 +3003,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                           subtitle: 'Signed PDF Output',
                         })
                       }
-                      className="px-3 py-1.5 rounded-lg border border-cyan-400/60 bg-cyan-50/70 dark:bg-cyan-950/30 text-cyan-700 dark:text-cyan-300 font-bold text-xs cursor-pointer inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg border border-cyan-400/60 bg-cyan-50/70 dark:bg-cyan-950/30 text-cyan-700 dark:text-cyan-300 font-bold text-xs cursor-pointer inline-flex items-center gap-1"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>Preview</span>
@@ -3021,16 +3012,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => triggerBlobDownload(signResult.blob, signResult.fileName)}
-                    className="px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer"
                   >
                     Download
                   </button>
                   <button
                     type="button"
                     onClick={() => openGeneratedPdfInStudio(signResult.blob, signResult.fileName)}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-900 text-yellow-300 font-bold text-xs cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 text-yellow-300 font-bold text-xs cursor-pointer"
                   >
-                    Attach QR Cover
+                    QR Cover
                   </button>
                 </div>
               </div>
@@ -3038,16 +3029,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           </div>
 
           {/* Click-to-place PDF page preview */}
-          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-3">
+          <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-zinc-900 dark:text-white">
-                Click anywhere on page to set signature position
+                Click page to place position
               </span>
               {signPagePreviews.length > 1 && (
                 <select
                   value={signTargetPage}
                   onChange={(e) => setSignTargetPage(Number(e.target.value))}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono"
+                  className="px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono"
                 >
                   {signPagePreviews.map((_, idx) => (
                     <option key={idx + 1} value={idx + 1}>
@@ -3066,12 +3057,12 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   const y = Math.max(0.02, Math.min(0.9, (e.clientY - rect.top) / rect.height - 0.05));
                   setSigPos({ x, y });
                 }}
-                className="relative mx-auto border border-zinc-300 dark:border-zinc-700 rounded-xl overflow-hidden cursor-crosshair bg-white max-h-[460px]"
+                className="relative mx-auto border border-zinc-300 dark:border-zinc-700 rounded-xl overflow-hidden cursor-crosshair bg-white max-h-[420px]"
               >
                 <img
                   src={signPagePreviews[signTargetPage - 1]}
                   alt={`Page ${signTargetPage} placement preview`}
-                  className="max-h-[460px] w-auto object-contain select-none pointer-events-none"
+                  className="max-h-[420px] w-auto object-contain select-none pointer-events-none"
                 />
                 <div
                   style={{
@@ -3087,14 +3078,10 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             ) : (
               <div
                 onClick={() => signInputRef.current?.click()}
-                className="flex-1 min-h-[260px] border-2 border-dashed border-zinc-300 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                className="flex-1 min-h-[200px] border-2 border-dashed border-zinc-300 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
               >
-                <PenTool className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
-                <p className="text-xs text-zinc-500">Select a PDF first to preview &amp; click where to stamp your signature.</p>
-                <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Your files never leave your device — signed 100% locally in your browser.</span>
-                </p>
+                <PenTool className="w-6 h-6 text-zinc-400 dark:text-zinc-600 mb-1.5" />
+                <p className="text-xs text-zinc-500">Select a PDF to preview &amp; place signature.</p>
               </div>
             )}
           </div>

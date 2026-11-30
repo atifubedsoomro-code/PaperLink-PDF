@@ -288,16 +288,17 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
 
   if (mode === 'remove') {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
               <Eraser className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
               <span>PDF Watermark Remover</span>
             </h2>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-              Clean faded diagonal stamps, scanner footers (like CamScanner), or vector watermark overlays from any PDF locally.
-            </p>
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <ShieldCheck className="w-3 h-3 shrink-0" />
+              <span>Local</span>
+            </span>
           </div>
 
           <input
@@ -312,65 +313,79 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
             }}
           />
 
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => rmFileRef.current?.click()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') rmFileRef.current?.click();
-            }}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const f = e.dataTransfer.files?.[0];
-              if (f && f.name.toLowerCase().endsWith('.pdf')) void loadRemovePdf(f);
-            }}
-            className="w-full p-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50/70 dark:bg-zinc-950/60 text-center cursor-pointer transition-colors"
-          >
-            <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
-            <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-              {rmFile ? rmFile.name : 'Click or drop PDF to clean watermarks'}
-            </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
-              {rmFile ? `${rmPages.length} preview page(s) loaded` : '100% private client-side processing'}
-            </p>
-          </div>
+          {rmFile ? (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-xs">
+              <div className="min-w-0 flex items-center gap-2">
+                <Eraser className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                <span className="font-bold text-zinc-900 dark:text-white truncate">{rmFile.name}</span>
+                <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">{rmPages.length}p</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => rmFileRef.current?.click()}
+                className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-[11px] font-bold cursor-pointer shrink-0"
+              >
+                Replace
+              </button>
+            </div>
+          ) : (
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => rmFileRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') rmFileRef.current?.click();
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const f = e.dataTransfer.files?.[0];
+                if (f && f.name.toLowerCase().endsWith('.pdf')) void loadRemovePdf(f);
+              }}
+              className="w-full p-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50/70 dark:bg-zinc-950/60 text-center cursor-pointer transition-colors"
+            >
+              <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
+              <p className="text-xs font-bold text-zinc-900 dark:text-white">
+                Click or drop PDF to clean watermarks
+              </p>
+            </div>
+          )}
 
           {/* Engine Selector */}
           <div className="space-y-1.5">
             <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
               Removal Method
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 onClick={() => setRmEngine('pixel-clean')}
-                className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors ${
+                className={`p-2 rounded-xl border text-left cursor-pointer transition-colors ${
                   rmEngine === 'pixel-clean'
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                     : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
                 <p className="text-xs font-bold">Smart Pixel Clean</p>
-                <p className="text-[10px] opacity-80 mt-0.5">Erases scanned &amp; flattened stamps</p>
+                <p className="text-[10px] opacity-80">Erases scanned stamps</p>
               </button>
               <button
                 type="button"
                 onClick={() => setRmEngine('vector-layer')}
-                className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors ${
+                className={`p-2 rounded-xl border text-left cursor-pointer transition-colors ${
                   rmEngine === 'vector-layer'
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
                     : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
                 <p className="text-xs font-bold">Vector Stream Strip</p>
-                <p className="text-[10px] opacity-80 mt-0.5">Removes digital layers &amp; keeps text</p>
+                <p className="text-[10px] opacity-80">Strips digital layers</p>
               </button>
             </div>
           </div>
 
           {rmEngine === 'pixel-clean' ? (
-            <div className="space-y-3 pt-1 text-xs">
+            <div className="space-y-2.5 text-xs">
               <div>
                 <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
                   <span>Watermark Lightness Cutoff</span>
@@ -489,21 +504,21 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
             type="button"
             disabled={!rmFile || isWorking}
             onClick={handleRunRemoveWatermark}
-            className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
           >
             {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eraser className="w-4 h-4" />}
             <span>Remove Watermark &amp; Export PDF</span>
           </button>
 
           {rmResult && (
-            <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/35 space-y-2.5 text-xs">
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/35 space-y-2 text-xs">
               <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>
                   {rmResult.fileName} ({formatBytes(rmResult.blob.size)})
                 </span>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {onPreviewDocument && (
                   <button
                     type="button"
@@ -515,7 +530,7 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
                         subtitle: `${rmResult.cleanedPages} cleaned pages`,
                       })
                     }
-                    className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 text-zinc-800 dark:text-zinc-100 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 text-zinc-800 dark:text-zinc-100 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>Preview</span>
@@ -524,15 +539,15 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
                 <button
                   type="button"
                   onClick={() => triggerDownload(rmResult.blob, rmResult.fileName)}
-                  className="flex-1 px-3 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Download PDF</span>
+                  <span>Download</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenInCoverStudio(rmResult.blob, rmResult.fileName)}
-                  className="px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 border border-zinc-800 dark:border-zinc-700 text-yellow-400 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-2.5 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 border border-zinc-800 dark:border-zinc-700 text-yellow-400 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>QR Cover</span>
@@ -543,13 +558,13 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
         </div>
 
         {/* Right Side: Live Before/After & Manual Corner Box Eraser */}
-        <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+        <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
                 {rmEngine === 'pixel-clean'
-                  ? 'Live Before & After Preview · Drag Box to Erase Corner Badges'
-                  : 'Page Inspector · Drag Box to Whiteout Sticky Corner Stamps'}
+                  ? 'Before & After · Drag Box to Erase Corner Badges'
+                  : 'Page Inspector · Drag Box to Whiteout Stamps'}
               </h3>
             </div>
             {rmPages.length > 0 && (
@@ -675,15 +690,11 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
           ) : (
             <div
               onClick={() => rmFileRef.current?.click()}
-              className="min-h-[340px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+              className="min-h-[220px] border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer"
             >
-              <Droplets className="w-9 h-9 text-zinc-400 dark:text-zinc-600 mb-2" />
-              <p className="text-xs text-zinc-500 max-w-sm">
-                Upload a watermarked PDF on the left to tune lightness threshold, target stamp colors, or drag boxes over corner logos.
-              </p>
-              <p className="mt-2.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Zero server upload — all pixel and stream cleaning runs on your device.</span>
+              <Droplets className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+              <p className="text-xs text-zinc-500 max-w-xs">
+                Upload a watermarked PDF on the left to tune cleanup or drag boxes over corner logos.
               </p>
             </div>
           )}
@@ -694,16 +705,17 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
 
   // MODE === 'add' (Add Watermark & Page Numbers to PDF)
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
-        <div>
-          <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
             <Stamp className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
-            <span>Add PDF Watermark &amp; Page Numbers</span>
+            <span>Watermark &amp; Page Numbers</span>
           </h2>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-            Stamp diagonal/tiled brand watermarks and crisp page numbering onto documents before sharing.
-          </p>
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <ShieldCheck className="w-3 h-3 shrink-0" />
+            <span>Local</span>
+          </span>
         </div>
 
         <input
@@ -732,28 +744,45 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
           }}
         />
 
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => addFileRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') addFileRef.current?.click();
-          }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            const f = e.dataTransfer.files?.[0];
-            if (f && f.name.toLowerCase().endsWith('.pdf')) void loadAddWatermarkPdf(f);
-          }}
-          className="w-full p-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50/70 dark:bg-zinc-950/60 text-center cursor-pointer transition-colors"
-        >
-          <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
-          <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-            {addFile ? addFile.name : 'Click or drop target PDF file'}
-          </p>
-        </div>
+        {addFile ? (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-xs">
+            <div className="min-w-0 flex items-center gap-2">
+              <Stamp className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+              <span className="font-bold text-zinc-900 dark:text-white truncate">{addFile.name}</span>
+              <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">{formatBytes(addFile.size)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => addFileRef.current?.click()}
+              className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-[11px] font-bold cursor-pointer shrink-0"
+            >
+              Replace
+            </button>
+          </div>
+        ) : (
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => addFileRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') addFileRef.current?.click();
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const f = e.dataTransfer.files?.[0];
+              if (f && f.name.toLowerCase().endsWith('.pdf')) void loadAddWatermarkPdf(f);
+            }}
+            className="w-full p-4 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 bg-zinc-50/70 dark:bg-zinc-950/60 text-center cursor-pointer transition-colors"
+          >
+            <Upload className="w-5 h-5 text-amber-600 dark:text-yellow-400 mx-auto mb-1" />
+            <p className="text-xs font-bold text-zinc-900 dark:text-white">
+              Click or drop target PDF file
+            </p>
+          </div>
+        )}
 
-        <div className="space-y-3 text-xs">
+        <div className="space-y-2.5 text-xs">
           <div>
             <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
               Watermark Text
@@ -894,21 +923,21 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
           type="button"
           disabled={!addFile || isWorking}
           onClick={handleRunAddWatermark}
-          className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+          className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-45 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
         >
           {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Stamp className="w-4 h-4" />}
           <span>Apply Watermark &amp; Export PDF</span>
         </button>
 
         {addResult && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/35 space-y-2.5 text-xs">
+          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/35 space-y-2 text-xs">
             <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>
                 {addResult.fileName} ({formatBytes(addResult.blob.size)})
               </span>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {onPreviewDocument && (
                 <button
                   type="button"
@@ -920,7 +949,7 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
                       subtitle: `${addResult.processedPages} pages stamped`,
                     })
                   }
-                  className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 text-zinc-800 dark:text-zinc-100 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 text-zinc-800 dark:text-zinc-100 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>Preview</span>
@@ -929,15 +958,15 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
               <button
                 type="button"
                 onClick={() => triggerDownload(addResult.blob, addResult.fileName)}
-                className="flex-1 px-3 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download PDF</span>
+                <span>Download</span>
               </button>
               <button
                 type="button"
                 onClick={() => onOpenInCoverStudio(addResult.blob, addResult.fileName)}
-                className="px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 border border-zinc-800 dark:border-zinc-700 text-yellow-400 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="px-2.5 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 border border-zinc-800 dark:border-zinc-700 text-yellow-400 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>QR Cover</span>
@@ -948,11 +977,11 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
       </div>
 
       {/* Right Live Overlay Preview */}
-      <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+      <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
         <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
           Live Stamp &amp; Page Number Preview
         </h3>
-        <div className="bg-zinc-100 dark:bg-zinc-950 rounded-xl p-6 flex justify-center">
+        <div className="bg-zinc-100 dark:bg-zinc-950 rounded-xl p-4 flex justify-center">
           <div className="relative w-full max-w-[440px] aspect-[595/842] bg-white rounded-lg shadow-lg border border-zinc-200 overflow-hidden flex items-center justify-center">
             {addPreviewPages[0] ? (
               <img

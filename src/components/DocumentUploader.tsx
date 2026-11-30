@@ -80,23 +80,20 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 sm:p-6 shadow-xs">
-      {/* Centered Step 1 Header */}
-      <div className="text-center max-w-md mx-auto mb-5 space-y-2">
-        <div className="inline-flex items-center justify-center gap-2">
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-yellow-400/15 text-amber-700 dark:text-yellow-400 border border-yellow-400/35">
+    <div className="bg-white dark:bg-[var(--pl-surface)] rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-xs space-y-3">
+      {/* Compact Step 1 Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-yellow-400/15 text-amber-700 dark:text-yellow-400 border border-yellow-400/35">
             Step 1
           </span>
-          <h3 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-white">
+          <h3 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
             Pick Your File
           </h3>
         </div>
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
-          Drop any PDF, Word doc (.docx, .doc), or text note to begin
-        </p>
 
-        <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
-          {/* Single Privacy First Badge */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* Privacy Badge */}
           <div
             ref={privacyWrapperRef}
             className="relative group inline-block"
@@ -114,11 +111,11 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
               title={PRIVACY_TOOLTIP_TEXT}
               aria-describedby="privacy-first-tooltip"
               aria-expanded={isPrivacyTooltipOpen}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/12 dark:bg-emerald-500/15 border border-emerald-500/45 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/12 dark:bg-emerald-500/15 border border-emerald-500/45 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
             >
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Browser-Private</span>
-              <Info className="w-3 h-3 opacity-75 shrink-0" />
+              <ShieldCheck className="w-3 h-3 shrink-0" />
+              <span>Private</span>
+              <Info className="w-2.5 h-2.5 opacity-75 shrink-0" />
             </button>
 
             <div
@@ -138,10 +135,10 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
             <button
               type="button"
               onClick={onSwitchToBatch}
-              className="inline-flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-yellow-400 hover:underline font-semibold px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-yellow-400 hover:underline font-semibold px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 cursor-pointer whitespace-nowrap"
             >
-              <Files className="w-3.5 h-3.5" />
-              <span>Batch Queue</span>
+              <Files className="w-3 h-3" />
+              <span>Batch</span>
             </button>
           )}
 
@@ -149,10 +146,10 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
             <button
               type="button"
               onClick={onPreviewDoc}
-              className="inline-flex items-center gap-1.5 text-[11px] text-cyan-700 dark:text-cyan-300 hover:border-cyan-400 font-semibold px-2.5 py-1 rounded-lg bg-cyan-50/70 dark:bg-cyan-950/30 border border-cyan-300/60 dark:border-cyan-500/40 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-[11px] text-cyan-700 dark:text-cyan-300 hover:border-cyan-400 font-semibold px-2 py-1 rounded-lg bg-cyan-50/70 dark:bg-cyan-950/30 border border-cyan-300/60 dark:border-cyan-500/40 cursor-pointer whitespace-nowrap"
             >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Preview File</span>
+              <Eye className="w-3 h-3" />
+              <span>Preview</span>
             </button>
           )}
 
@@ -160,10 +157,10 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 text-[11px] text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white font-semibold px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-[11px] text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white font-semibold px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 cursor-pointer whitespace-nowrap"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Replace File</span>
+              <RefreshCw className="w-3 h-3" />
+              <span>Replace</span>
             </button>
           )}
         </div>
@@ -178,38 +175,30 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
       />
 
       {currentDoc ? (
-        <div className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 flex items-center justify-center text-left gap-4">
-          <div className="flex items-start gap-3.5 min-w-0 w-full">
-            <div className="w-11 h-11 rounded-xl bg-yellow-400 text-black flex items-center justify-center flex-shrink-0 font-bold">
-              <FileText className="w-5 h-5 stroke-[2.5]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h4 className="font-bold text-zinc-900 dark:text-white text-sm leading-tight break-all">
-                {currentDoc.name}
-              </h4>
-              <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
-                <span className="uppercase font-mono text-amber-700 dark:text-yellow-400 font-semibold">
-                  {currentDoc.extension}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{(currentDoc.size / 1024 / 1024).toFixed(2)} MB</span>
-                {currentDoc.pageCount && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{currentDoc.pageCount} pages</span>
-                  </>
-                )}
-                {currentDoc.wordCount && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{currentDoc.wordCount.toLocaleString()} words</span>
-                  </>
-                )}
-              </div>
-              <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-2 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Ready for Cover Look &amp; Styling</span>
-              </p>
+        <div className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-yellow-400 text-black flex items-center justify-center flex-shrink-0 font-bold">
+            <FileText className="w-4 h-4 stroke-[2.5]" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h4 className="font-bold text-zinc-900 dark:text-white text-xs sm:text-sm leading-tight truncate">
+              {currentDoc.name}
+            </h4>
+            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400 tabular-nums">
+              <span className="uppercase font-mono text-amber-700 dark:text-yellow-400 font-semibold">
+                {currentDoc.extension}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{(currentDoc.size / 1024 / 1024).toFixed(2)} MB</span>
+              {currentDoc.pageCount && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{currentDoc.pageCount} pages</span>
+                </>
+              )}
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold ml-1">
+                <CheckCircle2 className="w-3 h-3" />
+                Ready
+              </span>
             </div>
           </div>
         </div>
@@ -222,7 +211,7 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-xl p-8 sm:p-10 text-center cursor-pointer transition-colors ${
+          className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors ${
             isDragOver
               ? 'border-yellow-400 bg-yellow-400/10'
               : 'border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 hover:bg-zinc-50 dark:hover:bg-zinc-950'
@@ -233,20 +222,20 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
               <RobotProgressBar
                 compact
                 percent={72}
-                status="Analyzing & clipping document…"
+                status="Analyzing document…"
               />
             </div>
           ) : (
             <>
-              <Upload className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-              <p className="text-sm font-bold text-zinc-900 dark:text-white">
-                Click to browse or drag &amp; drop a file
+              <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-2" />
+              <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white">
+                Click to browse or drag &amp; drop PDF / Word / TXT
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                Up to 50 MB · processed locally
               </p>
             </>
           )}
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1.5">
-            PDF · DOCX · DOC · TXT · RTF · MD (up to 50 MB)
-          </p>
         </div>
       )}
 

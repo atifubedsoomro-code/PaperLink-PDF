@@ -1239,10 +1239,10 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
             : styleKey === 'academic'
             ? 'academic-thesis'
             : styleKey === 'centered'
-            ? 'plain-centered-ink'
+            ? 'plain-centered'
             : styleKey === 'left-bar'
-            ? 'plain-sidebar-stripe'
-            : 'plain-classic-rule';
+            ? 'plain-side-bar'
+            : 'plain-centered';
         const chosenTheme = COVER_THEMES.find((t) => t.id === themeLookupId) || COVER_THEMES[0];
         const includeQr = args.includeQr === true;
         const paperSize: 'a4' | 'letter' = args.paperSize === 'letter' ? 'letter' : 'a4';

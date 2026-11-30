@@ -370,27 +370,27 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
         }}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Controls */}
-        <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-zinc-950 dark:text-white flex items-center gap-2">
-                <ScanLine className="w-4 h-4 text-amber-500 dark:text-yellow-400" />
-                <span>Crop &amp; Auto-Scan Phone PDF</span>
-              </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                Upload a phone-clicked PDF or camera photo — trim desk borders, flatten shadows, auto-remove watermarks, and fit every page cleanly.
-              </p>
-            </div>
-            {sourceFile && (
+        <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-zinc-950 dark:text-white flex items-center gap-1.5">
+              <ScanLine className="w-4 h-4 text-amber-500 dark:text-yellow-400" />
+              <span>Crop &amp; Auto-Scan PDF</span>
+            </h2>
+            {sourceFile ? (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+                className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap"
               >
-                Change File
+                Replace
               </button>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                <ShieldCheck className="w-3 h-3 shrink-0" />
+                <span>Local</span>
+              </span>
             )}
           </div>
 
@@ -402,22 +402,18 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                 e.preventDefault();
                 if (e.dataTransfer.files) void handleLoadInputFiles(e.dataTransfer.files);
               }}
-              className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-8 text-center cursor-pointer transition-colors"
+              className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
             >
-              <Upload className="w-8 h-8 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-              <p className="text-sm font-bold text-zinc-900 dark:text-white">
+              <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
+              <p className="text-xs font-bold text-zinc-900 dark:text-white">
                 Select Phone-Clicked PDF or Photos
               </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                Supports multi-page PDFs or JPG / PNG / WebP camera photos
-              </p>
-              <p className="mt-2.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>100% private in-browser scanning &amp; watermark cleanup.</span>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Multi-page PDFs or JPG / PNG / WebP photos
               </p>
             </div>
           ) : (
-            <div className="space-y-4 text-xs">
+            <div className="space-y-3 text-xs">
               {/* Scan Style */}
               <div className="space-y-1.5">
                 <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">
@@ -564,25 +560,25 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                 type="button"
                 disabled={isWorking}
                 onClick={handleBuildScannedPdf}
-                className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-sm cursor-pointer inline-flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-2"
               >
                 {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ScanLine className="w-4 h-4" />}
-                <span>Crop, Clean Watermark &amp; Scan PDF</span>
+                <span>Crop, Clean &amp; Scan PDF</span>
               </button>
 
               {scanResult && (
-                <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 space-y-2.5">
+                <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Scanned PDF Ready ({scanResult.pageCount} pages)</span>
+                      <span>Scanned PDF ({scanResult.pageCount}p)</span>
                     </span>
                     <span className="font-mono text-zinc-700 dark:text-zinc-300 tabular-nums">
                       {formatBytes(scanResult.blob.size)}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {onPreviewDocument && (
                       <button
                         type="button"
@@ -594,7 +590,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                             subtitle: `Auto-Scanned & Watermark Cleaned · ${scanResult.pageCount} pages`,
                           })
                         }
-                        className="py-2 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 text-zinc-800 dark:text-zinc-100 font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                        className="py-1.5 px-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 text-zinc-800 dark:text-zinc-100 font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>Preview</span>
@@ -604,16 +600,16 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                     <button
                       type="button"
                       onClick={() => triggerDownload(scanResult.blob, scanResult.fileName)}
-                      className="flex-1 py-2 px-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                      className="flex-1 py-1.5 px-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>Download PDF</span>
+                      <span>Download</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onOpenInCoverStudio(scanResult.blob, scanResult.fileName)}
-                      className="flex-1 py-2 px-3 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 border border-zinc-800 dark:border-zinc-700 text-yellow-400 font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                      className="flex-1 py-1.5 px-3 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 border border-zinc-800 dark:border-zinc-700 text-yellow-400 font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>QR Cover</span>
@@ -626,15 +622,15 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
         </div>
 
         {/* Right Interactive Crop & Auto-Scan Stage */}
-        <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
+        <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-2.5">
           {!sourceFile ? (
-            <div className="min-h-[360px] flex flex-col items-center justify-center text-center p-8 border border-dashed border-zinc-300 dark:border-zinc-800 rounded-xl">
-              <Crop className="w-10 h-10 text-zinc-400 dark:text-zinc-600 mb-3" />
-              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
+            <div className="min-h-[220px] flex flex-col items-center justify-center text-center p-5 border border-dashed border-zinc-300 dark:border-zinc-800 rounded-xl">
+              <Crop className="w-8 h-8 text-zinc-400 dark:text-zinc-600 mb-2" />
+              <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
                 Interactive Crop &amp; Scan Preview
               </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-sm">
-                Upload a phone-clicked PDF or photo on the left to adjust crop borders, preview shadow flattening &amp; watermark removal live, and fit cleanly onto full pages.
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 max-w-xs">
+                Upload a PDF or photo on the left to adjust crop edges and flatten shadows.
               </p>
             </div>
           ) : (

@@ -676,9 +676,9 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
       />
 
       {/* Parent Workspace Master Header */}
-      <LiquidCrystalCard accentGlow="yellow" className="rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
+      <LiquidCrystalCard accentGlow="yellow" className="rounded-2xl p-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
             <MiniAiRobot
               variant="topbar"
               popupPlacement="below-left"
@@ -688,13 +688,13 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                 ...(sourceFile ? [{ label: 'Download', onClick: () => void handleExportOrSavePdf('download') }] : []),
               ]}
               title="Click to say hi or hover for quick PDF actions!"
-              sizeClassName="w-9 h-9 overflow-visible drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]"
+              sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]"
             />
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                <span className="font-bold uppercase tracking-wider text-amber-700 dark:text-yellow-400 flex items-center gap-1.5">
+                <span className="font-bold uppercase tracking-wider text-amber-700 dark:text-yellow-400 flex items-center gap-1">
                   <PanelLeft className="w-3.5 h-3.5" />
-                  <span>Parent PDF Studio</span>
+                  <span>PDF Studio</span>
                 </span>
                 {sourceFile && (
                   <>
@@ -705,12 +705,9 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                   </>
                 )}
               </div>
-              <h2 className="text-base font-bold text-zinc-950 dark:text-white mt-1">
-                All-in-One Edit PDF Workspace — Apply Every Change on One Single PDF
+              <h2 className="text-sm font-bold text-zinc-950 dark:text-white mt-0.5 truncate">
+                All-in-One PDF Editor
               </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                Use the sidebar tools to edit text, pictures, signatures, clean watermarks, scan &amp; crop, rotate/merge/split pages, compress, protect, or export without re-uploading.
-              </p>
             </div>
           </div>
 
@@ -786,13 +783,13 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
       </LiquidCrystalCard>
 
       {/* Main Split Workspace: Left Proper Sidebar + Right Interactive PDF Stage */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* LEFT ALL-IN-ONE SIDEBAR */}
-        <aside className="lg:col-span-4 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-4 lg:sticky lg:top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
-          <div className="space-y-3">
+        <aside className="lg:col-span-4 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-3 lg:sticky lg:top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">
-                All PDF &amp; Office Tools
+                PDF &amp; Office Tools
               </span>
               {selectedElement && sidebarSection !== 'canvas' && (
                 <button
@@ -806,7 +803,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
             </div>
 
             {SIDEBAR_TOOL_GROUPS.map((group) => (
-              <div key={group.groupLabel} className="space-y-1.5">
+              <div key={group.groupLabel} className="space-y-1">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 px-0.5">
                   {group.groupLabel}
                 </p>
@@ -819,7 +816,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                         key={item.id}
                         type="button"
                         onClick={() => setSidebarSection(item.id)}
-                        className={`relative flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-semibold text-left border transition-colors cursor-pointer ${
+                        className={`relative flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-[11px] font-semibold text-left border transition-colors cursor-pointer ${
                           active
                             ? 'text-black border-yellow-400 font-bold'
                             : 'bg-zinc-50/85 dark:bg-zinc-950/75 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-yellow-400/70'
@@ -1463,7 +1460,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
         </aside>
 
         {/* RIGHT STAGE: CANVAS DROPZONE OR INTERACTIVE PAGE EDITOR */}
-        <section className="lg:col-span-8 space-y-4">
+        <section className="lg:col-span-8 space-y-3">
           {!sourceFile ? (
             <div
               onClick={() => pdfInputRef.current?.click()}
@@ -1473,22 +1470,19 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                 const f = e.dataTransfer.files?.[0];
                 if (f) void handleLoadPdf(f);
               }}
-              className="bg-white dark:bg-[var(--pl-surface)] border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 rounded-2xl p-12 sm:p-16 text-center cursor-pointer transition-colors"
+              className="bg-white dark:bg-[var(--pl-surface)] border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-colors"
             >
-              <Upload className="w-11 h-11 text-amber-600 dark:text-yellow-400 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-zinc-950 dark:text-white">
-                Select or drop a PDF to launch the All-in-One Editor
+              <Upload className="w-9 h-9 text-amber-600 dark:text-yellow-400 mx-auto mb-2.5" />
+              <h3 className="text-sm font-bold text-zinc-950 dark:text-white">
+                Select or drop a PDF to start editing
               </h3>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1.5 max-w-md mx-auto leading-relaxed">
-                Load one PDF and perform every edit seamlessly using the left sidebar: add text &amp; pictures, sign, whiteout, clean watermarks, rotate/merge/split pages, compress, protect, or export to Word/Image/Excel/PPT.
-              </p>
-              <p className="mt-4 text-xs text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1.5">
+              <p className="mt-2.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Your files never leave your device — 100% processed locally in your browser.</span>
+                <span>100% browser-private</span>
               </p>
             </div>
           ) : (
-            <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
               {/* Quick Visual Canvas Toolbar */}
               <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-zinc-200 dark:border-zinc-800">
                 <button
