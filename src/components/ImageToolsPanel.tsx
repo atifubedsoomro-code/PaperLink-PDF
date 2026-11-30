@@ -37,6 +37,9 @@ import {
   Images,
   Wand2,
   Sparkles,
+  Film,
+  Stamp,
+  Scissors,
 } from 'lucide-react';
 import {
   BgFillMode,
@@ -61,10 +64,15 @@ import {
 import { PdfToImageTool } from './PdfToImageTool';
 import { ImageRoutineTools } from './ImageRoutineTools';
 import { PhotoBatchStudio } from './PhotoBatchStudio';
+import { VideoStudioTools, VideoSubTool } from './VideoStudioTools';
 import { PreviewTarget } from './DocumentPreviewModal';
 
 export type ImageToolTab =
   | 'quality-enhance'
+  | 'video-watermark'
+  | 'video-enhance'
+  | 'video-trim'
+  | 'video-compress'
   | 'photo-batch'
   | 'bg-remove'
   | 'bulk-bg-remove'
@@ -104,22 +112,35 @@ interface BulkBgItem {
 const IMAGE_TOOL_TABS: {
   id: ImageToolTab;
   label: string;
+  section: 'image' | 'video';
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'quality-enhance', label: 'Quality Enhancer', icon: Wand2 },
-  { id: 'bg-remove', label: 'BG Remover', icon: Eraser },
-  { id: 'bulk-bg-remove', label: 'Bulk BG Remover', icon: Layers },
-  { id: 'photo-batch', label: 'Photo Batch Studio', icon: Images },
-  { id: 'watermark-remove', label: 'Watermark Remover', icon: Droplets },
-  { id: 'blur-redact', label: 'Blur & Redact', icon: EyeOff },
-  { id: 'grid-collage', label: 'Photo Grid / IDs', icon: LayoutGrid },
-  { id: 'pdf-to-image', label: 'PDF to Image', icon: FileImage },
-  { id: 'resize', label: 'Resize', icon: Maximize2 },
-  { id: 'convert', label: 'Convert Format', icon: RefreshCw },
-  { id: 'crop', label: 'Crop & Rotate', icon: Crop },
-  { id: 'compress', label: 'Compress', icon: Minimize2 },
-  { id: 'filters', label: 'Filters & Palette', icon: Sliders },
+  { id: 'quality-enhance', label: 'Quality Enhancer', section: 'image', icon: Wand2 },
+  { id: 'bg-remove', label: 'BG Remover', section: 'image', icon: Eraser },
+  { id: 'bulk-bg-remove', label: 'Bulk BG Remover', section: 'image', icon: Layers },
+  { id: 'photo-batch', label: 'Photo Batch Studio', section: 'image', icon: Images },
+  { id: 'watermark-remove', label: 'Watermark Remover', section: 'image', icon: Droplets },
+  { id: 'blur-redact', label: 'Blur & Redact', section: 'image', icon: EyeOff },
+  { id: 'grid-collage', label: 'Photo Grid / IDs', section: 'image', icon: LayoutGrid },
+  { id: 'pdf-to-image', label: 'PDF to Image', section: 'image', icon: FileImage },
+  { id: 'resize', label: 'Resize', section: 'image', icon: Maximize2 },
+  { id: 'convert', label: 'Convert Format', section: 'image', icon: RefreshCw },
+  { id: 'crop', label: 'Crop & Rotate', section: 'image', icon: Crop },
+  { id: 'compress', label: 'Compress', section: 'image', icon: Minimize2 },
+  { id: 'filters', label: 'Filters & Palette', section: 'image', icon: Sliders },
+
+  { id: 'video-watermark', label: 'Video Watermark', section: 'video', icon: Stamp },
+  { id: 'video-enhance', label: 'Video HD Enhancer', section: 'video', icon: Film },
+  { id: 'video-trim', label: 'Trim, Crop & Speed', section: 'video', icon: Scissors },
+  { id: 'video-compress', label: 'Video Compress', section: 'video', icon: Minimize2 },
 ];
+
+const VIDEO_TOOL_IDS = new Set<string>([
+  'video-watermark',
+  'video-enhance',
+  'video-trim',
+  'video-compress',
+]);
 
 const CHECKERBOARD_STYLE: React.CSSProperties = {
   backgroundImage:
@@ -944,10 +965,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
           <div className="px-1 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[10px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
-                Image Studio
+                Image &amp; Video Tools
               </p>
               <h1 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight mt-0.5">
-                Graphic Design Suite
+                Media Design Suite
               </h1>
             </div>
             <MiniAiRobot
@@ -955,18 +976,54 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               popupPlacement="below-right"
               externalPopup={null}
               quickActions={[
-                { label: 'Photo Batch', onClick: () => { resetFeedback(); onToolChange('photo-batch'); } },
+                { label: 'Video Watermark', onClick: () => { resetFeedback(); onToolChange('video-watermark'); } },
+                { label: 'Video HD', onClick: () => { resetFeedback(); onToolChange('video-enhance'); } },
                 { label: 'BG Remover', onClick: () => { resetFeedback(); onToolChange('bg-remove'); } },
-                { label: 'Compress', onClick: () => { resetFeedback(); onToolChange('compress'); } },
-                { label: 'Resize', onClick: () => { resetFeedback(); onToolChange('resize'); } },
+                { label: 'Photo Batch', onClick: () => { resetFeedback(); onToolChange('photo-batch'); } },
               ]}
-              title="Click to say hi or hover for quick Image tools!"
+              title="Click to say hi or hover for quick Image & Video tools!"
               sizeClassName="w-9 h-9 overflow-visible drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]"
             />
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1">
-            {IMAGE_TOOL_TABS.map((tab) => {
+            <p className="px-2 pt-0.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              Video Suite
+            </p>
+            {IMAGE_TOOL_TABS.filter((t) => t.section === 'video').map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTool === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    resetFeedback();
+                    onToolChange(tab.id);
+                  }}
+                  className={`relative w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[var(--pl-cta-text)] font-bold'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="imageStudioActiveDroplet"
+                      transition={{ type: 'spring', stiffness: 380, damping: 28, mass: 0.75 }}
+                      className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                    />
+                  )}
+                  <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
+                  <span className="relative z-10 truncate">{tab.label}</span>
+                </button>
+              );
+            })}
+
+            <p className="px-2 pt-2.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 border-t border-zinc-200/70 dark:border-zinc-800/70 mt-1.5">
+              Image Suite
+            </p>
+            {IMAGE_TOOL_TABS.filter((t) => t.section === 'image').map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTool === tab.id;
               return (
@@ -1011,10 +1068,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
           />
           <div className="min-w-0">
             <p className="text-[10px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
-              Image Studio · Client-Side Processing
+              Image &amp; Video Tools · Client-Side Processing
             </p>
             <h1 className="text-base font-bold text-zinc-900 dark:text-white tracking-tight mt-0.5 truncate">
-              Graphic Design Toolkit
+              Image &amp; Video Suite
             </h1>
           </div>
         </div>
@@ -1063,6 +1120,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             percent={progress.percent}
             status={progress.status}
             subText="Processing pixel buffers privately in browser"
+          />
+        )}
+
+        {VIDEO_TOOL_IDS.has(activeTool) && (
+          <VideoStudioTools
+            activeTool={activeTool as VideoSubTool}
+            onToolChange={(t) => onToolChange(t)}
+            onTaskComplete={onTaskComplete}
           />
         )}
 

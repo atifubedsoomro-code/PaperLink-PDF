@@ -25,7 +25,9 @@ import {
   Loader2,
   Move,
   RotateCcw,
+  X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { EdgeGrabRobot } from './EdgeGrabRobot';
 
 interface CoverPreviewProps {
@@ -110,6 +112,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
   const [viewMode, setViewMode] = useState<'single' | 'grid'>('single');
   const [dragMode, setDragMode] = useState(false);
   const [draggingKey, setDraggingKey] = useState<CoverDraggableKey | null>(null);
+  const [showDragTipPopup, setShowDragTipPopup] = useState(true);
   const [canvasScale, setCanvasScale] = useState(1);
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const stageScrollRef = useRef<HTMLDivElement>(null);
@@ -211,27 +214,29 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
     return { transform: `translate(${off.x}px, ${off.y}px)` };
   };
 
-  const getDragProps = (key: CoverDraggableKey, extraStyle?: React.CSSProperties) => {
+  const getDragProps = (
+    key: CoverDraggableKey,
+    extraStyle?: React.CSSProperties,
+    extraClassName = ''
+  ) => {
     const baseStyle: React.CSSProperties = {
       ...extraStyle,
       ...getOffsetTransform(key),
     };
     if (!onUpdateCoverData) {
-      return { style: baseStyle };
+      return { style: baseStyle, className: extraClassName };
     }
-    const interactive = dragMode || draggingKey === key;
+    const isDraggingThis = draggingKey === key;
     return {
       style: {
         ...baseStyle,
-        touchAction: dragMode ? ('none' as const) : ('auto' as const),
+        touchAction: 'none' as const,
       },
       onPointerDown: (e: React.PointerEvent) => {
         if (e.button !== 0) return;
         const targetEl = e.target as HTMLElement | null;
         if (targetEl && targetEl.closest('button, a, input, textarea, select')) return;
-        if (!dragMode && !e.altKey) {
-          // Direct click-and-drag enabled by default on cover blocks! Track movement cleanly
-        }
+        e.preventDefault();
         e.stopPropagation();
         const cur = coverData.elementOffsets?.[key] || { x: 0, y: 0 };
         setDraggingKey(key);
@@ -244,14 +249,16 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
           scale: canvasScale || 1,
         };
       },
-      className: `${dragMode ? 'cursor-move' : 'hover:cursor-grab active:cursor-grabbing'} transition-shadow select-none ${
-        draggingKey === key
-          ? 'ring-2 ring-yellow-400 rounded-md bg-yellow-400/12'
-          : interactive
-          ? 'hover:ring-1 hover:ring-dashed hover:ring-yellow-400/80 rounded-md'
-          : 'hover:ring-1 hover:ring-dotted hover:ring-yellow-400/60 rounded-md'
+      className: `${extraClassName} ${
+        dragMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
+      } transition-shadow select-none rounded-md ${
+        isDraggingThis
+          ? 'ring-2 ring-yellow-400 bg-yellow-400/12 relative z-30'
+          : dragMode
+          ? 'ring-1 ring-dashed ring-yellow-400/60 hover:ring-2 hover:ring-yellow-400'
+          : 'hover:ring-1 hover:ring-dashed hover:ring-yellow-400/75'
       }`,
-      title: 'Drag with mouse to move this element anywhere on Cover',
+      title: 'Drag and move this object anywhere on the cover',
     };
   };
 
@@ -266,7 +273,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
   const verificationLine = verificationParts.join(' · ');
 
   const qrBlock = (
-    <div {...getDragProps('qrBlock')} className={`flex flex-col items-center flex-shrink-0 ${dragMode ? 'cursor-move p-0.5 hover:ring-1 hover:ring-dashed hover:ring-yellow-400/80 rounded-md' : ''}`}>
+    <div {...getDragProps('qrBlock', undefined, 'flex flex-col items-center flex-shrink-0 p-0.5')}>
       <div
         className="p-[8px] rounded-[10px] border shadow-md flex flex-col items-center"
         style={{ backgroundColor: coverData.qrBgColor || '#ffffff', borderColor: '#cbd5e1' }}
@@ -301,8 +308,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
 
   const metaBlock = (
     <div
-      {...getDragProps('metaBlock', { color: effectiveTextColor })}
-      className={`space-y-[7px] text-[12px] ${dragMode ? 'cursor-move p-1 hover:ring-1 hover:ring-dashed hover:ring-yellow-400/80 rounded-md' : ''}`}
+      {...getDragProps('metaBlock', { color: effectiveTextColor }, 'space-y-[7px] text-[12px] p-1')}
     >
       {coverData.preparedBy && (
         <div>
@@ -336,8 +342,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
 
   const signatureNode = coverData.signatureUrl ? (
     <div
-      {...getDragProps('signature')}
-      className={`inline-flex flex-col items-center ${dragMode ? 'cursor-move p-1 hover:ring-1 hover:ring-dashed hover:ring-yellow-400/80 rounded-md' : ''}`}
+      {...getDragProps('signature', undefined, 'inline-flex flex-col items-center p-1')}
     >
       <img
         src={coverData.signatureUrl}
@@ -654,14 +659,17 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
           {/* Draggable Logo */}
           {coverData.logoUrl && coverData.logoPosition !== 'qr-center' && (
             <div
-              {...getDragProps('logo')}
-              className={`mb-[16px] flex ${
-                coverData.logoPosition === 'top-center'
-                  ? 'justify-center'
-                  : coverData.logoPosition === 'top-right'
-                  ? 'justify-end'
-                  : 'justify-start'
-              } ${dragMode ? 'cursor-move p-1 hover:ring-1 hover:ring-dashed hover:ring-yellow-400/80 rounded-md' : ''}`}
+              {...getDragProps(
+                'logo',
+                undefined,
+                `mb-[16px] flex p-1 ${
+                  coverData.logoPosition === 'top-center'
+                    ? 'justify-center'
+                    : coverData.logoPosition === 'top-right'
+                    ? 'justify-end'
+                    : 'justify-start'
+                }`
+              )}
             >
               <img
                 src={coverData.logoUrl}
@@ -684,10 +692,13 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
             theme.layoutStyle !== 'ribbon-crest' &&
             theme.layoutStyle !== 'executive-memo' && (
               <div
-                {...getDragProps('headerMeta')}
-                className={`flex items-center text-[11px] mb-[18px] pb-[8px] border-b border-slate-200/60 ${
-                  isCentered ? 'justify-center gap-[16px]' : 'justify-between'
-                } ${dragMode ? 'cursor-move p-1 hover:ring-1 hover:ring-dashed hover:ring-yellow-400/80 rounded-md' : ''}`}
+                {...getDragProps(
+                  'headerMeta',
+                  undefined,
+                  `flex items-center text-[11px] mb-[18px] pb-[8px] border-b border-slate-200/60 p-1 ${
+                    isCentered ? 'justify-center gap-[16px]' : 'justify-between'
+                  }`
+                )}
               >
                 {coverData.documentId ? (
                   <span className="font-mono font-semibold" style={{ color: coverData.accentColor }}>
@@ -704,10 +715,11 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
 
           {/* Draggable Title & Subtitle Block */}
           <div
-            {...getDragProps('titleBlock')}
-            className={`mt-[8px] space-y-[10px] ${isCentered ? 'text-center' : ''} ${
-              onUpdateCoverData ? 'cursor-grab active:cursor-grabbing p-1 hover:ring-1 hover:ring-dashed hover:ring-yellow-400/70 rounded-md' : ''
-            }`}
+            {...getDragProps(
+              'titleBlock',
+              undefined,
+              `mt-[8px] space-y-[10px] p-1 ${isCentered ? 'text-center' : ''}`
+            )}
           >
             <h1
               className="leading-[1.2] tracking-tight break-words"
@@ -748,19 +760,18 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
           {/* Draggable Multiline / Bulleted Summary Description (Zero truncation) */}
           {coverData.summary && (
             <div
-              {...getDragProps('summary')}
-              className={`mt-[12px] space-y-[3px] leading-[1.45] ${isCentered ? 'text-center' : ''} ${
-                onUpdateCoverData ? 'cursor-grab active:cursor-grabbing p-1 hover:ring-1 hover:ring-dashed hover:ring-yellow-400/70 rounded-md' : ''
-              }`}
-              style={{
-                ...getOffsetTransform('summary'),
-                fontSize: `${coverData.summaryFontSize ?? 12}px`,
-                color: effectiveTextColor,
-                fontWeight: coverData.summaryBold ? 700 : 400,
-                fontStyle: coverData.summaryItalic ? 'italic' : 'normal',
-                textDecoration: coverData.summaryUnderline ? 'underline' : 'none',
-                textUnderlineOffset: '2px',
-              }}
+              {...getDragProps(
+                'summary',
+                {
+                  fontSize: `${coverData.summaryFontSize ?? 12}px`,
+                  color: effectiveTextColor,
+                  fontWeight: coverData.summaryBold ? 700 : 400,
+                  fontStyle: coverData.summaryItalic ? 'italic' : 'normal',
+                  textDecoration: coverData.summaryUnderline ? 'underline' : 'none',
+                  textUnderlineOffset: '2px',
+                },
+                `mt-[12px] space-y-[3px] leading-[1.45] p-1 ${isCentered ? 'text-center' : ''}`
+              )}
             >
               {summaryParsedLines.map((item, idx) => {
                 if (item.kind === 'blank') {
@@ -1198,18 +1209,50 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
         </div>
       </div>
 
-      {dragMode && activePageIndex === 0 && viewMode === 'single' && (
-        <div className="mb-2 px-3 py-1.5 rounded-lg bg-yellow-400/15 border border-yellow-400/50 text-[11px] text-amber-800 dark:text-yellow-300 font-medium flex items-center justify-between gap-2 shrink-0">
-          <span>Drag any text, logo, signature, or QR block directly on Page 1.</span>
-          <button
-            type="button"
-            onClick={() => setDragMode(false)}
-            className="font-bold underline cursor-pointer shrink-0"
+      {/* Pop-up Helper Text announcing interactive Cover Studio object dragging */}
+      <AnimatePresence>
+        {onUpdateCoverData && activePageIndex === 0 && viewMode === 'single' && (dragMode || showDragTipPopup) && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="mb-2 px-3 py-1.5 rounded-xl bg-amber-50/95 dark:bg-zinc-900/95 border border-amber-300/80 dark:border-yellow-400/35 text-[11px] text-zinc-800 dark:text-zinc-100 font-semibold flex items-center justify-between gap-2 shadow-sm shrink-0"
           >
-            Finish
-          </button>
-        </div>
-      )}
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-5 h-5 rounded-md bg-amber-400/20 dark:bg-yellow-400/15 text-amber-700 dark:text-yellow-400 flex items-center justify-center shrink-0">
+                <Move className="w-3 h-3" />
+              </span>
+              <span className="leading-snug">
+                {draggingKey
+                  ? `Moving ${draggingKey.replace('Block', '')} — release to place anywhere on the cover.`
+                  : 'You can drag and move objects anywhere on the cover.'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {dragMode && (
+                <button
+                  type="button"
+                  onClick={() => setDragMode(false)}
+                  className="font-bold text-amber-700 dark:text-yellow-300 underline cursor-pointer"
+                >
+                  Done
+                </button>
+              )}
+              {!dragMode && (
+                <button
+                  type="button"
+                  onClick={() => setShowDragTipPopup(false)}
+                  className="p-0.5 rounded text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  aria-label="Dismiss cover drag hint"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Page Preview Cap Notice */}
       {isPreviewCapped && (

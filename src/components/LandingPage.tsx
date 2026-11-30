@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileType2,
+  Film,
   HardDrive,
   Image as ImageIcon,
   Images,
@@ -99,9 +100,9 @@ const MARKETING_SCENES: MarketingScene[] = [
   },
   {
     id: 'offline-suite',
-    tabLabel: '35 Offline Tools',
-    headline: 'Complete PDF, Office & Image Studio in One Place',
-    subline: 'Convert Word, PPT, Excel, merge, compress, remove image backgrounds, and sign documents locally with private client-side speed.',
+    tabLabel: '39 Offline Tools',
+    headline: 'Complete PDF, Office, Image & Video Studio in One Place',
+    subline: 'Convert Word, PPT, Excel, merge, remove backgrounds, watermark videos, enhance HD quality & sign locally.',
     ctaLabel: 'Explore All Tools',
     action: 'tools',
   },
@@ -143,6 +144,10 @@ const DESIGNER_IMAGE_TOOLS: Array<{
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  { id: 'video-watermark', title: 'Video Watermark Studio', desc: 'Stamp logos on videos with auto BG removal.', icon: Stamp },
+  { id: 'video-enhance', title: 'Video Quality Enhancer', desc: 'Boost sharpness, HDR contrast & up to 4K HD.', icon: Film },
+  { id: 'video-trim', title: 'Trim, Crop & Speed Video', desc: 'Lightweight clip cutter, 9:16 crop & speed.', icon: Scissors },
+  { id: 'video-compress', title: 'Video Compress & Convert', desc: 'Master bitrate or shrink clips without blur.', icon: Minimize2 },
   { id: 'quality-enhance', title: 'Vector & Photo Enhancer', desc: '2x/4x HD upscale, edge sharpen & denoise.', icon: Wand2 },
   { id: 'bg-remove', title: 'Background Remover', desc: 'Strip backgrounds cleanly with split preview.', icon: Eraser },
   { id: 'bulk-bg-remove', title: 'Bulk BG Remover', desc: 'Batch-cut product shots into one ZIP.', icon: Layers },
@@ -204,7 +209,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               transition={{ duration: 0.45, ease: EASE_OUT_QUINT }}
             >
               <p className="text-xs font-mono tracking-wider text-amber-700 dark:text-yellow-400 uppercase mb-3 font-semibold">
-                Smart Covers · PDF &amp; Office · Image Studio
+                Smart Covers · PDF &amp; Office · Image &amp; Video Tools
               </p>
 
               <h1
@@ -225,7 +230,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <strong className="text-zinc-950 dark:text-white font-semibold">
                   {PDF_OFFICE_TOOLS.length + DESIGNER_IMAGE_TOOLS.length} browser-private tools
                 </strong>{' '}
-                for PDF editing, Word/PPT/Excel conversions, AI page auto-scanning, custom stamps, Vector &amp; Photo HD enhancement, AI background removal, batch export, ID profiles, and cloud Drive sync.
+                for PDF editing, Word/PPT/Excel conversions, AI page auto-scanning, video watermarking &amp; HD enhancement, Vector/Photo upscaling, AI background removal, batch export, ID profiles, and cloud Drive sync.
               </p>
 
               {/* Primary Rounded-Square Infographic Launchers */}
@@ -608,7 +613,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               <div>
                 <p className="text-xs font-mono text-amber-700 dark:text-yellow-400 uppercase tracking-wider mb-1.5 font-semibold">
-                  {PDF_OFFICE_TOOLS.length + DESIGNER_IMAGE_TOOLS.length} Offline Document &amp; Image Utilities
+                  {PDF_OFFICE_TOOLS.length + DESIGNER_IMAGE_TOOLS.length} Offline Document, Image &amp; Video Utilities
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white tracking-tight">
                   Switch tools below — everything runs inside your browser.
@@ -630,7 +635,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="relative z-10 inline-grid grid-cols-2 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[var(--pl-surface-soft)] dark:bg-zinc-950">
                   {[
                     { id: 'pdf' as const, label: `PDF & Office (${PDF_OFFICE_TOOLS.length})` },
-                    { id: 'image' as const, label: `Image Studio (${DESIGNER_IMAGE_TOOLS.length})` },
+                    { id: 'image' as const, label: `Image & Video (${DESIGNER_IMAGE_TOOLS.length})` },
                   ].map((tab) => {
                     const isActive = activeSuiteTab === tab.id;
                     return (
@@ -862,7 +867,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={() => onOpenImageTool('bg-remove')}
                 className="hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
               >
-                Image Tools
+                Image &amp; Video Tools
               </button>
               <button
                 type="button"

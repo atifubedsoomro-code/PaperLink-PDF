@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileType2,
+  Film,
   FolderOpen,
   Image as ImageIcon,
   ImagePlus,
@@ -41,7 +42,7 @@ import { ImageToolTab } from './ImageToolsPanel';
 export interface SearchableToolItem {
   id: string;
   title: string;
-  category: 'Cover Studio' | 'PDF Tools' | 'Office' | 'Image Tools';
+  category: 'Cover Studio' | 'PDF Tools' | 'Office' | 'Image Tools' | 'Video Tools';
   description: string;
   keywords: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -281,6 +282,44 @@ export const ALL_SEARCHABLE_TOOLS: SearchableToolItem[] = [
     keywords: 'pdf to ppt pptx powerpoint slides',
     icon: Presentation,
     target: { kind: 'pdf', tool: 'pdf-to-ppt' },
+  },
+
+  // Video Tools
+  {
+    id: 'vid-watermark',
+    title: 'Video Watermark Studio',
+    category: 'Video Tools',
+    description: 'Overlay transparent logos or text on videos cleanly',
+    keywords: 'video watermark logo transparent background remover stamp reel clip',
+    icon: Stamp,
+    target: { kind: 'image', tool: 'video-watermark' },
+  },
+  {
+    id: 'vid-enhance',
+    title: 'Video Quality Enhancer',
+    category: 'Video Tools',
+    description: 'Boost sharpness, denoise grain, HDR contrast & upscale HD/4K',
+    keywords: 'video quality enhancer upscale hd 4k sharpen denoise hdr clarity',
+    icon: Film,
+    target: { kind: 'image', tool: 'video-enhance' },
+  },
+  {
+    id: 'vid-trim',
+    title: 'Trim, Crop & Speed Video',
+    category: 'Video Tools',
+    description: 'Cut video clips, reframe 9:16/16:9/1:1 & change speed',
+    keywords: 'video trim cut crop aspect speed slow fast mute editor',
+    icon: Scissors,
+    target: { kind: 'image', tool: 'video-trim' },
+  },
+  {
+    id: 'vid-compress',
+    title: 'Video Compress & Convert',
+    category: 'Video Tools',
+    description: 'Save master bitrate or compress video cleanly for sharing',
+    keywords: 'video compress shrink convert mp4 webm bitrate quality',
+    icon: Minimize2,
+    target: { kind: 'image', tool: 'video-compress' },
   },
 
   // Image Tools

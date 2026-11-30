@@ -302,11 +302,11 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         </div>
 
         <div className="relative z-10 w-full space-y-0.5 pt-1">
-          <h3 className="text-[13.5px] sm:text-sm font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-yellow-400 transition-colors whitespace-nowrap">
-            Image Tools
+          <h3 className="text-[13px] sm:text-sm font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-[var(--pl-accent-text)] dark:group-hover:text-yellow-400 transition-colors whitespace-nowrap">
+            Image &amp; Video Tools
           </h3>
           <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-tight line-clamp-2">
-            HD upscale, AI cutout &amp; batch
+            Video watermark, HD enhance &amp; BG
           </p>
         </div>
       </motion.button>
