@@ -141,32 +141,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-[var(--pl-bg)] text-zinc-900 dark:text-zinc-100 transition-colors overflow-x-clip">
-        {/* 1. HERO + EXPANDED CONTINUOUS MARKETING VIDEO */}
-        <section className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-10 lg:pt-7 lg:pb-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-start">
+        {/* 1. HERO + MARKETING VIDEO REEL */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10 lg:pt-8 lg:pb-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
             {/* Left Entry Proposition */}
             <motion.div
-              className={`${isVideoExpanded ? 'lg:col-span-12' : 'lg:col-span-5'} flex flex-col justify-center`}
+              className={`${isVideoExpanded ? 'lg:col-span-12' : 'lg:col-span-6'} flex flex-col justify-center`}
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: EASE_OUT_QUINT }}
             >
-              <p className="text-xs font-mono tracking-wider text-amber-700 dark:text-yellow-400 uppercase mb-3 font-semibold">
+              <p className="text-xs font-mono tracking-wider text-amber-700 dark:text-yellow-400 uppercase mb-2.5 font-semibold">
                 Smart Covers · PDF &amp; Office · Image &amp; Video Tools
               </p>
 
               <h1
-                className="font-extrabold tracking-tight text-zinc-950 dark:text-white leading-[1.08] mb-4"
-                style={{ fontSize: 'clamp(2.1rem, 3.8vw, 3.35rem)', textWrap: 'balance' }}
+                className="font-extrabold tracking-tight text-zinc-950 dark:text-white leading-[1.08] mb-3.5"
+                style={{ fontSize: 'clamp(2rem, 3.3vw, 2.95rem)', textWrap: 'balance' }}
               >
                 One Unified{' '}
-                <span className="inline-block text-[1.18em] font-black tracking-tight align-baseline px-0.5 led-rainbow-text">
+                <span className="inline-block text-[1.16em] font-black tracking-tight align-baseline px-0.5 led-rainbow-text">
                   Workspace
                 </span>{' '}
                 to Create, Edit &amp; Manage All Your Documents.
               </h1>
 
-              <p className="text-[15px] text-zinc-700 dark:text-zinc-400 leading-relaxed max-w-xl mb-6">
+              <p className="text-[14.5px] sm:text-[15px] text-zinc-700 dark:text-zinc-400 leading-relaxed max-w-xl mb-5">
                 Create QR-linked Drive covers or offline{' '}
                 <strong className="text-zinc-950 dark:text-white font-semibold">Clean Covers</strong>, build{' '}
                 <strong className="text-zinc-950 dark:text-white font-semibold">Company Letterheads</strong>, and use{' '}
@@ -183,7 +183,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onOpenImageTools={() => onOpenImageTool('bg-remove')}
               />
 
-              <div className="mt-8 pt-5 border-t border-zinc-200 dark:border-zinc-800/80 flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs text-zinc-700 dark:text-zinc-400">
+              <div className="mt-6 pt-4 border-t border-zinc-200 dark:border-zinc-800/80 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-700 dark:text-zinc-400">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-yellow-400" />
                   100% browser-private processing
@@ -202,9 +202,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </motion.div>
 
-            {/* Right Expanded Continuous Marketing Video Reel */}
+            {/* Right Compact Continuous Marketing Video Reel */}
             <motion.div
-              className={`${isVideoExpanded ? 'lg:col-span-12' : 'lg:col-span-7 lg:-mt-1'}`}
+              className={`${isVideoExpanded ? 'lg:col-span-12' : 'lg:col-span-6 lg:mt-1'}`}
               initial={{ opacity: 0, y: 16, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.55, delay: 0.08, ease: EASE_OUT_QUINT }}
@@ -221,8 +221,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* 2. UNIFIED ANIMATED TOOLKIT EXPLORER (21 PDF/OFFICE + 11 IMAGE TOOLS) */}
-        <section className="border-t border-zinc-200 dark:border-zinc-900 py-14 lg:py-16">
+        {/* 2. UNIFIED ANIMATED TOOLKIT EXPLORER */}
+        <section className="border-t border-zinc-200 dark:border-zinc-900 py-12 lg:py-14">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-7">
             <motion.div
               className="flex flex-col md:flex-row md:items-end justify-between gap-4"
@@ -336,7 +336,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                               </div>
                             </div>
                             {isFeaturedEdit && (
-                              <span className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] text-xs font-bold shrink-0 shadow-[0_4px_14px_-4px_rgba(var(--pl-accent-rgb),0.45),inset_0_1px_0_rgba(255,255,255,0.4)]">
+                              <span className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] text-xs font-bold shrink-0 whitespace-nowrap shadow-[0_4px_14px_-4px_rgba(var(--pl-accent-rgb),0.45),inset_0_1px_0_rgba(255,255,255,0.4)]">
                                 <span>Open PDF Editor</span>
                                 <ArrowRight className="w-3.5 h-3.5" />
                               </span>
