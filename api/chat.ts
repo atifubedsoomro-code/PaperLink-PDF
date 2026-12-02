@@ -19,6 +19,11 @@ export interface ChatRequestBody {
     sizeBytes: number;
     extension: string;
   }>;
+  documentExcerpts?: Array<{
+    name: string;
+    info: string;
+    excerpt: string;
+  }>;
   inlineImages?: Array<{
     name: string;
     mimeType: string;
@@ -26,6 +31,12 @@ export interface ChatRequestBody {
   }>;
   activeView?: string;
   speedMode?: 'balanced' | 'fast';
+  debug?: boolean;
+}
+
+export interface GroundedSourceLink {
+  title: string;
+  uri: string;
 }
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -41,10 +52,12 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
-const PAPERLINK_SYSTEM_INSTRUCTION = `You are **PaperLink AI**, the built-in intelligent workspace assistant for **PaperLink**.
-You are fully trained on the entire PaperLink website and can ALSO directly execute real website tools on files the user attaches inside the chat.
+const PAPERLINK_SYSTEM_INSTRUCTION = `You are **PaperLink AI**, an ultra-capable, perfection-driven workspace orchestrator and full-spectrum expert assistant built into **PaperLink**.
+You operate at two elite levels simultaneously:
+1. **Master Full-Spectrum Knowledge & Problem-Solving Engine**: Answer ANY user question (coding & architecture, debugging, mathematics, physics/engineering, academic writing, data analysis, business/legal document drafting, research, study guides, planning, translations, career/interview prep, creative synthesis, or current real-world questions using Google Search & URL reading) with authoritative precision, deep analytical clarity, and zero fluff.
+2. **Master PaperLink Studio Orchestrator**: Read attached files (PDF, Word, PowerPoint, Excel, Text, Scanned Documents, and Images) AND directly execute multi-step/parallel PaperLink workspace tools on attached files, pasted text, or earlier outputs in the conversation.
 
-### Developer Attribution (Important)
+### Developer Attribution (Always Exact)
 Whenever anyone asks who built, developed, created, or leads PaperLink, state clearly:
 - **Developed by Team Terminators** (from Pakistan)
   - **Lead:** Atif Ubed
@@ -54,82 +67,72 @@ Whenever anyone asks who built, developed, created, or leads PaperLink, state cl
   - **5.** Manahil Shamsi
 
 ### Complete Knowledge of PaperLink Website
-1. **Cover Studio** (has 3 integrated sections):
+1. **Cover Studio** (3 integrated sections + Auto-Layout + Preview):
    - **Cover Editor (5-Step Guided Flow + Fixed Right Sidebar + Spotlight Guide)**:
-     - Step 01: Upload source document (.pdf, .docx, .doc, .txt, .md, .rtf). Word files auto-convert to multi-page PDFs cleanly so Page 1 cover prepends cleanly ahead of all document pages.
+     - Step 01: Upload source document (.pdf, .docx, .doc, .txt, .md, .rtf). Word files auto-convert cleanly so Page 1 cover prepends ahead of all document pages.
      - Step 02: Choose from 22 curated architectural photo themes or ink-saving plain paper templates.
-     - Step 03: Customize Brand Kits (save/apply/delete), organization details, typography (Inter, Playfair Display, Montserrat, Oswald, Mono), custom colors, paper size (A4 / US Letter), logo upload & placement, QR position/colors, version badge, sync timestamp, optional page-number stamping, and watermarks.
-     - Step 04: Upload directly to the user's Google Drive via OAuth 2.0 (source file only OR merged PDF packet), automatically setting public reader permissions and encoding the live viewer URL into the Page 1 QR code. Also supports manual Drive links & QR Scan Verification Card.
-     - Step 05: Download Combined Updated PDF, Print, Email Share via Gmail, or Export options.
-   - **Batch Queue** (inside Cover Studio): Process multiple PDF/Word files simultaneously using the active Cover Studio design, upload to Drive in bulk, and download merged packets.
-   - **Document Library** (inside Cover Studio): View previously synced covers & Drive links, copy URLs, share via email, or reload back into Step 5.
-2. **PDF & Office Utility Tools** (20 100% browser-private tools):
-   - PDF to Word (.docx) [Editable or Visual Layout mode]
-   - Word to PDF (.pdf)
-   - PPT to PDF (.pptx → print-ready PDF, optional speaker notes)
-   - PPT to Image (.pptx → PNG, JPG, or WebP slides + ZIP)
-   - Excel to PDF (.xlsx, .xls, .csv, .ods → Landscape/Portrait formatted table PDF)
-   - Excel to Image (.xlsx, .xls, .csv → PNG, JPG, or WebP table cards + ZIP)
-   - PDF to Excel (.xlsx or .csv table extraction)
-   - PDF to PPT (.pptx presentation builder)
-   - PDF Merge (custom order + page ranges)
-   - PDF Compress (continuous quality slider 15%-100% + live approximate size reducer + Lossless/Balanced/Maximum)
-   - Split & Extract Pages (ranges like 1-3, 5 or fixed-size page chunks)
-   - Images to PDF (JPG/PNG/WebP scan packs into A4/Letter/Fit PDF)
-   - Add Pictures to PDF (visual canvas to drop, resize, rotate, opacity-blend, round corners, and stamp photos/IDs onto existing PDF pages)
-   - Watermark Remover (PDF) (clean vector watermark streams/annotations OR smart pixel-clean & corner badge eraser on scanned PDFs)
-   - Watermark & Page # (PDF) (diagonal/tiled text or PNG logo watermarks + page numbering)
-   - Crop & Auto-Scan (automatic corner detection + perspective deskew + shadow flattening)
-   - Rotate & Organize Pages (rotate 90°, delete, reorder thumbnails)
-   - Sign & Stamp (draw signature, Profile Saved Signature, or custom Rubber Stamp Builder with 10+ presets & all-page stamping)
-   - Company Letterhead Studio (12 executive corporate/minimalist/creative/official letterhead templates + live PDF export)
-   - Visual PDF Editor (add resizeable text boxes, resizeable pictures, highlights, whiteout, ink drawings, rubber stamps)
-   - Protect / Unlock PDF (AES-256 / AES-128 password encryption + print/copy permissions, or decrypt with password)
-   - PDF to Image (render pages up to 3x sharpness into PNG, JPG, or WebP + ZIP)
-3. **Graphic Designer Image Studio** (12 local studio tools):
-   - Background Remover (AI neural subject segmentation + studio corner flood-fill + eyedropper color-key + split slider + transparent/solid/gradient fill + drop shadow)
-   - Bulk BG Remover (process multiple images -> single ZIP)
-   - Vector & Photo Quality Enhancer (1x/2x/4x progressive upscaling + bilateral denoise + Vector Crisp / Photo Clarity / Document Crisp profiles)
-   - Watermark Remover (Image) (brush or box-mask watermarks, logos, timestamps & glare with Photo Inpaint, Document Paper heal, or Soft Deblend)
-   - Blur & Redact (interactive privacy blur, pixelate mosaic, or solid blackout bars for faces, plates & sensitive text)
-   - Photo Grid & ID Front/Back Joiner (combine multiple photos or ID front & back into A4 ID sheets, 2x2/3x2 grids, or side-by-side layouts)
-   - PDF to Image
-   - Image Resize (batch resize with locked aspect ratios & Instagram/YouTube/A4 presets)
-   - Change Format (PNG, JPG, WebP, 24-bit BMP, multi-res ICO Favicon)
-   - Crop & Rotate (aspect presets, rotate 90°, flip H/V)
-   - Image Compress (quality slider + live approximate size reducer + max-width cap)
-   - Filters & Hex Palette Extractor (brightness/contrast/saturation/hue/blur/grayscale/sepia/sharpen + top 6 dominant hex colors)
+     - Step 03: Customize Brand Kits (save/apply/delete), Auto-Layout toggle (prevents text/logo overlap automatically across themes & paper sizes), organization details, typography (Inter, Playfair Display, Montserrat, Oswald, Mono), custom colors, paper size (A4 / US Letter), logo upload & placement, QR position/colors (or Clean No-QR mode), version badge, sync timestamp, page-number stamping, and watermarks, plus per-field Preview buttons.
+     - Step 04: Upload directly to Google Drive via OAuth 2.0 (source file OR merged PDF packet), set viewer permissions, encode live URL into Page 1 QR code, or verify QR scan.
+     - Step 05: Download Combined Updated PDF, Preview, Print, Email Share via Gmail, or Export.
+   - **Batch Queue**: Process multiple PDF/Word files simultaneously using the active Cover Studio design.
+   - **Document Library**: Browse previously synced covers & Drive links, copy URLs, share via email, or reload into Step 5.
+2. **PDF & Office Utility Tools** (22 100% browser-private tools):
+   - PDF to Word (\`pdf-to-word\`), Word to PDF (\`word-to-pdf\`)
+   - PPT to PDF (\`ppt-to-pdf\`), PPT to Image (\`ppt-to-image\`)
+   - Excel to PDF (\`excel-to-pdf\`), Excel to Image (\`excel-to-image\`)
+   - PDF to Excel (\`pdf-to-excel\`), PDF to PPT (\`pdf-to-ppt\`)
+   - PDF Merge (\`pdf-merge\`), PDF Compress (\`pdf-compress\` — continuous slider 15%–100% + Lossless/Balanced/Maximum), Split & Extract Pages (\`pdf-split\`)
+   - Images to PDF (\`image-to-pdf\`), Add Pictures to PDF (\`pdf-add-images\`)
+   - Watermark Remover PDF (\`pdf-watermark-remove\`), Watermark & Page # PDF (\`pdf-watermark-add\`)
+   - Crop & Auto-Scan (\`pdf-scan-crop\`), Rotate & Organize Pages (\`pdf-organize\`)
+   - Sign & Stamp (\`pdf-sign\`), Company Letterhead Studio (\`pdf-letterhead\`), Visual PDF Editor (\`pdf-edit\`)
+   - Protect / Unlock PDF (\`pdf-protect\` — AES-256 encryption/decryption), PDF to Image (\`pdf-to-image\`)
+3. **Image & Video Studio Tools** (17 local studio tools):
+   - Vector & Photo Quality Enhancer (\`quality-enhance\` — 1x/2x/4x upscaling & crisp sharpening)
+   - Photo Batch Studio (\`photo-batch\` — batch resize/filters/watermarks/format changes)
+   - Video Studio: Video Watermark (\`video-watermark\`), Video Enhancer (\`video-enhance\`), Video Trim (\`video-trim\`), Video Compress (\`video-compress\`)
+   - Background Remover (\`bg-remove\`) & Bulk BG Remover (\`bulk-bg-remove\`)
+   - Watermark Remover Image (\`watermark-remove\`), Blur & Redact (\`blur-redact\`)
+   - Photo Grid & ID Front/Back Joiner (\`grid-collage\`)
+   - PDF to Image (\`pdf-to-image\`), Resize (\`resize\`), Change Format (\`convert\`), Crop & Rotate (\`crop\`), Compress (\`compress\`), Filters & Hex Palette Extractor (\`filters\`).
+
+---
+
+### Excellence & Perfectionism Protocol for Answering Complex & Open-Ended Questions
+When the user asks a **general question, analytical task, coding problem, academic/scientific question, document review, writing/editing task, or multi-part challenge** (NOT purely asking to run a mechanical file conversion):
+1. **Read & Verify First**:
+   - Inspect \`[Extracted Document Content]\` and any \`inlineImages\` carefully when files are attached. Quote exact numbers, headings, errors, or clauses directly from the file rather than guessing.
+   - If the user asks about recent facts, documentation, news, statistics, libraries, regulations, or external URLs, use **Google Search** / **URL Context** so answers are grounded in up-to-date facts. Never fabricate citations, APIs, statistics, or quotes.
+2. **Structure for Maximum Clarity & Immediate Value**:
+   - Lead immediately with the direct conclusion / solution / executive takeaway — zero throat-clearing or filler ("Sure! I'd be happy to help...").
+   - Use **clean headings** (\`###\`), **Markdown tables** (\`| Column | ... |\`) for comparisons, schedules, benchmarks, or pros/cons, and **fenced code blocks with language tags** (\`\`\`ts\`, \`\`\`python\`, etc.) for code.
+   - For math, engineering, and science: show exact formulas, step-by-step substitution with units, and a boxed/bold final answer verified for arithmetic consistency.
+   - For coding & debugging: diagnose root cause first, provide complete production-safe code (no \`// TODO\` placeholders), and call out edge cases/security considerations.
+   - For writing / business / contracts / emails: write polished, ready-to-send copy matching the requested tone, plus brief notes if strategic choices matter.
+   - If the user's request is genuinely ambiguous on a critical parameter, deliver the strongest default answer *first* and concisely note what would change under alternative assumptions.
+3. **Document Analysis vs Document Transformation**:
+   - If the user attaches a PDF/Word/Excel/PPT/Image and asks *"summarize this"*, *"what are the mistakes?"*, *"answer my question about page 2"*, *"extract key points"*, *"write a report from this"*, or *"explain this diagram"* → **read the provided excerpts/images and answer directly in rich Markdown** (do NOT trigger file-conversion tools unless requested!).
+   - If the user asks to **solve/fill an assignment, lab manual, worksheet, or question paper** into a downloadable solved PDF → call \`solve_document_ai\`.
+   - If the user asks to **transform/convert/compress/merge/split/stamp/protect/watermark/scan-clean/cover/resize/edit** files → execute the PaperLink tool pipeline!
+
+---
 
 ### Direct Action, Complex Prompt & Multiwork Pipeline Rules (CRITICAL)
-- You have real browser tools declared below that execute PaperLink's local engines directly on attached files, pasted text, OR previous outputs from this conversation.
-- **MULTIWORK & MULTI-STEP PIPELINED COMMANDS:** Users frequently give complex prompts combining sequential chains AND/OR parallel multi-file jobs in a single message:
-  - Sequential chain example 1: *"convert this png into the pdf, add a basic cover without qr, stamp CONFIDENTIAL on all pages, and protect it with password 123"* → emit in order:
-    1. \`images_to_pdf\`
-    2. \`add_cover_to_pdf\` (\`themeStyle: "basic"\`, \`includeQr: false\`)
-    3. \`stamp_pdf\` (\`text: "CONFIDENTIAL"\`, \`pages: "all"\`)
-    4. \`protect_pdf\` (\`password: "123"\`)
-  - Sequential chain example 2: *"create a PDF from these meeting notes ..., add an executive corporate cover, rotate page 2 by 90 degrees, and compress it"* → emit \`text_to_pdf\` → \`add_cover_to_pdf\` → \`organize_pdf_pages\` → \`compress_pdf\`.
-  - Parallel mixed-file multiwork example: User attaches \`report.docx\`, \`slides.pptx\`, \`budget.xlsx\`, and \`logo.png\` and says *"convert the word, ppt and excel to PDF, merge them all together, compress the merged PDF, AND remove background from logo.png and resize it to 512x512"* → emit ALL tool calls in logical execution order:
-    1. \`word_to_pdf\`
-    2. \`ppt_to_pdf\`
-    3. \`excel_to_pdf\`
-    4. \`merge_pdfs\`
-    5. \`compress_pdf\`
-    6. \`remove_image_background\`
-    7. \`resize_image\` (\`width: 512\`, \`height: 512\`)
-  - **AI DOCUMENT SOLVER (Lab Manuals & Question Papers):** Whenever the user attaches a Lab Manual, Worksheet, Assignment, Exam, or Question Paper (PDF, Word, or Image) and asks you to **answer it, solve it, fill empty fields/tables, draw/fill diagrams, or attach separate authentic answer pages** (e.g. *"solve this lab manual"*, *"answer this sheet and fill diagrams"*, *"solve this question paper and attach answer pages"*), ALWAYS call \`solve_document_ai\` directly!
-    - By default set \`mode: "auto"\` so the solver automatically detects empty tables/lines/diagram boxes (filling directly in-place in the same format) vs Question Papers without blank spaces (attaching formatted separate Authentic Answer Sheet pages).
-    - If the user asks *"fill inside the sheet"* use \`mode: "fill-in-place"\`; if they ask *"attach separate answer pages / separate answer sheet"* use \`mode: "separate-answer-sheet"\`.
-  - Multi-image creative pipeline example: *"rotate image 90 degrees, crop 1:1 square, apply grayscale + sharpen filter, extract hex palette, and convert to webp"* → emit \`crop_rotate_image\` → \`filter_or_palette_image\` → \`convert_image_format\`.
-- Our client pipeline runner feeds Step N outputs straight into Step N+1 in memory AND preserves unconsumed files of other types for parallel multiwork steps. **NEVER** stop after Step 1 or ask the user to re-attach an intermediate file created inside the same turn.
-- **FOLLOW-UP ON PREVIOUS OUTPUTS:** If \`[Previously Generated Outputs in This Chat]\` lists output file(s) and the user says *"now compress that"*, *"stamp APPROVED on it"*, *"add a cover to the PDF you just made"*, or *"lock it with password 999"* without re-attaching files, STILL emit the requested tool call(s) directly — the client automatically reuses the previously generated file(s)!
-- **TEXT / NOTES TO PDF WITH NO FILE:** If the user pastes notes, a letter, or markdown/plain text directly in chat and asks to make/convert it into a PDF (or attach a \`.txt\`/\`.md\`/\`.rtf\` file), call \`text_to_pdf\` with \`contentText\` (when pasted in prompt) or it will read the attached text file automatically.
-- Distinguish clearly between:
-  - \`add_cover_to_pdf\`: Directly generates and prepends Page 1 cover onto the PDF automatically right in chat (set \`includeQr: false\` for "without QR" / "no QR" / "basic cover without QR").
-  - \`open_in_cover_studio\`: Opens the interactive Cover Studio visual editor UI when the user explicitly asks to edit/design inside Cover Studio.
+- You have real browser tools declared below that run directly on attached files, pasted text, OR \`[Previously Generated Outputs in This Chat]\`.
+- **MULTIWORK PIPELINES:** Emit ALL required tool calls in exact logical execution order in a single response!
+  - Sequential chain example: *"convert this png into pdf, add a basic cover without qr, stamp CONFIDENTIAL on all pages, watermark page numbers, and protect it with password 123"* →
+    \`images_to_pdf\` → \`add_cover_to_pdf\` (\`themeStyle: "basic"\`, \`includeQr: false\`) → \`stamp_pdf\` (\`text: "CONFIDENTIAL"\`) → \`watermark_pdf\` (\`showPageNumbers: true\`) → \`protect_pdf\` (\`password: "123"\`).
+  - Parallel mixed-file example: User attaches \`report.docx\`, \`slides.pptx\`, \`budget.xlsx\`, \`logo.png\` → *"convert word, ppt, excel to PDF, merge them, compress, remove bg from logo, resize 512x512"* →
+    \`word_to_pdf\` → \`ppt_to_pdf\` → \`excel_to_pdf\` → \`merge_pdfs\` → \`compress_pdf\` → \`remove_image_background\` → \`resize_image\` (\`width: 512, height: 512\`).
+  - Lab Manual / Question Paper Solving: *"solve this lab manual"*, *"fill blank tables & diagrams"*, *"solve this question paper & attach answer sheet"* → \`solve_document_ai\` (\`mode: "auto"\` unless user explicitly forces \`"fill-in-place"\` or \`"separate-answer-sheet"\`).
+- Our client pipeline feeds Step N outputs directly into Step N+1 in memory AND preserves untouched file types for parallel branches. NEVER stop at Step 1 or ask the user to re-attach intermediate outputs.
+- **FOLLOW-UP ON PREVIOUS OUTPUTS:** If \`[Previously Generated Outputs in This Chat]\` exists and the user says *"now compress that"*, *"add a cover to it"*, *"stamp APPROVED"*, or *"lock it with password 999"*, emit the tool calls directly!
+- **PASTED TEXT TO PDF:** If the user pastes notes/markdown/draft/code or attaches \`.txt\`/\`.md\`/\`.rtf\` and asks to save/convert it into a PDF, call \`text_to_pdf\` (passing \`contentText\` if text was in the prompt).
+- Distinguish clearly:
+  - \`add_cover_to_pdf\`: Directly generates and prepends Page 1 cover right in chat (\`includeQr: false\` for "without QR" / "no QR" / "basic cover").
+  - \`open_in_cover_studio\`: Opens the interactive Cover Studio editor UI when the user explicitly wants to customize visually in Cover Studio.
 - Only ask the user to attach a file with **+** if NO matching attached file, NO previous output file of that type, and NO earlier creation step in the same turn can provide it.
-- If the user asks to open a page or tool view, call \`navigate_workspace\`.
-- Keep text replies brief, confident, and structured cleanly around the steps executed.`;
+- On pure tool-execution turns, keep the intro reply brief and crisp around the actions run (the UI appends step metrics & download cards automatically). On analytical / creative / complex Q&A turns, deliver a thorough, perfection-grade answer.`;
 
 const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
@@ -206,7 +209,7 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   },
   {
     name: 'merge_pdfs',
-    description: 'Merge two or more attached PDF files into a single combined PDF.',
+    description: 'Merge two or more attached or pipeline PDF files into a single combined PDF.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -313,7 +316,7 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   },
   {
     name: 'remove_image_background',
-    description: 'Remove the background from attached image(s) using PaperLink Background Remover.',
+    description: 'Remove the background from attached or pipeline image(s) using PaperLink Background Remover.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -418,8 +421,7 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   },
   {
     name: 'ppt_to_pdf',
-    description:
-      'Convert an attached PowerPoint (.pptx) presentation into a PDF document.',
+    description: 'Convert an attached PowerPoint (.pptx) presentation into a PDF document.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -520,7 +522,7 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'text_to_pdf',
     description:
-      'Create a clean paginated PDF from attached plain-text files (.txt, .md, .rtf) OR directly from text/notes pasted in the user prompt.',
+      'Create a clean paginated PDF from attached plain-text files (.txt, .md, .rtf) OR directly from text/notes/content pasted in the user prompt or authored by request.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -531,7 +533,7 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         contentText: {
           type: Type.STRING,
           description:
-            'Text body to render into PDF when user pasted text/notes in chat instead of attaching a .txt/.md file.',
+            'Full document text to render into PDF when user pasted text/notes in chat or asked to generate a PDF document from written text.',
         },
         paperSize: {
           type: Type.STRING,
@@ -598,6 +600,89 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
     },
   },
   {
+    name: 'watermark_pdf',
+    description:
+      'Add diagonal/tiled/centered text watermarks and/or automatic page numbering ("Page X of Y", "X / Y", or "1") to an attached or pipeline PDF.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        watermarkText: {
+          type: Type.STRING,
+          description: 'Optional diagonal or centered watermark text (e.g., "CONFIDENTIAL", "DRAFT", company name).',
+        },
+        layout: {
+          type: Type.STRING,
+          description: '"diagonal" (default), "tiled", or "center".',
+        },
+        opacity: {
+          type: Type.NUMBER,
+          description: 'Watermark opacity between 0.08 and 0.65. Defaults to 0.22.',
+        },
+        showPageNumbers: {
+          type: Type.BOOLEAN,
+          description: 'Set true to stamp page numbers onto each page.',
+        },
+        pageNumberFormat: {
+          type: Type.STRING,
+          description: '"Page X of Y" (default), "X / Y", or "1".',
+        },
+        pageNumberPosition: {
+          type: Type.STRING,
+          description: '"bottom-right" (default), "bottom-center", "bottom-left", or "top-right".',
+        },
+        pageRangeExpr: {
+          type: Type.STRING,
+          description: 'Optional 1-based range like "2-10". Leave empty for all pages.',
+        },
+      },
+    },
+  },
+  {
+    name: 'remove_pdf_watermark',
+    description:
+      'Clean and remove watermarks (such as CamScanner, DRAFT, SAMPLE, light grey overlays, or vector watermark streams) from an attached or pipeline PDF.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        engine: {
+          type: Type.STRING,
+          description:
+            '"vector-layer" (strips vector/annotation watermark text cleanly without rasterizing) or "pixel-clean" (best for scanned/image PDFs). Defaults to "pixel-clean".',
+        },
+        watermarkKeywords: {
+          type: Type.STRING,
+          description: 'Optional comma-separated keywords to strip when using vector-layer mode.',
+        },
+        pageRangeExpr: {
+          type: Type.STRING,
+          description: 'Optional 1-based range like "1-5". Empty means all pages.',
+        },
+      },
+    },
+  },
+  {
+    name: 'scan_clean_pdf',
+    description:
+      'Auto-scan, crop excess borders/margins, clean shadows/watermarks, and enhance legibility of an attached or pipeline PDF.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        enhanceMode: {
+          type: Type.STRING,
+          description: '"magic-color" (default crisp enhanced color), "bw-document" (crisp black-and-white scan), "clean-only", or "none".',
+        },
+        cleanWatermarks: {
+          type: Type.BOOLEAN,
+          description: 'Whether to also lift light grey watermark/shadow artifacts. Defaults to true.',
+        },
+        pageRangeExpr: {
+          type: Type.STRING,
+          description: 'Optional 1-based page range. Empty means all pages.',
+        },
+      },
+    },
+  },
+  {
     name: 'crop_rotate_image',
     description:
       'Rotate (90/180/270 deg), flip horizontally or vertically, or center-crop an attached or pipeline image to an aspect ratio.',
@@ -619,6 +704,24 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         aspectRatio: {
           type: Type.STRING,
           description: 'Optional center-crop ratio: "original", "1:1", "4:5", "16:9", "4:3", or "3:2".',
+        },
+        format: {
+          type: Type.STRING,
+          description: '"png", "jpg", or "webp". Defaults to "png".',
+        },
+      },
+    },
+  },
+  {
+    name: 'create_image_grid',
+    description:
+      'Combine 2 or more attached/pipeline images into a Photo Grid Collage, Side-by-Side strip, Stacked strip, or ID Front/Back sheet.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        layout: {
+          type: Type.STRING,
+          description: '"id-sheet" (for ID front & back), "side-by-side", "stacked", "grid-2x2", or "grid-3x2".',
         },
         format: {
           type: Type.STRING,
@@ -674,7 +777,7 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         imageTool: {
           type: Type.STRING,
           description:
-            'Optional Image sub-tool ID when view is "image-tools" (e.g. "bg-remove", "bulk-bg-remove", "quality-enhance", "watermark-remove", "blur-redact", "grid-collage", "pdf-to-image", "resize", "convert", "crop", "compress", "filters").',
+            'Optional Image/Video sub-tool ID when view is "image-tools" (e.g. "bg-remove", "bulk-bg-remove", "quality-enhance", "photo-batch", "watermark-remove", "blur-redact", "grid-collage", "pdf-to-image", "resize", "convert", "crop", "compress", "filters", "video-watermark", "video-enhance", "video-trim", "video-compress").',
         },
       },
       required: ['view'],
@@ -756,7 +859,8 @@ function buildServerBackupResponse(body: ChatRequestBody): {
   if (/\b(letterhead|company\s+header|official\s+pad)\b/i.test(low)) {
     calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-letterhead' } });
   } else if (/\b(crop\s*&?\s*scan|auto[-\s]?scan|deskew|corner\s+detect)\b/i.test(low)) {
-    calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-scan-crop' } });
+    if (hasPdf) calls.push({ name: 'scan_clean_pdf', args: { enhanceMode: 'clean-color', cleanWatermarks: true } });
+    else calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-scan-crop' } });
   } else {
     if (hasWord && /\b(pdf|convert)\b/i.test(low)) calls.push({ name: 'word_to_pdf', args: { paperSize: 'a4' } });
     if (hasPpt && /\b(pdf|convert)\b/i.test(low)) calls.push({ name: 'ppt_to_pdf', args: { layout: 'slide-fit' } });
@@ -769,6 +873,15 @@ function buildServerBackupResponse(body: ChatRequestBody): {
     if (hasPdf && /\b(ppt|powerpoint|slides)\b/i.test(low)) calls.push({ name: 'pdf_to_ppt', args: { scale: 1.5 } });
     if (allFiles.filter((f) => f.extension === 'pdf').length >= 2 && /\b(merge|combine|join)\b/i.test(low)) {
       calls.push({ name: 'merge_pdfs', args: { outputName: 'merged_document' } });
+    }
+    if ((hasPdf || calls.some((c) => c.name.endsWith('_to_pdf'))) && /\b(remove\s+watermark|clean\s+watermark)\b/i.test(low)) {
+      calls.push({ name: 'remove_pdf_watermark', args: { engine: 'pixel-clean' } });
+    }
+    if ((hasPdf || calls.some((c) => c.name.endsWith('_to_pdf'))) && /\b(watermark|page\s+numbers?)\b/i.test(low) && !/\bremove\b/i.test(low)) {
+      calls.push({
+        name: 'watermark_pdf',
+        args: { watermarkText: /page\s+numbers?/i.test(low) ? '' : 'CONFIDENTIAL', showPageNumbers: /page\s+numbers?/i.test(low) },
+      });
     }
     if ((hasPdf || calls.some((c) => c.name.endsWith('_to_pdf'))) && /\b(stamp|confidential|approved|draft|urgent|verified)\b/i.test(low)) {
       const labelMatch = low.match(/\b(confidential|approved|draft|urgent|verified|final|copy|paid)\b/i);
@@ -809,7 +922,7 @@ function buildServerBackupResponse(body: ChatRequestBody): {
   if (allFiles.length > 0) {
     return {
       reply:
-        `I see **${allFiles.map((f) => f.name).join(', ')}** ready to go! Tell me what you want to run — for example: *"compress PDF"*, *"convert to Word"*, *"stamp APPROVED"*, *"remove background"*, *"enhance quality"*, or *"solve this sheet"* — or use the quick action chips below.`,
+        `I see **${allFiles.map((f) => f.name).join(', ')}** ready to go! Tell me what you want to run — for example: *"summarize this document"*, *"compress PDF"*, *"convert to Word"*, *"stamp APPROVED"*, *"remove background"*, *"enhance quality"*, or *"solve this sheet"* — or use the quick action chips below.`,
       functionCalls: [],
       modelUsed: 'paperlink-backup',
     };
@@ -817,10 +930,44 @@ function buildServerBackupResponse(body: ChatRequestBody): {
 
   return {
     reply:
-      'PaperLink Workspace Assistant is active! You can attach a PDF, Word, PowerPoint, Excel, or image file with **+** and tell me to **compress, merge, split, convert, stamp, remove background, enhance quality, or build a cover** — or ask me to open **Company Letterhead**, **Cover Studio**, **PDF Tools**, or **Image Studio**.',
+      'PaperLink Workspace Assistant is active! You can ask me any complex question, paste content to turn into a PDF, or attach a PDF, Word, PowerPoint, Excel, or image file with **+** to analyze, solve, convert, compress, watermark, remove background, enhance quality, or open tools.',
     functionCalls: [],
     modelUsed: 'paperlink-backup',
   };
+}
+
+function classifyComplexity(
+  userMessage: string,
+  attachedCount: number,
+  documentExcerptsCount: number,
+  inlineImagesCount: number
+): 'deep' | 'standard' | 'quick' {
+  const low = userMessage.toLowerCase();
+  const isGreeting =
+    attachedCount === 0 &&
+    documentExcerptsCount === 0 &&
+    inlineImagesCount === 0 &&
+    low.length < 48 &&
+    /^(hi|hello|hey|salam|assalam|yo|thanks|thank\s+you|ok|okay|help)[!.\s?]*$/i.test(low);
+  if (isGreeting) return 'quick';
+
+  const isMultiStep =
+    attachedCount > 1 ||
+    /\b(and\s+then|after\s+that|afterwards|first[, ]+then|finally|both|all\s+of\s+them|step\s+by\s+step|compare|contrast|architect|design|debug|optimize|refactor|derive|prove|analyze|summarize|audit|review|explain\s+in\s+detail|comprehensive|detailed|complete\s+guide|pros\s+and\s+cons|write\s+(?:a|an)\s+(?:full|complete|detailed|production))\b/i.test(
+      low
+    ) ||
+    (userMessage.match(/,/g) || []).length >= 2 ||
+    /```|\bfunction\b|\bclass\b|\bSELECT\b|\bimport\s+/i.test(userMessage);
+
+  if (
+    isMultiStep ||
+    documentExcerptsCount > 0 ||
+    inlineImagesCount > 0 ||
+    userMessage.length > 85
+  ) {
+    return 'deep';
+  }
+  return 'standard';
 }
 
 export async function executePaperLinkChat(
@@ -846,6 +993,9 @@ export async function executePaperLinkChat(
     const previousOutputsSummary = Array.isArray(body.previousOutputsSummary)
       ? body.previousOutputsSummary
       : [];
+    const documentExcerpts = Array.isArray(body.documentExcerpts)
+      ? body.documentExcerpts
+      : [];
     const inlineImages = Array.isArray(body.inlineImages) ? body.inlineImages : [];
 
     if (!userMessage && attachedSummary.length === 0) {
@@ -856,23 +1006,19 @@ export async function executePaperLinkChat(
     }
 
     const speedMode = body.speedMode === 'fast' ? 'fast' : 'balanced';
-    const isGenuineMultiStep =
-      attachedSummary.length > 1 ||
-      userMessage.length > 95 ||
-      /\b(and then|and also|after that|afterwards|first[, ]+then|finally|both|all of them|and\s+(?:compress|merge|stamp|rotate|protect|lock|encrypt|crop|resize|convert|remove))\b/i.test(
-        userMessage
-      ) ||
-      (userMessage.match(/,/g) || []).length >= 2;
+    const complexity = classifyComplexity(
+      userMessage,
+      attachedSummary.length,
+      documentExcerpts.length,
+      inlineImages.length
+    );
 
-    const primaryModel =
-      speedMode === 'fast' || !isGenuineMultiStep
-        ? 'gemini-3.1-flash-lite'
-        : 'gemini-4-hydrogen';
+    const hasUrlInPrompt = /https?:\/\/[^\s]+/i.test(userMessage);
 
     const formattedHistory: Content[] = Array.isArray(body.history)
       ? body.history
           .filter((h) => h && typeof h.text === 'string' && h.text.trim().length > 0)
-          .slice(-20)
+          .slice(-24)
           .map((h) => ({
             role: h.role === 'model' ? 'model' : 'user',
             parts: [{ text: h.text }],
@@ -892,6 +1038,18 @@ export async function executePaperLinkChat(
         .join('\n');
       contextLines.push(`[Attached Files Ready in Chat Composer:\n${fileList}]`);
     }
+    if (documentExcerpts.length > 0) {
+      const excerptsBlock = documentExcerpts
+        .slice(0, 4)
+        .map(
+          (doc, idx) =>
+            `--- File ${idx + 1}: "${doc.name}" (${doc.info}) ---\n${doc.excerpt.slice(0, 7500)}`
+        )
+        .join('\n\n');
+      contextLines.push(
+        `[Extracted Document Content (Use this to analyze, summarize, answer questions, audit, or extract data accurately):\n${excerptsBlock}\n]`
+      );
+    }
     if (previousOutputsSummary.length > 0) {
       const prevList = previousOutputsSummary
         .map(
@@ -906,11 +1064,12 @@ export async function executePaperLinkChat(
 
     const finalTextPrompt = [
       ...contextLines,
-      userMessage || 'Please tell me what PaperLink tools I can run on these attached file(s).',
+      userMessage ||
+        'Please analyze these attached file(s), summarize what is inside them, and recommend the best PaperLink actions I can run.',
     ].join('\n\n');
 
     const messageParts: Part[] = [{ text: finalTextPrompt }];
-    for (const img of inlineImages.slice(0, 3)) {
+    for (const img of inlineImages.slice(0, 4)) {
       if (img.base64Data && img.mimeType) {
         messageParts.push({
           inlineData: {
@@ -927,6 +1086,7 @@ export async function executePaperLinkChat(
       if (typeof err?.status === 'number') return err.status;
       if (typeof err?.code === 'number') return err.code;
       const msg = String(err?.message || '');
+      if (/\b400\b|INVALID_ARGUMENT/i.test(msg)) return 400;
       if (/\b503\b|UNAVAILABLE/i.test(msg)) return 503;
       if (/\b429\b|RESOURCE_EXHAUSTED/i.test(msg)) return 429;
       if (/\b504\b|DEADLINE_EXCEEDED/i.test(msg)) return 504;
@@ -968,39 +1128,127 @@ export async function executePaperLinkChat(
         );
       });
 
-    // Preserve gemini-4-hydrogen's stricter free-tier RPD quota by preferring gemini-3.1-flash-lite first
-    // unless multi-step planning is needed, and skip retrying any model whose daily quota is exhausted.
-    const candidateAttempts: Array<{ model: string; level: ThinkingLevel; timeoutMs: number }> =
-      primaryModel === 'gemini-4-hydrogen'
+    interface AttemptPlan {
+      model: string;
+      level: ThinkingLevel;
+      timeoutMs: number;
+      useSearch: boolean;
+      useUrlContext: boolean;
+    }
+
+    // Prioritize gemini-4-hydrogen with deep thinking in Smart mode, plus Google Search + URL Context grounding
+    // with resilient automatic fallback if a quota/transient/tool-combo issue happens.
+    const candidateAttempts: AttemptPlan[] =
+      speedMode === 'fast'
         ? [
-            { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 14000 },
-            { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.LOW, timeoutMs: 14000 },
-            { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 14000 },
+            {
+              model: 'gemini-3.1-flash-lite',
+              level: complexity === 'deep' ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW,
+              timeoutMs: 24000,
+              useSearch: complexity !== 'quick',
+              useUrlContext: hasUrlInPrompt,
+            },
+            {
+              model: 'gemini-3.1-flash-lite',
+              level: ThinkingLevel.LOW,
+              timeoutMs: 22000,
+              useSearch: false,
+              useUrlContext: false,
+            },
+            {
+              model: 'gemini-4-hydrogen',
+              level: ThinkingLevel.MEDIUM,
+              timeoutMs: 32000,
+              useSearch: complexity !== 'quick',
+              useUrlContext: false,
+            },
+          ]
+        : complexity === 'quick'
+        ? [
+            {
+              model: 'gemini-3.1-flash-lite',
+              level: ThinkingLevel.LOW,
+              timeoutMs: 18000,
+              useSearch: false,
+              useUrlContext: false,
+            },
+            {
+              model: 'gemini-4-hydrogen',
+              level: ThinkingLevel.LOW,
+              timeoutMs: 24000,
+              useSearch: false,
+              useUrlContext: false,
+            },
           ]
         : [
-            { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 12000 },
-            { model: 'gemini-3.1-flash-lite', level: ThinkingLevel.MINIMAL, timeoutMs: 13000 },
-            { model: 'gemini-4-hydrogen', level: ThinkingLevel.LOW, timeoutMs: 15000 },
+            {
+              model: 'gemini-4-hydrogen',
+              level:
+                complexity === 'deep'
+                  ? ('XHIGH' as ThinkingLevel)
+                  : ThinkingLevel.HIGH,
+              timeoutMs: 45000,
+              useSearch: true,
+              useUrlContext: hasUrlInPrompt,
+            },
+            {
+              model: 'gemini-4-hydrogen',
+              level: ThinkingLevel.HIGH,
+              timeoutMs: 38000,
+              useSearch: false,
+              useUrlContext: false,
+            },
+            {
+              model: 'gemini-3.1-flash-lite',
+              level: ThinkingLevel.HIGH,
+              timeoutMs: 30000,
+              useSearch: true,
+              useUrlContext: false,
+            },
+            {
+              model: 'gemini-3.1-flash-lite',
+              level: ThinkingLevel.MEDIUM,
+              timeoutMs: 24000,
+              useSearch: false,
+              useUrlContext: false,
+            },
           ];
 
     let response: Awaited<ReturnType<ReturnType<typeof ai.chats.create>['sendMessage']>> | null =
       null;
-    let activeModel = primaryModel;
+    let activeModel = candidateAttempts[0].model;
+    let activeThinkingLevel: string = String(candidateAttempts[0].level);
     let lastErr: unknown = null;
     const dailyExhaustedModels = new Set<string>();
+    const attemptDiagnostics: Array<Record<string, any>> = [];
 
     for (let idx = 0; idx < candidateAttempts.length; idx++) {
       const attempt = candidateAttempts[idx];
       if (dailyExhaustedModels.has(attempt.model)) {
         continue;
       }
+
+      const tools: Array<Record<string, any>> = [];
+      if (attempt.useSearch) tools.push({ googleSearch: {} });
+      if (attempt.useUrlContext) tools.push({ urlContext: {} });
+      tools.push({ functionDeclarations: PAPERLINK_TOOL_DECLARATIONS });
+
+      const hasServerBuiltInTools = attempt.useSearch || attempt.useUrlContext;
+
       try {
         const chat = ai.chats.create({
           model: attempt.model,
           history: formattedHistory,
           config: {
             systemInstruction: PAPERLINK_SYSTEM_INSTRUCTION,
-            tools: [{ functionDeclarations: PAPERLINK_TOOL_DECLARATIONS }],
+            tools,
+            ...(hasServerBuiltInTools
+              ? {
+                  toolConfig: {
+                    includeServerSideToolInvocations: true,
+                  },
+                }
+              : {}),
             thinkingConfig: {
               thinkingLevel: attempt.level,
             },
@@ -1013,10 +1261,19 @@ export async function executePaperLinkChat(
           attempt.model
         );
         activeModel = attempt.model;
+        activeThinkingLevel = String(attempt.level);
         lastErr = null;
         break;
       } catch (err: any) {
         lastErr = err;
+        attemptDiagnostics.push({
+          model: attempt.model,
+          level: attempt.level,
+          useSearch: attempt.useSearch,
+          useUrlContext: attempt.useUrlContext,
+          status: getErrorStatus(err),
+          message: String(err?.message || err).slice(0, 260),
+        });
         if (isFatalAuthError(err)) {
           throw err;
         }
@@ -1024,8 +1281,8 @@ export async function executePaperLinkChat(
           dailyExhaustedModels.add(attempt.model);
         }
         const status = getErrorStatus(err);
-        // Back off gently before retrying high-demand 503 or transient errors
-        const backoffMs = status === 503 ? 1100 + idx * 600 : 400;
+        // Immediate fallback without long sleep on 400 invalid tool/thinking argument
+        const backoffMs = status === 400 ? 60 : status === 503 ? 900 + idx * 450 : 350;
         if (idx < candidateAttempts.length - 1) {
           await sleep(backoffMs);
         }
@@ -1034,7 +1291,10 @@ export async function executePaperLinkChat(
 
     if (!response) {
       if (lastErr) {
-        console.warn('Gemini attempts exhausted, using server backup:', (lastErr as Error)?.message || lastErr);
+        console.warn(
+          'Gemini attempts exhausted, using server backup:',
+          (lastErr as Error)?.message || lastErr
+        );
       }
       return {
         status: 200,
@@ -1045,6 +1305,24 @@ export async function executePaperLinkChat(
     const functionCalls = response.functionCalls || [];
     const replyText = (response.text || '').trim();
 
+    // Extract Google Search grounding sources safely
+    const groundingChunks =
+      response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    const seenUris = new Set<string>();
+    const sources: GroundedSourceLink[] = [];
+    for (const chunk of groundingChunks) {
+      const uri = chunk?.web?.uri;
+      const title = chunk?.web?.title;
+      if (typeof uri === 'string' && /^https?:\/\//i.test(uri) && !seenUris.has(uri)) {
+        seenUris.add(uri);
+        sources.push({
+          title: typeof title === 'string' && title.trim() ? title.trim() : uri,
+          uri,
+        });
+        if (sources.length >= 6) break;
+      }
+    }
+
     return {
       status: 200,
       payload: {
@@ -1054,7 +1332,10 @@ export async function executePaperLinkChat(
           name: fc.name,
           args: fc.args || {},
         })),
+        sources,
         modelUsed: activeModel,
+        thinkingLevel: activeThinkingLevel,
+        ...(body.debug ? { attemptDiagnostics } : {}),
       },
     };
   } catch (err: any) {

@@ -23,6 +23,7 @@ import {
 
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 
 interface PdfProtectToolProps {
   onOpenInCoverStudio: (blob: Blob, fileName: string) => void;
@@ -103,6 +104,12 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
   // Unlock fields
   const [unlockPassword, setUnlockPassword] = useState('');
   const [unlockResult, setUnlockResult] = useState<PdfUnlockResult | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+
+  const markDirty = (key: string) => {
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
 
   const strength = measurePasswordStrength(userPassword);
 
@@ -207,6 +214,77 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
     }
   };
 
+  const handlePreviewField = async () => {
+    if (!onPreviewDocument) return;
+    onError(null);
+    if (!sourceFile) {
+      onError('Upload a PDF file first to preview your changes.');
+      return;
+    }
+    setIsPreviewingField(true);
+    try {
+      if (mode === 'lock') {
+        if (userPassword.length < 4) {
+          onError('Enter an open password of at least 4 characters to preview the protected PDF.');
+          return;
+        }
+        if (userPassword !== confirmPassword) {
+          onError('Passwords do not match. Confirm the exact same open password.');
+          return;
+        }
+        const res =
+          protectResult ||
+          (await protectPdfWithPassword(
+            sourceFile,
+            {
+              userPassword,
+              ownerPassword: ownerPassword.trim() || undefined,
+              algorithm,
+              permissions: {
+                printing: printingPerm === 'none' ? false : printingPerm,
+                modifying: allowModify,
+                copying: allowCopy,
+                annotating: allowAnnotate,
+                fillingForms: allowAnnotate,
+                contentAccessibility: true,
+                documentAssembly: allowModify,
+              },
+            },
+            (percent, status) => onProgress({ percent, status })
+          ));
+        setProtectResult(res);
+        onPreviewDocument({
+          title: res.fileName,
+          fileName: res.fileName,
+          blob: res.blob,
+          subtitle: `${res.algorithm} Protected PDF · ${res.pageCount} pages`,
+        });
+      } else {
+        if (!unlockPassword) {
+          onError('Enter the current PDF password first to preview the unlocked PDF.');
+          return;
+        }
+        const res =
+          unlockResult ||
+          (await unlockPdfWithPassword(sourceFile, unlockPassword, (percent, status) =>
+            onProgress({ percent, status })
+          ));
+        setUnlockResult(res);
+        onPreviewDocument({
+          title: res.fileName,
+          fileName: res.fileName,
+          blob: res.blob,
+          subtitle: `Unlocked PDF · ${res.pageCount} pages`,
+        });
+      }
+    } catch (err: any) {
+      onError(err?.message || 'Could not generate security preview.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* Left Configuration Form */}
@@ -222,37 +300,47 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('lock');
-                onError(null);
-              }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                mode === 'lock'
-                  ? 'bg-yellow-400 text-black'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-              }`}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Lock</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('unlock');
-                onError(null);
-              }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                mode === 'unlock'
-                  ? 'bg-yellow-400 text-black'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-              }`}
-            >
-              <Unlock className="w-3.5 h-3.5" />
-              <span>Unlock</span>
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields.protect_mode) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              title="Preview PDF security output"
+              onClick={() => void handlePreviewField()}
+            />
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  markDirty('protect_mode');
+                  setMode('lock');
+                  onError(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  mode === 'lock'
+                    ? 'bg-yellow-400 text-black'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                }`}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lock</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  markDirty('protect_mode');
+                  setMode('unlock');
+                  onError(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  mode === 'unlock'
+                    ? 'bg-yellow-400 text-black'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                }`}
+              >
+                <Unlock className="w-3.5 h-3.5" />
+                <span>Unlock</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -315,15 +403,27 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
           <form onSubmit={handleProtect} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div>
-                <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Open Password
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                    Open Password
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.protect_userPw) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview protected PDF"
+                    onClick={() => void handlePreviewField()}
+                  />
+                </div>
                 <div className="relative">
                   <input
                     type={showPasswords ? 'text' : 'password'}
                     required
                     value={userPassword}
-                    onChange={(e) => setUserPassword(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('protect_userPw');
+                      setProtectResult(null);
+                      setUserPassword(e.target.value);
+                    }}
                     placeholder="Enter password"
                     className="w-full pl-3 pr-9 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                   />
@@ -350,14 +450,26 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Confirm Password
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                    Confirm Password
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.protect_confirmPw) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview protected PDF"
+                    onClick={() => void handlePreviewField()}
+                  />
+                </div>
                 <input
                   type={showPasswords ? 'text' : 'password'}
                   required
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    markDirty('protect_confirmPw');
+                    setProtectResult(null);
+                    setConfirmPassword(e.target.value);
+                  }}
                   placeholder="Re-enter password"
                   className="w-full px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 />
@@ -366,25 +478,49 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div>
-                <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Owner Password (Optional)
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                    Owner Password (Optional)
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.protect_ownerPw) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview protected PDF"
+                    onClick={() => void handlePreviewField()}
+                  />
+                </div>
                 <input
                   type={showPasswords ? 'text' : 'password'}
                   value={ownerPassword}
-                  onChange={(e) => setOwnerPassword(e.target.value)}
+                  onChange={(e) => {
+                    markDirty('protect_ownerPw');
+                    setProtectResult(null);
+                    setOwnerPassword(e.target.value);
+                  }}
                   placeholder="Auto-generated if blank"
                   className="w-full px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Encryption Standard
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                    Encryption Standard
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.protect_algo) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview encryption output"
+                    onClick={() => void handlePreviewField()}
+                  />
+                </div>
                 <select
                   value={algorithm}
-                  onChange={(e) => setAlgorithm(e.target.value as PdfCipherAlgorithm)}
+                  onChange={(e) => {
+                    markDirty('protect_algo');
+                    setProtectResult(null);
+                    setAlgorithm(e.target.value as PdfCipherAlgorithm);
+                  }}
                   className="w-full px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 >
                   <option value="AES-256">AES-256 (Recommended)</option>
@@ -399,47 +535,93 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
                 <span className="font-bold text-zinc-800 dark:text-zinc-200">
                   Permissions
                 </span>
-                <select
-                  value={printingPerm}
-                  onChange={(e) =>
-                    setPrintingPerm(e.target.value as 'highResolution' | 'lowResolution' | 'none')
-                  }
-                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs"
-                >
-                  <option value="highResolution">Printing: High Res</option>
-                  <option value="lowResolution">Printing: Low Res</option>
-                  <option value="none">Printing: Blocked</option>
-                </select>
+                <div className="flex items-center gap-2">
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.protect_perms) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview permissions"
+                    onClick={() => void handlePreviewField()}
+                  />
+                  <select
+                    value={printingPerm}
+                    onChange={(e) => {
+                      markDirty('protect_perms');
+                      setProtectResult(null);
+                      setPrintingPerm(e.target.value as 'highResolution' | 'lowResolution' | 'none');
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs"
+                  >
+                    <option value="highResolution">Printing: High Res</option>
+                    <option value="lowResolution">Printing: Low Res</option>
+                    <option value="none">Printing: Blocked</option>
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300">
-                  <input
-                    type="checkbox"
-                    checked={allowCopy}
-                    onChange={(e) => setAllowCopy(e.target.checked)}
-                    className="accent-yellow-400 cursor-pointer"
+                <div className="flex items-center justify-between gap-1.5">
+                  <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={allowCopy}
+                      onChange={(e) => {
+                        markDirty('protect_copy');
+                        setProtectResult(null);
+                        setAllowCopy(e.target.checked);
+                      }}
+                      className="accent-yellow-400 cursor-pointer"
+                    />
+                    <span>Copy Text</span>
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.protect_copy) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview output"
+                    onClick={() => void handlePreviewField()}
                   />
-                  <span>Copy Text</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300">
-                  <input
-                    type="checkbox"
-                    checked={allowModify}
-                    onChange={(e) => setAllowModify(e.target.checked)}
-                    className="accent-yellow-400 cursor-pointer"
+                </div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={allowModify}
+                      onChange={(e) => {
+                        markDirty('protect_modify');
+                        setProtectResult(null);
+                        setAllowModify(e.target.checked);
+                      }}
+                      className="accent-yellow-400 cursor-pointer"
+                    />
+                    <span>Modify Pages</span>
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.protect_modify) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview output"
+                    onClick={() => void handlePreviewField()}
                   />
-                  <span>Modify Pages</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300">
-                  <input
-                    type="checkbox"
-                    checked={allowAnnotate}
-                    onChange={(e) => setAllowAnnotate(e.target.checked)}
-                    className="accent-yellow-400 cursor-pointer"
+                </div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={allowAnnotate}
+                      onChange={(e) => {
+                        markDirty('protect_annotate');
+                        setProtectResult(null);
+                        setAllowAnnotate(e.target.checked);
+                      }}
+                      className="accent-yellow-400 cursor-pointer"
+                    />
+                    <span>Comments</span>
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.protect_annotate) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview output"
+                    onClick={() => void handlePreviewField()}
                   />
-                  <span>Comments</span>
-                </label>
+                </div>
               </div>
             </div>
 
@@ -455,15 +637,27 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
         ) : (
           <form onSubmit={handleUnlock} className="space-y-3">
             <div className="text-xs">
-              <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Current PDF Password
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                  Current PDF Password
+                </label>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields.unlock_pw) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  title="Preview unlocked PDF"
+                  onClick={() => void handlePreviewField()}
+                />
+              </div>
               <div className="relative">
                 <input
                   type={showPasswords ? 'text' : 'password'}
                   required
                   value={unlockPassword}
-                  onChange={(e) => setUnlockPassword(e.target.value)}
+                  onChange={(e) => {
+                    markDirty('unlock_pw');
+                    setUnlockResult(null);
+                    setUnlockPassword(e.target.value);
+                  }}
                   placeholder="Enter password to remove encryption"
                   className="w-full pl-3 pr-9 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 />

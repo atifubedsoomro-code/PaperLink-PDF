@@ -123,6 +123,8 @@ export interface CoverData {
   bannerHeightPx?: number;
   font: FontStyle;
   paperSize: PaperSize;
+  /** Automatically adjusts text and logo placement/scaling based on theme & paper size to prevent overlap (default true) */
+  autoLayout?: boolean;
   qrPosition: QRPosition;
   qrSizePx?: number;
   qrCtaFontSize?: number;

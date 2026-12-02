@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { ClipingPapersLogo } from './ClipingPapersLogo';
 import { RobotProgressBar } from './RobotProgressBar';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   CoverData,
   CoverPictureSuggestion,
@@ -38,6 +39,8 @@ interface CoverSuggestionsCardProps {
   onApplySuggestion: (suggestion: CoverPictureSuggestion) => void;
   onClearBackground: () => void;
   onChangeOpacity: (opacity: number) => void;
+  onPreviewCover?: () => void;
+  isPreparingPreview?: boolean;
 }
 
 const ENGINE_OPTIONS: Array<{ id: CoverSuggestionEngine; label: string; hint: string }> = [
@@ -61,9 +64,14 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
   onApplySuggestion,
   onClearBackground,
   onChangeOpacity,
+  onPreviewCover,
+  isPreparingPreview = false,
 }) => {
   const [customPrompt, setCustomPrompt] = useState('');
   const [showPromptInput, setShowPromptInput] = useState(false);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
   const pollStartedAtRef = useRef<number>(Date.now());
   const pollActiveRef = useRef<boolean>(false);
 
@@ -191,6 +199,7 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
                 key={num}
                 type="button"
                 onClick={() => {
+                  markDirty('count');
                   setSuggestionCount(num);
                   onGenerate({ count: num });
                 }}
@@ -204,6 +213,14 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
               </button>
             ))}
           </div>
+
+          {onPreviewCover && (
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields.count)}
+              loading={isPreparingPreview}
+              onClick={onPreviewCover}
+            />
+          )}
 
           <button
             type="button"
@@ -245,6 +262,7 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
                 type="button"
                 title={opt.hint}
                 onClick={() => {
+                  markDirty('engine');
                   setEngine(opt.id);
                   onGenerate({ engine: opt.id, customPrompt });
                 }}
@@ -258,6 +276,13 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
               </button>
             );
           })}
+          {onPreviewCover && (
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields.engine)}
+              loading={isPreparingPreview}
+              onClick={onPreviewCover}
+            />
+          )}
         </div>
 
         <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -276,10 +301,20 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
           <input
             type="text"
             value={customPrompt}
-            onChange={(e) => setCustomPrompt(e.target.value)}
+            onChange={(e) => {
+              markDirty('prompt');
+              setCustomPrompt(e.target.value);
+            }}
             placeholder="Describe mood or scene (e.g. warm sandstone light, misty mountains)..."
             className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:border-yellow-400"
           />
+          {onPreviewCover && (
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields.prompt)}
+              loading={isPreparingPreview}
+              onClick={onPreviewCover}
+            />
+          )}
           <button
             type="submit"
             disabled={isLoading}
@@ -415,6 +450,7 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
                     type="button"
                     disabled={!item.imageDataUrl}
                     onClick={() => {
+                      markDirty('apply');
                       if (isApplied) {
                         onClearBackground();
                       } else {
@@ -456,13 +492,23 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
               max={85}
               step={5}
               value={Math.round(activeBgOpacity * 100)}
-              onChange={(e) => onChangeOpacity(Number(e.target.value) / 100)}
+              onChange={(e) => {
+                markDirty('opacity');
+                onChangeOpacity(Number(e.target.value) / 100);
+              }}
               aria-label="Cover background opacity"
               className="flex-1 accent-yellow-400 cursor-pointer"
             />
             <span className="text-xs font-mono text-zinc-600 dark:text-zinc-400 w-9 text-right tabular-nums">
               {Math.round(activeBgOpacity * 100)}%
             </span>
+            {onPreviewCover && (
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields.opacity || dirtyFields.apply)}
+                loading={isPreparingPreview}
+                onClick={onPreviewCover}
+              />
+            )}
           </div>
 
           <button

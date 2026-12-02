@@ -499,6 +499,285 @@ export function resolveEffectiveColors(coverData: CoverData, theme: CoverTheme) 
   };
 }
 
+export interface ResolvedAutoLayoutMetrics {
+  isAutoLayout: boolean;
+  allowOffsets: boolean;
+  geom: CoverTemplateGeometry;
+  bannerHeightPx?: number;
+  logoPosition: 'top-left' | 'top-center' | 'top-right' | 'qr-center';
+  logoScalePx: number;
+  titleFontSize: number;
+  subtitleFontSize: number;
+  summaryFontSize: number;
+  summaryLineHeight: number;
+  titleAreaWidthPct: number;
+  summaryAreaWidthPct: number;
+  metaFontSize: number;
+  metaAreaWidthPct: number;
+  headerMetaFontSize: number;
+  qrSizePx: number;
+  qrCtaFontSize: number;
+  signatureScalePx: number;
+  duplexSummaryTopMargin: number;
+}
+
+/**
+ * Resolves cover typography, widths, logo placement, banner heights, and QR/footer sizing.
+ * When Auto-Layout is active (coverData.autoLayout !== false), dynamically prevents overlaps
+ * across every template layout, US Letter / A4 paper height, logo, hero photo, and text density.
+ */
+export function resolveAutoLayoutCoverMetrics(
+  coverData: CoverData,
+  theme: CoverTheme,
+  paperH: number
+): ResolvedAutoLayoutMetrics {
+  const isAutoLayout = coverData.autoLayout !== false;
+  const rawLogoPx =
+    coverData.logoScalePx ??
+    (coverData.logoSize === 'large' ? 56 : coverData.logoSize === 'small' ? 32 : 40);
+  const rawQrSize = coverData.qrSizePx ?? 108;
+  const rawSigPx = coverData.signatureScalePx ?? 36;
+  const rawTitlePx = coverData.titleFontSize ?? 30;
+  const rawSubPx = coverData.subtitleFontSize ?? 14;
+  const rawSumPx = coverData.summaryFontSize ?? 12;
+  const rawSumLH = coverData.summaryLineHeight ?? 1.45;
+  const rawTitleWidthPct = coverData.titleAreaWidthPct ?? 100;
+  const rawSumWidthPct = coverData.summaryAreaWidthPct ?? 100;
+  const rawMetaPx = coverData.metaFontSize ?? 12;
+  const rawMetaWidthPct = coverData.metaAreaWidthPct ?? 100;
+  const rawHeaderPx = coverData.headerMetaFontSize ?? 11;
+  const rawQrCtaPx = coverData.qrCtaFontSize ?? 9;
+
+  if (!isAutoLayout) {
+    const geom = getTemplateGeometry(theme.layoutStyle, paperH, coverData);
+    return {
+      isAutoLayout: false,
+      allowOffsets: true,
+      geom,
+      bannerHeightPx: coverData.bannerHeightPx,
+      logoPosition: coverData.logoPosition || 'top-left',
+      logoScalePx: rawLogoPx,
+      titleFontSize: rawTitlePx,
+      subtitleFontSize: rawSubPx,
+      summaryFontSize: rawSumPx,
+      summaryLineHeight: rawSumLH,
+      titleAreaWidthPct: rawTitleWidthPct,
+      summaryAreaWidthPct: rawSumWidthPct,
+      metaFontSize: rawMetaPx,
+      metaAreaWidthPct: rawMetaWidthPct,
+      headerMetaFontSize: rawHeaderPx,
+      qrSizePx: rawQrSize,
+      qrCtaFontSize: rawQrCtaPx,
+      signatureScalePx: rawSigPx,
+      duplexSummaryTopMargin: 36,
+    };
+  }
+
+  const norm = normalizeLayoutStyle(theme.layoutStyle);
+  const isLetter = paperH < 670;
+
+  let bannerHeightPx = coverData.bannerHeightPx;
+  if (norm === 'executive-dossier') {
+    bannerHeightPx = isLetter ? 142 : 164;
+  } else if (norm === 'framed-hero-card') {
+    bannerHeightPx = isLetter ? 148 : 172;
+  } else if (norm === 'duplex-horizon') {
+    bannerHeightPx = Math.round(paperH * 0.4);
+  } else if (norm === 'obsidian-nocturne') {
+    bannerHeightPx = isLetter ? 102 : 114;
+  } else if (norm === 'terracotta-arch') {
+    bannerHeightPx = isLetter ? 122 : 138;
+  }
+
+  const geom = getTemplateGeometry(theme.layoutStyle, paperH, {
+    bannerHeightPx,
+    imageUrl: coverData.imageUrl,
+    backgroundImageUrl: coverData.backgroundImageUrl,
+  });
+
+  const contentW = Math.max(180, 500 - geom.padLeft - geom.padRight);
+  const includeQr = coverData.includeQr !== false;
+  const qrPos = coverData.qrPosition || 'bottom-right';
+  const hasLogo = Boolean(coverData.logoUrl) && coverData.logoPosition !== 'qr-center';
+
+  // Theme-aware logo placement and proportional height
+  let logoPosition: ResolvedAutoLayoutMetrics['logoPosition'] =
+    coverData.logoPosition || 'top-left';
+  if (hasLogo && geom.isCentered) {
+    logoPosition = 'top-center';
+  }
+  const maxAutoLogoH =
+    norm === 'monolith-split' || norm === 'duplex-horizon' || norm === 'crimson-ribbon'
+      ? 36
+      : isLetter
+      ? 42
+      : 48;
+  let logoScalePx = Math.min(rawLogoPx, maxAutoLogoH);
+
+  // Theme-aware column width framing
+  const titleAreaWidthPct =
+    norm === 'monolith-split'
+      ? 100
+      : geom.isCentered
+      ? Math.min(rawTitleWidthPct, 92)
+      : rawTitleWidthPct;
+  const summaryAreaWidthPct =
+    norm === 'monolith-split'
+      ? 100
+      : geom.isCentered
+      ? Math.min(rawSumWidthPct, 90)
+      : rawSumWidthPct;
+
+  // Footer collision prevention
+  let qrSizePx = rawQrSize;
+  if (includeQr) {
+    if (qrPos !== 'bottom-center') {
+      qrSizePx = Math.min(rawQrSize, Math.max(76, Math.floor(contentW * 0.27)));
+    } else {
+      qrSizePx = Math.min(rawQrSize, isLetter ? 88 : 98);
+    }
+  }
+  let signatureScalePx = Math.min(rawSigPx, isLetter ? 28 : 34);
+  const metaFontSize = Math.min(rawMetaPx, contentW < 320 ? 10.5 : isLetter ? 11.5 : 12);
+  const metaAreaWidthPct = includeQr && qrPos !== 'bottom-center' ? 100 : rawMetaWidthPct;
+  const headerMetaFontSize = Math.min(rawHeaderPx, contentW < 320 ? 10 : 11);
+  const qrCtaFontSize = Math.min(rawQrCtaPx, 9);
+
+  let titleFontSize =
+    coverData.titleFontSize !== undefined
+      ? Math.min(rawTitlePx, contentW < 320 ? 27 : 36)
+      : contentW < 320
+      ? 25
+      : isLetter
+      ? 27
+      : 30;
+  let subtitleFontSize = Math.min(rawSubPx, contentW < 320 ? 13 : 15);
+  let summaryFontSize = Math.min(rawSumPx, contentW < 320 ? 11.5 : 13);
+  let summaryLineHeight = Math.min(rawSumLH, 1.5);
+  let duplexSummaryTopMargin = 34;
+
+  const titleText = (coverData.title || '').trim() || 'Document Title';
+  const subText = (coverData.subtitle || '').trim();
+  const parsedSummary = parseSummaryLines(coverData.summary || '');
+  const hasHeaderMeta =
+    geom.showInlineHeaderMeta && Boolean(coverData.documentId || coverData.organization);
+
+  const estimateWrappedLines = (txt: string, boxW: number, fontSize: number, coeff = 0.56) => {
+    if (!txt) return 0;
+    const charsPerLine = Math.max(10, Math.floor(boxW / Math.max(5, fontSize * coeff)));
+    return txt
+      .split('\n')
+      .reduce((acc, part) => acc + Math.max(1, Math.ceil(part.trim().length / charsPerLine)), 0);
+  };
+
+  for (let step = 0; step < 7; step++) {
+    const titleBoxW = Math.max(120, contentW * (titleAreaWidthPct / 100));
+    const sumBoxW = Math.max(120, contentW * (summaryAreaWidthPct / 100));
+
+    const logoH = hasLogo ? logoScalePx + 18 : 0;
+    const headerMetaH = hasHeaderMeta ? headerMetaFontSize * 1.35 + 24 : 0;
+    const titleLines = estimateWrappedLines(titleText, titleBoxW, titleFontSize, 0.57);
+    const titleH = titleLines * titleFontSize * 1.2 + 12;
+    const subLines = subText ? estimateWrappedLines(subText, titleBoxW, subtitleFontSize, 0.53) : 0;
+    const subH = subLines > 0 ? subLines * subtitleFontSize * 1.35 + 10 : 0;
+    const accentH = 8;
+
+    let summaryRowsH = 0;
+    if (parsedSummary.length > 0) {
+      for (const row of parsedSummary) {
+        if (row.kind === 'blank') {
+          summaryRowsH += 9;
+        } else {
+          const indentPx = geom.isCentered ? 0 : row.indentLevel * 12;
+          const markerReserve = row.marker ? 16 : 0;
+          const lines = estimateWrappedLines(
+            row.text,
+            Math.max(80, sumBoxW - indentPx - markerReserve),
+            summaryFontSize,
+            0.52
+          );
+          summaryRowsH += lines * summaryFontSize * summaryLineHeight + 3;
+        }
+      }
+      summaryRowsH += 14;
+    }
+
+    const estFooterH = !includeQr
+      ? Math.max(
+          42,
+          (coverData.preparedBy ? 30 : 0) +
+            (coverData.date ? 26 : 0) +
+            (coverData.signatureUrl ? signatureScalePx + 24 : 0)
+        ) + 18
+      : qrPos === 'bottom-center'
+      ? (coverData.signatureUrl ? signatureScalePx + 24 : 0) +
+        qrSizePx +
+        62 +
+        (coverData.preparedBy || coverData.date ? 28 : 0)
+      : Math.max(
+          qrSizePx + 58,
+          (coverData.preparedBy ? 34 : 0) +
+            (coverData.date ? 30 : 0) +
+            (coverData.signatureUrl ? signatureScalePx + 28 : 0)
+        ) + 18;
+
+    if (norm === 'duplex-horizon') {
+      const upperBudget = (bannerHeightPx ?? Math.round(paperH * 0.4)) - geom.padTop - 16;
+      const upperUsed = logoH + headerMetaH + titleH + subH + accentH;
+      const lowerBudget = paperH - (bannerHeightPx ?? Math.round(paperH * 0.4)) - geom.padBottom - estFooterH - 22;
+      const lowerUsed = summaryRowsH + 22;
+
+      if (upperUsed <= upperBudget && lowerUsed <= lowerBudget) break;
+      if (upperUsed > upperBudget) {
+        titleFontSize = Math.max(18, titleFontSize - 2);
+        subtitleFontSize = Math.max(10.5, subtitleFontSize - 0.8);
+        logoScalePx = Math.max(26, logoScalePx - 4);
+      }
+      if (lowerUsed > lowerBudget) {
+        summaryFontSize = Math.max(9.5, summaryFontSize - 0.7);
+        summaryLineHeight = Math.max(1.24, Number((summaryLineHeight - 0.05).toFixed(2)));
+        duplexSummaryTopMargin = Math.max(24, duplexSummaryTopMargin - 4);
+        qrSizePx = Math.max(76, qrSizePx - 6);
+        signatureScalePx = Math.max(22, signatureScalePx - 2);
+      }
+    } else {
+      const midBudget = paperH - geom.padTop - geom.padBottom - estFooterH - 18;
+      const midUsed = logoH + headerMetaH + titleH + subH + accentH + summaryRowsH;
+      if (midUsed <= midBudget) break;
+
+      titleFontSize = Math.max(18, titleFontSize - 2);
+      subtitleFontSize = Math.max(10.5, subtitleFontSize - 0.8);
+      summaryFontSize = Math.max(9.5, summaryFontSize - 0.6);
+      summaryLineHeight = Math.max(1.24, Number((summaryLineHeight - 0.04).toFixed(2)));
+      logoScalePx = Math.max(26, logoScalePx - 3);
+      qrSizePx = Math.max(76, qrSizePx - 5);
+      signatureScalePx = Math.max(22, signatureScalePx - 2);
+    }
+  }
+
+  return {
+    isAutoLayout: true,
+    allowOffsets: false,
+    geom,
+    bannerHeightPx,
+    logoPosition,
+    logoScalePx,
+    titleFontSize,
+    subtitleFontSize,
+    summaryFontSize,
+    summaryLineHeight,
+    titleAreaWidthPct,
+    summaryAreaWidthPct,
+    metaFontSize,
+    metaAreaWidthPct,
+    headerMetaFontSize,
+    qrSizePx,
+    qrCtaFontSize,
+    signatureScalePx,
+    duplexSummaryTopMargin,
+  };
+}
+
 export function computeCoverRenderSignature(coverData: CoverData, theme: CoverTheme): string {
   const logoH =
     coverData.logoScalePx ??
@@ -510,6 +789,7 @@ export function computeCoverRenderSignature(coverData: CoverData, theme: CoverTh
     coverData.themeId,
     theme.layoutStyle,
     coverData.paperSize,
+    coverData.autoLayout !== false ? 'auto1' : 'auto0',
     coverData.font,
     coverData.primaryColor,
     coverData.accentColor,

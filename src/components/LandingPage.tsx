@@ -141,12 +141,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-[var(--pl-bg)] text-zinc-900 dark:text-zinc-100 transition-colors overflow-x-clip">
-        {/* 1. HERO + MARKETING VIDEO REEL */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10 lg:pt-8 lg:pb-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        {/* 1. HERO + INTERACTIVE IPHONE PROMO VIDEO */}
+        <section className="relative overflow-visible max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 lg:pt-5 lg:pb-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             {/* Left Entry Proposition */}
             <motion.div
-              className={`${isVideoExpanded ? 'lg:col-span-12' : 'lg:col-span-6'} flex flex-col justify-center`}
+              className={`${isVideoExpanded ? 'lg:col-span-6' : 'lg:col-span-7'} flex flex-col justify-center`}
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: EASE_OUT_QUINT }}
@@ -202,9 +202,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </motion.div>
 
-            {/* Right Compact Continuous Marketing Video Reel */}
+            {/* Right iPhone Video Mockup with Animated Blue Glow */}
             <motion.div
-              className={`${isVideoExpanded ? 'lg:col-span-12' : 'lg:col-span-6 lg:mt-1'}`}
+              className={`${isVideoExpanded ? 'lg:col-span-6' : 'lg:col-span-5'} relative overflow-visible flex justify-center lg:-mt-1`}
               initial={{ opacity: 0, y: 16, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.55, delay: 0.08, ease: EASE_OUT_QUINT }}

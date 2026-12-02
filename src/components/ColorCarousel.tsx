@@ -7,8 +7,9 @@ import {
   FontStyle,
   QRPosition,
 } from '../types';
-import { PRESET_IMAGES } from '../constants/themes';
+import { PRESET_IMAGES, COVER_THEMES } from '../constants/themes';
 import { CustomStampSection } from './CustomStampSection';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   Palette,
   Type,
@@ -31,6 +32,7 @@ import {
   Sparkles,
   Loader2,
   ChevronDown,
+  LayoutGrid,
 } from 'lucide-react';
 
 interface CompactAccordionProps {
@@ -239,6 +241,8 @@ interface ColorCarouselProps {
   hasUploadedDoc?: boolean;
   isAnalyzingDoc?: boolean;
   onAutoAnalyzeFromFile?: () => void;
+  onPreviewCover?: () => void;
+  isPreparingPreview?: boolean;
 }
 
 export const ColorCarousel: React.FC<ColorCarouselProps> = ({
@@ -258,6 +262,8 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
   hasUploadedDoc = false,
   isAnalyzingDoc = false,
   onAutoAnalyzeFromFile,
+  onPreviewCover,
+  isPreparingPreview = false,
 }) => {
   const [subTab, setSubTab] = useState<'details' | 'colors' | 'branding'>('details');
   const [newKitName, setNewKitName] = useState('');
@@ -270,11 +276,27 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
   const [openBackgroundArt, setOpenBackgroundArt] = useState(false);
   const [openPagesStamper, setOpenPagesStamper] = useState(false);
   const [openCustomStamps, setOpenCustomStamps] = useState(false);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
   const customLogoInputRef = useRef<HTMLInputElement>(null);
   const customBgInputRef = useRef<HTMLInputElement>(null);
   const includeQr = coverData.includeQr !== false;
+  const isAutoLayout = coverData.autoLayout !== false;
+  const activeTheme = COVER_THEMES.find((t) => t.id === coverData.themeId) || COVER_THEMES[0];
+
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+
+  const renderFieldPreview = (key: string, title = 'Preview cover with this change') => (
+    <FieldPreviewButton
+      visible={Boolean(dirtyFields[key]) && Boolean(onPreviewCover)}
+      loading={isPreparingPreview}
+      title={title}
+      onClick={() => onPreviewCover?.()}
+    />
+  );
 
   const applyPreset = (preset: ColorPreset) => {
+    markDirty('colorPreset');
     onChange({
       ...coverData,
       primaryColor: preset.primary,
@@ -284,7 +306,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
     });
   };
 
-  const updateField = <K extends keyof CoverData>(field: K, value: CoverData[K]) => {
+  const updateField = <K extends keyof CoverData>(
+    field: K,
+    value: CoverData[K],
+    dirtyKey?: string
+  ) => {
+    markDirty(dirtyKey || String(field));
     onChange({
       ...coverData,
       [field]: value,
@@ -357,6 +384,44 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
         </div>
       </div>
 
+      {/* Auto-Layout Engine Bar */}
+      <div className="px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/70 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-white">
+            <LayoutGrid className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />
+            <span>Auto-Layout Spacing</span>
+          </div>
+          <p className="text-[11px] text-zinc-600 dark:text-zinc-400 truncate mt-0.5">
+            {activeTheme.name} · {coverData.paperSize === 'letter' ? 'US Letter' : 'A4'} ·{' '}
+            {isAutoLayout ? 'Auto-prevents text & logo overlap' : 'Manual drag placement active'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {renderFieldPreview('autoLayout', 'Preview updated layout')}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isAutoLayout}
+            onClick={() => {
+              markDirty('autoLayout');
+              onChange({
+                ...coverData,
+                autoLayout: !isAutoLayout,
+                ...(isAutoLayout ? {} : { elementOffsets: undefined }),
+              });
+            }}
+            className={`px-3 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              isAutoLayout
+                ? 'border-yellow-400 bg-yellow-400 text-black'
+                : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-yellow-400'
+            }`}
+          >
+            {isAutoLayout ? 'Auto-Layout On' : 'Manual Mode'}
+          </button>
+        </div>
+      </div>
+
       {/* Brand Kit Quick Bar (Collapsed by default) */}
       {onSaveBrandKit && (
         <CompactAccordion
@@ -410,7 +475,10 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => onApplyBrandKit?.(kit)}
+                    onClick={() => {
+                      markDirty('brandKit');
+                      onApplyBrandKit?.(kit);
+                    }}
                     className="inline-flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-200 hover:text-amber-600 dark:hover:text-yellow-400 cursor-pointer"
                   >
                     <span
@@ -431,6 +499,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   )}
                 </div>
               ))}
+              {renderFieldPreview('brandKit')}
             </div>
           ) : (
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -444,10 +513,13 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
       {subTab === 'colors' && (
         <div className="space-y-3.5">
           <div className="space-y-2">
-            <span className="text-xs font-semibold text-amber-700 dark:text-yellow-400 flex items-center gap-1.5">
-              <Palette className="w-3.5 h-3.5" />
-              Color Presets
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-amber-700 dark:text-yellow-400 flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5" />
+                Color Presets
+              </span>
+              {renderFieldPreview('colorPreset')}
+            </div>
 
             <div className="flex items-center gap-2.5 overflow-x-auto pb-2 pt-1 scrollbar-none">
               {COLOR_PRESETS.map((preset) => {
@@ -503,23 +575,27 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
           </div>
 
           <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-zinc-900 dark:text-white">Custom Colors</span>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...coverData,
-                    titleColor: undefined,
-                    subtitleColor: undefined,
-                    textColor: undefined,
-                  })
-                }
-                className="text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-yellow-400 flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset defaults
-              </button>
+              <div className="flex items-center gap-2">
+                {renderFieldPreview('customColors')}
+                <button
+                  type="button"
+                  onClick={() => {
+                    markDirty('customColors');
+                    onChange({
+                      ...coverData,
+                      titleColor: undefined,
+                      subtitleColor: undefined,
+                      textColor: undefined,
+                    });
+                  }}
+                  className="text-[11px] text-zinc-600 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-yellow-400 flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset defaults
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
@@ -527,22 +603,22 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 {
                   label: 'Title',
                   value: coverData.titleColor || coverData.primaryColor,
-                  onPick: (val: string) => updateField('titleColor', val),
+                  onPick: (val: string) => updateField('titleColor', val, 'customColors'),
                 },
                 {
                   label: 'Accent',
                   value: coverData.accentColor,
-                  onPick: (val: string) => updateField('accentColor', val),
+                  onPick: (val: string) => updateField('accentColor', val, 'customColors'),
                 },
                 {
                   label: 'Subtitle',
                   value: coverData.subtitleColor || coverData.accentColor,
-                  onPick: (val: string) => updateField('subtitleColor', val),
+                  onPick: (val: string) => updateField('subtitleColor', val, 'customColors'),
                 },
                 {
                   label: 'Body',
                   value: coverData.textColor || '#334155',
-                  onPick: (val: string) => updateField('textColor', val),
+                  onPick: (val: string) => updateField('textColor', val, 'customColors'),
                 },
               ].map((c) => (
                 <div key={c.label}>
@@ -563,10 +639,13 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
-                <Type className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                Font Family
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+                  <Type className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
+                  Font Family
+                </label>
+                {renderFieldPreview('font')}
+              </div>
               <select
                 value={coverData.font}
                 onChange={(e) => updateField('font', e.target.value as FontStyle)}
@@ -581,9 +660,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1 block">
-                Paper Size
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Paper Size
+                </label>
+                {renderFieldPreview('paperSize')}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 {(['a4', 'letter'] as const).map((sz) => (
                   <button
@@ -619,14 +701,15 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    markDirty('titleFontSize');
                     onChange({
                       ...coverData,
                       titleFontSize: undefined,
                       subtitleFontSize: undefined,
                       summaryFontSize: undefined,
-                    })
-                  }
+                    });
+                  }}
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -637,11 +720,9 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                  <span>Title</span>
-                  <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                    {coverData.titleFontSize ?? 30}px
-                  </span>
+                <div className="flex items-center justify-between gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Title ({coverData.titleFontSize ?? 30}px)</span>
+                  {renderFieldPreview('titleFontSize')}
                 </div>
                 <input
                   type="range"
@@ -654,11 +735,9 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 />
               </div>
               <div>
-                <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                  <span>Subtitle</span>
-                  <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                    {coverData.subtitleFontSize ?? 14}px
-                  </span>
+                <div className="flex items-center justify-between gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Subtitle ({coverData.subtitleFontSize ?? 14}px)</span>
+                  {renderFieldPreview('subtitleFontSize')}
                 </div>
                 <input
                   type="range"
@@ -671,11 +750,9 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 />
               </div>
               <div>
-                <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                  <span>Body / Index</span>
-                  <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                    {coverData.summaryFontSize ?? 12}px
-                  </span>
+                <div className="flex items-center justify-between gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Body / Index ({coverData.summaryFontSize ?? 12}px)</span>
+                  {renderFieldPreview('summaryFontSize')}
                 </div>
                 <input
                   type="range"
@@ -699,7 +776,8 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             onToggle={() => setOpenPageBorder((prev) => !prev)}
           >
             {coverData.elementOffsets && Object.keys(coverData.elementOffsets).length > 0 && (
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2 items-center">
+                {renderFieldPreview('elementOffsets')}
                 <button
                   type="button"
                   onClick={() => updateField('elementOffsets', undefined)}
@@ -713,7 +791,10 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
               <div>
-                <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">Style</span>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Style</span>
+                  {renderFieldPreview('borderStyle')}
+                </div>
                 <select
                   value={coverData.borderStyle || 'none'}
                   onChange={(e) => updateField('borderStyle', e.target.value as CoverBorderStyle)}
@@ -729,9 +810,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               </div>
 
               <div>
-                <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">
-                  Thickness ({coverData.borderWidth ?? 2}px)
-                </span>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                    Thickness ({coverData.borderWidth ?? 2}px)
+                  </span>
+                  {renderFieldPreview('borderWidth')}
+                </div>
                 <input
                   type="range"
                   min={1}
@@ -744,7 +828,10 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               </div>
 
               <div>
-                <span className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">Color</span>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Color</span>
+                  {renderFieldPreview('borderColor')}
+                </div>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
@@ -775,64 +862,73 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                     : 'Auto-Extract Title & Summary'}
                 </span>
               </span>
-              <button
-                type="button"
-                disabled={isAnalyzingDoc}
-                onClick={onAutoAnalyzeFromFile}
-                className="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
-              >
-                {isAnalyzingDoc ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Sparkles className="w-3 h-3" />
-                )}
-                <span>{isAnalyzingDoc ? 'Analyzing...' : 'Auto-Fill from File'}</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {renderFieldPreview('autoFill')}
+                <button
+                  type="button"
+                  disabled={isAnalyzingDoc}
+                  onClick={() => {
+                    markDirty('autoFill');
+                    onAutoAnalyzeFromFile();
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  {isAnalyzingDoc ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3 h-3" />
+                  )}
+                  <span>{isAnalyzingDoc ? 'Analyzing...' : 'Auto-Fill from File'}</span>
+                </button>
+              </div>
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-1.5 mb-1">
                 <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                   Document Title
                 </label>
-                <div className="inline-flex items-center gap-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md p-0.5">
-                  <button
-                    type="button"
-                    title="Bold title"
-                    onClick={() => updateField('titleBold', coverData.titleBold === false ? true : false)}
-                    className={`p-1 rounded cursor-pointer ${
-                      coverData.titleBold !== false
-                        ? 'bg-yellow-400 text-black'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Bold className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Italic title"
-                    onClick={() => updateField('titleItalic', !coverData.titleItalic)}
-                    className={`p-1 rounded cursor-pointer ${
-                      coverData.titleItalic
-                        ? 'bg-yellow-400 text-black'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Italic className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Underline title"
-                    onClick={() => updateField('titleUnderline', !coverData.titleUnderline)}
-                    className={`p-1 rounded cursor-pointer ${
-                      coverData.titleUnderline
-                        ? 'bg-yellow-400 text-black'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Underline className="w-3 h-3" />
-                  </button>
+                <div className="flex items-center gap-1">
+                  {renderFieldPreview('title')}
+                  <div className="inline-flex items-center gap-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md p-0.5">
+                    <button
+                      type="button"
+                      title="Bold title"
+                      onClick={() => updateField('titleBold', coverData.titleBold === false ? true : false, 'title')}
+                      className={`p-1 rounded cursor-pointer ${
+                        coverData.titleBold !== false
+                          ? 'bg-yellow-400 text-black'
+                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Bold className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Italic title"
+                      onClick={() => updateField('titleItalic', !coverData.titleItalic, 'title')}
+                      className={`p-1 rounded cursor-pointer ${
+                        coverData.titleItalic
+                          ? 'bg-yellow-400 text-black'
+                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Italic className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Underline title"
+                      onClick={() => updateField('titleUnderline', !coverData.titleUnderline, 'title')}
+                      className={`p-1 rounded cursor-pointer ${
+                        coverData.titleUnderline
+                          ? 'bg-yellow-400 text-black'
+                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Underline className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
               </div>
               <input
@@ -845,47 +941,50 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-1.5 mb-1">
                 <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                   Subtitle
                 </label>
-                <div className="inline-flex items-center gap-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md p-0.5">
-                  <button
-                    type="button"
-                    title="Bold subtitle"
-                    onClick={() => updateField('subtitleBold', !coverData.subtitleBold)}
-                    className={`p-1 rounded cursor-pointer ${
-                      coverData.subtitleBold
-                        ? 'bg-yellow-400 text-black'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Bold className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Italic subtitle"
-                    onClick={() => updateField('subtitleItalic', !coverData.subtitleItalic)}
-                    className={`p-1 rounded cursor-pointer ${
-                      coverData.subtitleItalic
-                        ? 'bg-yellow-400 text-black'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Italic className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Underline subtitle"
-                    onClick={() => updateField('subtitleUnderline', !coverData.subtitleUnderline)}
-                    className={`p-1 rounded cursor-pointer ${
-                      coverData.subtitleUnderline
-                        ? 'bg-yellow-400 text-black'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <Underline className="w-3 h-3" />
-                  </button>
+                <div className="flex items-center gap-1">
+                  {renderFieldPreview('subtitle')}
+                  <div className="inline-flex items-center gap-0.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md p-0.5">
+                    <button
+                      type="button"
+                      title="Bold subtitle"
+                      onClick={() => updateField('subtitleBold', !coverData.subtitleBold, 'subtitle')}
+                      className={`p-1 rounded cursor-pointer ${
+                        coverData.subtitleBold
+                          ? 'bg-yellow-400 text-black'
+                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Bold className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Italic subtitle"
+                      onClick={() => updateField('subtitleItalic', !coverData.subtitleItalic, 'subtitle')}
+                      className={`p-1 rounded cursor-pointer ${
+                        coverData.subtitleItalic
+                          ? 'bg-yellow-400 text-black'
+                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Italic className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Underline subtitle"
+                      onClick={() => updateField('subtitleUnderline', !coverData.subtitleUnderline, 'subtitle')}
+                      className={`p-1 rounded cursor-pointer ${
+                        coverData.subtitleUnderline
+                          ? 'bg-yellow-400 text-black'
+                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Underline className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
               </div>
               <input
@@ -898,9 +997,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Prepared By
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Prepared By
+                </label>
+                {renderFieldPreview('preparedBy')}
+              </div>
               <input
                 type="text"
                 value={coverData.preparedBy}
@@ -911,9 +1013,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Organization
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Organization
+                </label>
+                {renderFieldPreview('organization')}
+              </div>
               <input
                 type="text"
                 value={coverData.organization}
@@ -924,9 +1029,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Document Ref
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Document Ref
+                </label>
+                {renderFieldPreview('documentId')}
+              </div>
               <input
                 type="text"
                 value={coverData.documentId}
@@ -937,9 +1045,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Date
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Date
+                </label>
+                {renderFieldPreview('date')}
+              </div>
               <input
                 type="text"
                 value={coverData.date}
@@ -955,6 +1066,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 Summary / Index
               </label>
               <div className="flex items-center gap-1.5">
+                {renderFieldPreview('summary')}
                 <button
                   type="button"
                   title="Insert bullet line"
@@ -972,7 +1084,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   <button
                     type="button"
                     title="Bold description"
-                    onClick={() => updateField('summaryBold', !coverData.summaryBold)}
+                    onClick={() => updateField('summaryBold', !coverData.summaryBold, 'summary')}
                     className={`p-1 rounded cursor-pointer ${
                       coverData.summaryBold
                         ? 'bg-yellow-400 text-black'
@@ -984,7 +1096,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   <button
                     type="button"
                     title="Italic description"
-                    onClick={() => updateField('summaryItalic', !coverData.summaryItalic)}
+                    onClick={() => updateField('summaryItalic', !coverData.summaryItalic, 'summary')}
                     className={`p-1 rounded cursor-pointer ${
                       coverData.summaryItalic
                         ? 'bg-yellow-400 text-black'
@@ -996,7 +1108,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   <button
                     type="button"
                     title="Underline description"
-                    onClick={() => updateField('summaryUnderline', !coverData.summaryUnderline)}
+                    onClick={() => updateField('summaryUnderline', !coverData.summaryUnderline, 'summary')}
                     className={`p-1 rounded cursor-pointer ${
                       coverData.summaryUnderline
                         ? 'bg-yellow-400 text-black'
@@ -1019,9 +1131,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
 
           {includeQr && (
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                QR Scan Caption
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  QR Scan Caption
+                </label>
+                {renderFieldPreview('qrCallToAction')}
+              </div>
               <input
                 type="text"
                 value={coverData.qrCallToAction}
@@ -1043,21 +1158,27 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             open={openFooterStamp}
             onToggle={() => setOpenFooterStamp((prev) => !prev)}
           >
-            <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={!!coverData.showSyncTimestamp}
-                onChange={(e) => updateField('showSyncTimestamp', e.target.checked)}
-                className="w-3.5 h-3.5 accent-yellow-400"
-              />
-              <span>Print sync timestamp</span>
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!!coverData.showSyncTimestamp}
+                  onChange={(e) => updateField('showSyncTimestamp', e.target.checked)}
+                  className="w-3.5 h-3.5 accent-yellow-400"
+                />
+                <span>Print sync timestamp</span>
+              </label>
+              {renderFieldPreview('showSyncTimestamp')}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div>
-                <label className="block text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                  Revision / Version
-                </label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                    Revision / Version
+                  </label>
+                  {renderFieldPreview('version')}
+                </div>
                 <input
                   type="text"
                   value={coverData.version || ''}
@@ -1067,9 +1188,12 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                  Validity / Expiry
-                </label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                    Validity / Expiry
+                  </label>
+                  {renderFieldPreview('expiryNote')}
+                </div>
                 <input
                   type="text"
                   value={coverData.expiryNote || ''}
@@ -1097,10 +1221,11 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 <p className="text-[11px] text-zinc-600 dark:text-zinc-400">Placed on header or inside the QR center</p>
               </div>
               <div className="flex items-center gap-2">
+                {renderFieldPreview('logo')}
                 {coverData.logoUrl && (
                   <button
                     type="button"
-                    onClick={() => updateField('logoUrl', undefined)}
+                    onClick={() => updateField('logoUrl', undefined, 'logo')}
                     className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                   >
                     Remove
@@ -1118,14 +1243,15 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   type="file"
                   accept="image/*"
                   onChange={(e) =>
-                    handleImageFile(e, (url) =>
+                    handleImageFile(e, (url) => {
+                      markDirty('logo');
                       onChange({
                         ...coverData,
                         logoUrl: url,
                         logoSize: coverData.logoSize || 'medium',
                         logoPosition: coverData.logoPosition || 'top-left',
-                      })
-                    )
+                      });
+                    })
                   }
                   className="hidden"
                 />
@@ -1135,7 +1261,10 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
             {coverData.logoUrl && (
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800 text-xs">
                 <div>
-                  <span className="text-zinc-600 dark:text-zinc-400 block mb-1">Logo Position</span>
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="text-zinc-600 dark:text-zinc-400">Logo Position</span>
+                    {renderFieldPreview('logoPosition')}
+                  </div>
                   <select
                     value={coverData.logoPosition || 'top-left'}
                     onChange={(e) => updateField('logoPosition', e.target.value as any)}
@@ -1148,7 +1277,10 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   </select>
                 </div>
                 <div>
-                  <span className="text-zinc-600 dark:text-zinc-400 block mb-1">Logo Size</span>
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="text-zinc-600 dark:text-zinc-400">Logo Size</span>
+                    {renderFieldPreview('logoSize')}
+                  </div>
                   <select
                     value={coverData.logoSize || 'medium'}
                     onChange={(e) => updateField('logoSize', e.target.value as any)}
@@ -1167,10 +1299,13 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
           {includeQr && (
             <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
               <div>
-                <label className="text-zinc-700 dark:text-zinc-300 font-semibold mb-1 flex items-center gap-1.5">
-                  <QrCode className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                  QR Placement
-                </label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-zinc-700 dark:text-zinc-300 font-semibold flex items-center gap-1.5">
+                    <QrCode className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
+                    QR Placement
+                  </label>
+                  {renderFieldPreview('qrPosition')}
+                </div>
                 <select
                   value={coverData.qrPosition}
                   onChange={(e) => updateField('qrPosition', e.target.value as QRPosition)}
@@ -1183,7 +1318,10 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               </div>
 
               <div>
-                <span className="text-zinc-600 dark:text-zinc-400 block mb-1">QR Foreground</span>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <span className="text-zinc-600 dark:text-zinc-400">QR Foreground</span>
+                  {renderFieldPreview('qrColor')}
+                </div>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
@@ -1195,7 +1333,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-end pb-1">
+              <div className="flex items-end justify-between gap-2 pb-1">
                 <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300">
                   <input
                     type="checkbox"
@@ -1205,6 +1343,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   />
                   <span>Logo inside QR</span>
                 </label>
+                {renderFieldPreview('showLogoInQR')}
               </div>
             </div>
           )}
@@ -1222,10 +1361,11 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 Place saved profile signature onto Page 1
               </span>
               <div className="flex items-center gap-2">
+                {renderFieldPreview('signature')}
                 {coverData.signatureUrl && (
                   <button
                     type="button"
-                    onClick={() => updateField('signatureUrl', undefined)}
+                    onClick={() => updateField('signatureUrl', undefined, 'signature')}
                     className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                   >
                     Remove
@@ -1234,13 +1374,14 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 {savedSignatureUrl ? (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      markDirty('signature');
                       onChange({
                         ...coverData,
                         signatureUrl: savedSignatureUrl,
                         signatureLabel: coverData.signatureLabel || savedProfileName || coverData.preparedBy || 'Signature',
-                      })
-                    }
+                      });
+                    }}
                     className="px-3 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer"
                   >
                     {coverData.signatureUrl ? 'Refresh Profile Sig' : 'Use Saved Signature'}
@@ -1266,10 +1407,11 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 <input
                   type="text"
                   value={coverData.signatureLabel || ''}
-                  onChange={(e) => updateField('signatureLabel', e.target.value)}
+                  onChange={(e) => updateField('signatureLabel', e.target.value, 'signatureLabel')}
                   placeholder="Signature label"
                   className="flex-1 px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-900 dark:text-white"
                 />
+                {renderFieldPreview('signatureLabel')}
               </div>
             )}
           </CompactAccordion>
@@ -1287,10 +1429,11 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 Overlay image or pick a theme photo
               </span>
               <div className="flex items-center gap-2">
+                {renderFieldPreview('backgroundImage')}
                 {coverData.backgroundImageUrl && (
                   <button
                     type="button"
-                    onClick={() => updateField('backgroundImageUrl', undefined)}
+                    onClick={() => updateField('backgroundImageUrl', undefined, 'backgroundImage')}
                     className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                   >
                     Remove
@@ -1308,13 +1451,14 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                   type="file"
                   accept="image/*"
                   onChange={(e) =>
-                    handleImageFile(e, (url) =>
+                    handleImageFile(e, (url) => {
+                      markDirty('backgroundImage');
                       onChange({
                         ...coverData,
                         backgroundImageUrl: url,
                         backgroundImageOpacity: coverData.backgroundImageOpacity ?? 0.35,
-                      })
-                    )
+                      });
+                    })
                   }
                   className="hidden"
                 />
@@ -1323,11 +1467,9 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
 
             {coverData.backgroundImageUrl && (
               <div className="space-y-1 pt-1 text-xs">
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
-                  <span>Opacity</span>
-                  <span className="font-mono text-amber-700 dark:text-yellow-400 tabular-nums">
-                    {Math.round((coverData.backgroundImageOpacity ?? 0.35) * 100)}%
-                  </span>
+                <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400">
+                  <span>Opacity ({Math.round((coverData.backgroundImageOpacity ?? 0.35) * 100)}%)</span>
+                  {renderFieldPreview('backgroundImageOpacity')}
                 </div>
                 <input
                   type="range"
@@ -1341,26 +1483,32 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-4 gap-2 pt-1">
-              {PRESET_IMAGES.map((img) => (
-                <button
-                  key={img.id}
-                  type="button"
-                  onClick={() => updateField('imageUrl', img.url)}
-                  className={`relative rounded-lg overflow-hidden h-10 border cursor-pointer ${
-                    coverData.imageUrl === img.url
-                      ? 'ring-2 ring-yellow-400 border-transparent'
-                      : 'border-zinc-200 dark:border-zinc-800'
-                  }`}
-                >
-                  <img
-                    src={img.url}
-                    alt={img.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Theme Photo Overlay</span>
+                {renderFieldPreview('imageUrl')}
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {PRESET_IMAGES.map((img) => (
+                  <button
+                    key={img.id}
+                    type="button"
+                    onClick={() => updateField('imageUrl', img.url)}
+                    className={`relative rounded-lg overflow-hidden h-10 border cursor-pointer ${
+                      coverData.imageUrl === img.url
+                        ? 'ring-2 ring-yellow-400 border-transparent'
+                        : 'border-zinc-200 dark:border-zinc-800'
+                    }`}
+                  >
+                    <img
+                      src={img.url}
+                      alt={img.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
             </div>
           </CompactAccordion>
 
@@ -1376,22 +1524,28 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
               <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
                 Apply to attached document pages
               </span>
-              <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300 shrink-0">
-                <input
-                  type="checkbox"
-                  checked={!!coverData.stampPageNumbers}
-                  onChange={(e) => updateField('stampPageNumbers', e.target.checked)}
-                  className="w-3.5 h-3.5 accent-yellow-400"
-                />
-                <span>Page numbers</span>
-              </label>
+              <div className="flex items-center gap-2 shrink-0">
+                {renderFieldPreview('stampPageNumbers')}
+                <label className="flex items-center gap-2 cursor-pointer text-zinc-700 dark:text-zinc-300 shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={!!coverData.stampPageNumbers}
+                    onChange={(e) => updateField('stampPageNumbers', e.target.checked)}
+                    className="w-3.5 h-3.5 accent-yellow-400"
+                  />
+                  <span>Page numbers</span>
+                </label>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div>
-                <label className="text-[11px] text-zinc-600 dark:text-zinc-400 block mb-1">
-                  Diagonal Watermark
-                </label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                    Diagonal Watermark
+                  </label>
+                  {renderFieldPreview('watermarkText')}
+                </div>
                 <input
                   type="text"
                   value={coverData.watermarkText || ''}
@@ -1403,11 +1557,9 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
 
               {coverData.watermarkText && (
                 <div>
-                  <div className="flex justify-between text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                    <span>Opacity</span>
-                    <span className="font-mono text-amber-700 dark:text-yellow-400 tabular-nums">
-                      {Math.round((coverData.watermarkOpacity ?? 0.14) * 100)}%
-                    </span>
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
+                    <span>Opacity ({Math.round((coverData.watermarkOpacity ?? 0.14) * 100)}%)</span>
+                    {renderFieldPreview('watermarkOpacity')}
                   </div>
                   <input
                     type="range"
@@ -1443,6 +1595,8 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                 onSaveStampPreset={onSaveStampPreset}
                 onDeleteStampPreset={onDeleteStampPreset}
                 userEmail={userEmail}
+                onPreviewCover={onPreviewCover}
+                isPreparingPreview={isPreparingPreview}
               />
             </CompactAccordion>
           )}

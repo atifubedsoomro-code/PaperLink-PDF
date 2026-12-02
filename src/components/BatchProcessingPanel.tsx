@@ -331,7 +331,7 @@ export const BatchProcessingPanel: React.FC<BatchProcessingPanelProps> = ({
               <button
                 type="button"
                 onClick={handleApplyThemeToAll}
-                className="px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-yellow-400 border border-zinc-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3.5 py-2 bg-slate-900 dark:bg-zinc-900 hover:bg-slate-800 dark:hover:bg-zinc-800 text-sky-200 dark:text-yellow-400 border border-slate-700 dark:border-zinc-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 Apply Studio Theme
               </button>
@@ -370,7 +370,7 @@ export const BatchProcessingPanel: React.FC<BatchProcessingPanelProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-zinc-900 hover:border-yellow-400 text-yellow-300 border border-zinc-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 dark:bg-zinc-900 hover:bg-slate-800 dark:hover:bg-zinc-800 hover:border-yellow-400 text-sky-200 dark:text-yellow-300 border border-slate-700 dark:border-zinc-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Add Files</span>

@@ -65,6 +65,7 @@ import { triggerRobotToast } from '../services/robotToast';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { RobotProgressBar } from './RobotProgressBar';
+import { FieldPreviewButton } from './FieldPreviewButton';
 
 type InspectorTab = 'presets' | 'adjust' | 'effects' | 'marks' | 'export';
 
@@ -239,6 +240,12 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportFailedFiles, setExportFailedFiles] = useState<string[]>([]);
   const cancelExportRef = useRef(false);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+
+  const markDirty = useCallback((key: string) => {
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  }, []);
 
   // Look thumbnail canvases
   const lookThumbCanvasRefs = useRef<Record<string, HTMLCanvasElement | null>>({});
@@ -981,14 +988,19 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
 
   const handlePreviewCurrentPhoto = async () => {
     if (!onPreviewDocument) return;
-    const res = await renderCurrentToBlob();
-    if (!res) return;
-    onPreviewDocument({
-      title: res.fileName,
-      fileName: res.fileName,
-      blob: res.blob,
-      subtitle: 'Photo Batch Studio Output',
-    });
+    setIsPreviewingField(true);
+    try {
+      const res = await renderCurrentToBlob();
+      if (!res) return;
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: 'Photo Batch Studio Output',
+      });
+    } finally {
+      setIsPreviewingField(false);
+    }
   };
 
   // Full Batch ZIP Export
@@ -1170,20 +1182,34 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
     step: number,
     unit: string,
     onChange: (val: number) => void,
-    resetVal = 0
+    resetVal = 0,
+    fieldKey?: string
   ) => (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-xs gap-2">
         <span className="font-medium text-zinc-700 dark:text-zinc-300">{label}</span>
-        <button
-          type="button"
-          onClick={() => onChange(resetVal)}
-          title="Click to reset slider"
-          className="font-mono text-[11px] font-bold text-zinc-600 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-yellow-400 tabular-nums cursor-pointer"
-        >
-          {Math.round(value * 10) / 10}
-          {unit}
-        </button>
+        <div className="flex items-center gap-1.5">
+          {fieldKey && (
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields[fieldKey]) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              title={`Preview ${label} change`}
+              onClick={() => void handlePreviewCurrentPhoto()}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (fieldKey) markDirty(fieldKey);
+              onChange(resetVal);
+            }}
+            title="Click to reset slider"
+            className="font-mono text-[11px] font-bold text-zinc-600 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-yellow-400 tabular-nums cursor-pointer"
+          >
+            {Math.round(value * 10) / 10}
+            {unit}
+          </button>
+        </div>
       </div>
       <input
         type="range"
@@ -1191,13 +1217,17 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
         max={max}
         step={step}
         value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => {
+          if (fieldKey) markDirty(fieldKey);
+          onChange(Number(e.target.value));
+        }}
         className="w-full accent-yellow-400 cursor-pointer"
       />
     </div>
   );
 
   const setAdjustField = (key: keyof PhotoBatchAdjustConfig, value: number) => {
+    markDirty(`adj_${key}`);
     updateSetup((prev) => ({
       ...prev,
       adjust: { ...prev.adjust, [key]: value },
@@ -1824,9 +1854,17 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                     <h3 className="text-xs font-bold text-zinc-900 dark:text-white">
                       Built-in Curated Looks ({filteredLooks.length})
                     </h3>
-                    <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
-                      {setup.filter.intensity}% strength
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.look_preset) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview selected look"
+                        onClick={() => void handlePreviewCurrentPhoto()}
+                      />
+                      <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
+                        {setup.filter.intensity}% strength
+                      </span>
+                    </div>
                   </div>
 
                   {/* Style Filter Tabs: All / Professional / Minimalist / Creative */}
@@ -1869,6 +1907,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                           type="button"
                           onClick={() => {
                             setAppliedPresetId(null);
+                            markDirty('look_preset');
                             updateSetup((prev) => ({
                               ...prev,
                               filter: { ...prev.filter, preset: look.id },
@@ -1913,7 +1952,8 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                         ...prev,
                         filter: { ...prev.filter, intensity: val },
                       })),
-                    100
+                    100,
+                    'look_intensity'
                   )}
                 </div>
               </div>
@@ -1956,19 +1996,19 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                     Light &amp; Exposure
                   </p>
                   {renderSlider('Exposure', setup.adjust.exposure, -100, 100, 1, '', (v) =>
-                    setAdjustField('exposure', v)
+                    setAdjustField('exposure', v), 0, 'adj_exposure'
                   )}
                   {renderSlider('Brightness', setup.adjust.brightness, -100, 100, 1, '', (v) =>
-                    setAdjustField('brightness', v)
+                    setAdjustField('brightness', v), 0, 'adj_brightness'
                   )}
                   {renderSlider('Contrast', setup.adjust.contrast, -100, 100, 1, '', (v) =>
-                    setAdjustField('contrast', v)
+                    setAdjustField('contrast', v), 0, 'adj_contrast'
                   )}
                   {renderSlider('Highlights', setup.adjust.highlights, -100, 100, 1, '', (v) =>
-                    setAdjustField('highlights', v)
+                    setAdjustField('highlights', v), 0, 'adj_highlights'
                   )}
                   {renderSlider('Shadows', setup.adjust.shadows, -100, 100, 1, '', (v) =>
-                    setAdjustField('shadows', v)
+                    setAdjustField('shadows', v), 0, 'adj_shadows'
                   )}
                 </div>
 
@@ -1977,31 +2017,31 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                     Color &amp; Detail
                   </p>
                   {renderSlider('Vibrance', setup.adjust.vibrance, -100, 100, 1, '', (v) =>
-                    setAdjustField('vibrance', v)
+                    setAdjustField('vibrance', v), 0, 'adj_vibrance'
                   )}
                   {renderSlider('Saturation', setup.adjust.saturation, -100, 100, 1, '', (v) =>
-                    setAdjustField('saturation', v)
+                    setAdjustField('saturation', v), 0, 'adj_saturation'
                   )}
                   {renderSlider('Warmth', setup.adjust.temperature, -100, 100, 1, '', (v) =>
-                    setAdjustField('temperature', v)
+                    setAdjustField('temperature', v), 0, 'adj_temperature'
                   )}
                   {renderSlider('Tint', setup.adjust.tint, -100, 100, 1, '', (v) =>
-                    setAdjustField('tint', v)
+                    setAdjustField('tint', v), 0, 'adj_tint'
                   )}
                   {renderSlider('Clarity', setup.adjust.clarity, 0, 100, 1, '', (v) =>
-                    setAdjustField('clarity', v)
+                    setAdjustField('clarity', v), 0, 'adj_clarity'
                   )}
                   {renderSlider('Sharpen', setup.adjust.sharpen, 0, 100, 1, '', (v) =>
-                    setAdjustField('sharpen', v)
+                    setAdjustField('sharpen', v), 0, 'adj_sharpen'
                   )}
                   {renderSlider('Matte Fade', setup.adjust.fade, 0, 100, 1, '', (v) =>
-                    setAdjustField('fade', v)
+                    setAdjustField('fade', v), 0, 'adj_fade'
                   )}
                   {renderSlider('Black & White', setup.adjust.grayscale, 0, 100, 1, '%', (v) =>
-                    setAdjustField('grayscale', v)
+                    setAdjustField('grayscale', v), 0, 'adj_grayscale'
                   )}
                   {renderSlider('Sepia', setup.adjust.sepia, 0, 100, 1, '%', (v) =>
-                    setAdjustField('sepia', v)
+                    setAdjustField('sepia', v), 0, 'adj_sepia'
                   )}
                 </div>
               </div>
@@ -2014,22 +2054,31 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
               <div className="space-y-3.5">
                 {/* Vignette */}
                 <div className="space-y-3">
-                  <label className="flex items-center justify-between cursor-pointer">
-                    <span className="text-xs font-bold text-zinc-900 dark:text-white">
-                      Lens Vignette
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={setup.vignette.on}
-                      onChange={(e) =>
-                        updateSetup((prev) => ({
-                          ...prev,
-                          vignette: { ...prev.vignette, on: e.target.checked },
-                        }))
-                      }
-                      className="accent-yellow-400"
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer flex-1">
+                      <input
+                        type="checkbox"
+                        checked={setup.vignette.on}
+                        onChange={(e) => {
+                          markDirty('eff_vignette_on');
+                          updateSetup((prev) => ({
+                            ...prev,
+                            vignette: { ...prev.vignette, on: e.target.checked },
+                          }));
+                        }}
+                        className="accent-yellow-400"
+                      />
+                      <span className="text-xs font-bold text-zinc-900 dark:text-white">
+                        Lens Vignette
+                      </span>
+                    </label>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields.eff_vignette_on) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      title="Preview vignette change"
+                      onClick={() => void handlePreviewCurrentPhoto()}
                     />
-                  </label>
+                  </div>
 
                   <div className="flex flex-wrap gap-1.5">
                     {(Object.keys(VIGNETTE_PROFILES) as Array<keyof typeof VIGNETTE_PROFILES>).map(
@@ -2037,12 +2086,13 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                         <button
                           key={key}
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            markDirty('eff_vignette_on');
                             updateSetup((prev) => ({
                               ...prev,
                               vignette: { ...prev.vignette, ...VIGNETTE_PROFILES[key], on: true },
-                            }))
-                          }
+                            }));
+                          }}
                           className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:border-yellow-400 text-[11px] font-semibold capitalize text-zinc-700 dark:text-zinc-300 cursor-pointer"
                         >
                           {key}
@@ -2057,41 +2107,50 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                         updateSetup((prev) => ({
                           ...prev,
                           vignette: { ...prev.vignette, strength: v },
-                        }))
+                        })), 0, 'eff_vig_strength'
                       )}
                       {renderSlider('Size', setup.vignette.size, 0, 100, 1, '%', (v) =>
                         updateSetup((prev) => ({
                           ...prev,
                           vignette: { ...prev.vignette, size: v },
-                        }))
+                        })), 50, 'eff_vig_size'
                       )}
                       {renderSlider('Feather', setup.vignette.feather, 0, 100, 1, '%', (v) =>
                         updateSetup((prev) => ({
                           ...prev,
                           vignette: { ...prev.vignette, feather: v },
-                        }))
+                        })), 60, 'eff_vig_feather'
                       )}
                       {renderSlider('Roundness', setup.vignette.roundness, 0, 100, 1, '%', (v) =>
                         updateSetup((prev) => ({
                           ...prev,
                           vignette: { ...prev.vignette, roundness: v },
-                        }))
+                        })), 50, 'eff_vig_round'
                       )}
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center justify-between text-xs gap-2">
                         <span className="font-medium text-zinc-700 dark:text-zinc-300">
                           Vignette Color
                         </span>
-                        <input
-                          type="color"
-                          value={setup.vignette.color}
-                          onChange={(e) =>
-                            updateSetup((prev) => ({
-                              ...prev,
-                              vignette: { ...prev.vignette, color: e.target.value },
-                            }))
-                          }
-                          className="w-8 h-6 rounded border border-zinc-300 dark:border-zinc-700 cursor-pointer bg-transparent"
-                        />
+                        <div className="flex items-center gap-2">
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.eff_vig_color) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview vignette color"
+                            onClick={() => void handlePreviewCurrentPhoto()}
+                          />
+                          <input
+                            type="color"
+                            value={setup.vignette.color}
+                            onChange={(e) => {
+                              markDirty('eff_vig_color');
+                              updateSetup((prev) => ({
+                                ...prev,
+                                vignette: { ...prev.vignette, color: e.target.value },
+                              }));
+                            }}
+                            className="w-8 h-6 rounded border border-zinc-300 dark:border-zinc-700 cursor-pointer bg-transparent"
+                          />
+                        </div>
                       </div>
                     </div>
                   )}
@@ -2101,29 +2160,38 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                 <div className="space-y-3 pt-3 border-t border-zinc-200 dark:border-zinc-800">
                   <p className="text-xs font-bold text-zinc-900 dark:text-white">Texture</p>
                   {renderSlider('Film Grain', setup.grain.amount, 0, 100, 1, '', (v) =>
-                    updateSetup((prev) => ({ ...prev, grain: { amount: v } }))
+                    updateSetup((prev) => ({ ...prev, grain: { amount: v } })), 0, 'eff_grain'
                   )}
                 </div>
 
                 {/* Framing & Mat Border */}
                 <div className="space-y-3 pt-3 border-t border-zinc-200 dark:border-zinc-800">
-                  <label className="flex items-center justify-between cursor-pointer">
-                    <span className="text-xs font-bold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
-                      <Frame className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                      <span>Gallery Border &amp; Mat Frame</span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={setup.frame.enabled}
-                      onChange={(e) =>
-                        updateSetup((prev) => ({
-                          ...prev,
-                          frame: { ...prev.frame, enabled: e.target.checked },
-                        }))
-                      }
-                      className="accent-yellow-400"
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer flex-1">
+                      <input
+                        type="checkbox"
+                        checked={setup.frame.enabled}
+                        onChange={(e) => {
+                          markDirty('eff_frame_on');
+                          updateSetup((prev) => ({
+                            ...prev,
+                            frame: { ...prev.frame, enabled: e.target.checked },
+                          }));
+                        }}
+                        className="accent-yellow-400"
+                      />
+                      <span className="text-xs font-bold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
+                        <Frame className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
+                        <span>Gallery Border &amp; Mat Frame</span>
+                      </span>
+                    </label>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields.eff_frame_on) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      title="Preview gallery frame"
+                      onClick={() => void handlePreviewCurrentPhoto()}
                     />
-                  </label>
+                  </div>
 
                   {setup.frame.enabled && (
                     <div className="space-y-3">
@@ -2131,30 +2199,39 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                         updateSetup((prev) => ({
                           ...prev,
                           frame: { ...prev.frame, thickness: v },
-                        }))
+                        })), 3, 'eff_frame_thick'
                       )}
                       {renderSlider('Corner Radius', setup.frame.radius, 0, 16, 0.5, '%', (v) =>
                         updateSetup((prev) => ({
                           ...prev,
                           frame: { ...prev.frame, radius: v },
-                        }))
+                        })), 0, 'eff_frame_rad'
                       )}
 
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                          Frame Color
-                        </span>
+                      <div className="flex items-center justify-between text-xs gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                            Frame Color
+                          </span>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.eff_frame_color) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview frame color"
+                            onClick={() => void handlePreviewCurrentPhoto()}
+                          />
+                        </div>
                         <div className="flex items-center gap-1.5">
                           {['#ffffff', '#f4f4f5', '#0f172a', '#000000'].map((swatch) => (
                             <button
                               key={swatch}
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                markDirty('eff_frame_color');
                                 updateSetup((prev) => ({
                                   ...prev,
                                   frame: { ...prev.frame, color: swatch },
-                                }))
-                              }
+                                }));
+                              }}
                               style={{ backgroundColor: swatch }}
                               aria-label={`Set frame color ${swatch}`}
                               className={`w-5 h-5 rounded border cursor-pointer ${
@@ -2167,31 +2244,41 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                           <input
                             type="color"
                             value={setup.frame.color}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              markDirty('eff_frame_color');
                               updateSetup((prev) => ({
                                 ...prev,
                                 frame: { ...prev.frame, color: e.target.value },
-                              }))
-                            }
+                              }));
+                            }}
                             className="w-7 h-5 rounded border border-zinc-300 dark:border-zinc-700 cursor-pointer"
                           />
                         </div>
                       </div>
 
-                      <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={setup.frame.innerStroke}
-                          onChange={(e) =>
-                            updateSetup((prev) => ({
-                              ...prev,
-                              frame: { ...prev.frame, innerStroke: e.target.checked },
-                            }))
-                          }
-                          className="accent-yellow-400"
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={setup.frame.innerStroke}
+                            onChange={(e) => {
+                              markDirty('eff_frame_stroke');
+                              updateSetup((prev) => ({
+                                ...prev,
+                                frame: { ...prev.frame, innerStroke: e.target.checked },
+                              }));
+                            }}
+                            className="accent-yellow-400"
+                          />
+                          <span>Subtle inner hairline border</span>
+                        </label>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields.eff_frame_stroke) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          title="Preview inner hairline border"
+                          onClick={() => void handlePreviewCurrentPhoto()}
                         />
-                        <span>Subtle inner hairline border</span>
-                      </label>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2305,35 +2392,65 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                               {m.type === 'text' ? (
                                 <>
                                   <div>
-                                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                                      Watermark Text (supports {'{index}'}, {'{total}'}, {'{name}'})
-                                    </label>
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                                        Watermark Text (supports {'{index}'}, {'{total}'}, {'{name}'})
+                                      </label>
+                                      <FieldPreviewButton
+                                        visible={Boolean(dirtyFields[`mark_${m.id}_text`]) && Boolean(onPreviewDocument)}
+                                        loading={isPreviewingField}
+                                        title="Preview watermark text"
+                                        onClick={() => void handlePreviewCurrentPhoto()}
+                                      />
+                                    </div>
                                     <input
                                       type="text"
                                       value={m.text}
-                                      onChange={(e) => updateMark(m.id, { text: e.target.value })}
+                                      onChange={(e) => {
+                                        markDirty(`mark_${m.id}_text`);
+                                        updateMark(m.id, { text: e.target.value });
+                                      }}
                                       className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 rounded-lg border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white"
                                     />
                                   </div>
-                                  <div className="grid grid-cols-3 gap-2">
-                                    <select
-                                      value={m.font}
-                                      onChange={(e) => updateMark(m.id, { font: e.target.value })}
-                                      className="col-span-2 px-2 py-1.5 text-xs bg-white dark:bg-zinc-900 rounded-lg border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white"
-                                    >
-                                      {MARK_FONT_OPTIONS.map((f) => (
-                                        <option key={f} value={f}>
-                                          {f}
-                                        </option>
-                                      ))}
-                                    </select>
-                                    <input
-                                      type="color"
-                                      value={m.color}
-                                      onChange={(e) => updateMark(m.id, { color: e.target.value })}
-                                      aria-label="Watermark color"
-                                      className="w-full h-8 rounded-lg border border-zinc-300 dark:border-zinc-700 cursor-pointer"
-                                    />
+                                  <div className="space-y-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                                        Font &amp; Color
+                                      </span>
+                                      <FieldPreviewButton
+                                        visible={Boolean(dirtyFields[`mark_${m.id}_style`]) && Boolean(onPreviewDocument)}
+                                        loading={isPreviewingField}
+                                        title="Preview watermark style"
+                                        onClick={() => void handlePreviewCurrentPhoto()}
+                                      />
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                      <select
+                                        value={m.font}
+                                        onChange={(e) => {
+                                          markDirty(`mark_${m.id}_style`);
+                                          updateMark(m.id, { font: e.target.value });
+                                        }}
+                                        className="col-span-2 px-2 py-1.5 text-xs bg-white dark:bg-zinc-900 rounded-lg border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white"
+                                      >
+                                        {MARK_FONT_OPTIONS.map((f) => (
+                                          <option key={f} value={f}>
+                                            {f}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <input
+                                        type="color"
+                                        value={m.color}
+                                        onChange={(e) => {
+                                          markDirty(`mark_${m.id}_style`);
+                                          updateMark(m.id, { color: e.target.value });
+                                        }}
+                                        aria-label="Watermark color"
+                                        className="w-full h-8 rounded-lg border border-zinc-300 dark:border-zinc-700 cursor-pointer"
+                                      />
+                                    </div>
                                   </div>
                                 </>
                               ) : (
@@ -2341,16 +2458,24 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                                   <span className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
                                     {m.imgName || 'No logo file selected'}
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      logoTargetIdRef.current = m.id;
-                                      logoInputRef.current?.click();
-                                    }}
-                                    className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shrink-0"
-                                  >
-                                    Choose Logo
-                                  </button>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <FieldPreviewButton
+                                      visible={Boolean(m.imgData) && Boolean(onPreviewDocument)}
+                                      loading={isPreviewingField}
+                                      title="Preview logo watermark"
+                                      onClick={() => void handlePreviewCurrentPhoto()}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        logoTargetIdRef.current = m.id;
+                                        logoInputRef.current?.click();
+                                      }}
+                                      className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shrink-0"
+                                    >
+                                      Choose Logo
+                                    </button>
+                                  </div>
                                 </div>
                               )}
 
@@ -2361,49 +2486,70 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                                 m.type === 'text' ? 20 : 65,
                                 0.5,
                                 '%',
-                                (v) => updateMark(m.id, { size: v })
+                                (v) => updateMark(m.id, { size: v }),
+                                m.type === 'text' ? 4.5 : 14,
+                                `mark_${m.id}_size`
                               )}
                               {renderSlider('Opacity', m.opacity, 5, 100, 1, '%', (v) =>
-                                updateMark(m.id, { opacity: v })
+                                updateMark(m.id, { opacity: v }), 70, `mark_${m.id}_opacity`
                               )}
                               {renderSlider('Rotation', m.rotation, -90, 90, 1, '°', (v) =>
-                                updateMark(m.id, { rotation: v })
+                                updateMark(m.id, { rotation: v }), 0, `mark_${m.id}_rot`
                               )}
 
-                              <div className="flex items-center justify-between gap-3 text-xs">
-                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                                  <input
-                                    type="checkbox"
-                                    checked={m.tile}
-                                    onChange={(e) => updateMark(m.id, { tile: e.target.checked })}
-                                    className="accent-yellow-400"
-                                  />
-                                  <span>Repeat Tiled</span>
-                                </label>
-                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                                  <input
-                                    type="checkbox"
-                                    checked={m.shadow}
-                                    onChange={(e) => updateMark(m.id, { shadow: e.target.checked })}
-                                    className="accent-yellow-400"
-                                  />
-                                  <span>Soft Shadow</span>
-                                </label>
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <div className="flex items-center gap-3">
+                                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={m.tile}
+                                      onChange={(e) => {
+                                        markDirty(`mark_${m.id}_flags`);
+                                        updateMark(m.id, { tile: e.target.checked });
+                                      }}
+                                      className="accent-yellow-400"
+                                    />
+                                    <span>Repeat Tiled</span>
+                                  </label>
+                                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={m.shadow}
+                                      onChange={(e) => {
+                                        markDirty(`mark_${m.id}_flags`);
+                                        updateMark(m.id, { shadow: e.target.checked });
+                                      }}
+                                      className="accent-yellow-400"
+                                    />
+                                    <span>Soft Shadow</span>
+                                  </label>
+                                </div>
+                                <FieldPreviewButton
+                                  visible={Boolean(dirtyFields[`mark_${m.id}_flags`]) && Boolean(onPreviewDocument)}
+                                  loading={isPreviewingField}
+                                  title="Preview tiled & shadow setting"
+                                  onClick={() => void handlePreviewCurrentPhoto()}
+                                />
                               </div>
 
                               {m.tile ? (
                                 renderSlider('Tile Spacing', m.gap, 0, 40, 0.5, '%', (v) =>
-                                  updateMark(m.id, { gap: v })
+                                  updateMark(m.id, { gap: v }), 12, `mark_${m.id}_gap`
                                 )
                               ) : (
                                 <>
                                   {renderSlider('Edge Margin', m.margin, 0, 12, 0.2, '%', (v) =>
-                                    updateMark(m.id, { margin: v })
+                                    updateMark(m.id, { margin: v }), 3, `mark_${m.id}_margin`
                                   )}
                                   <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                                    <div className="flex items-center justify-between text-[11px] text-zinc-500 gap-2">
                                       <span>9-Point Position</span>
-                                      <span>Or drag directly on canvas</span>
+                                      <FieldPreviewButton
+                                        visible={Boolean(dirtyFields[`mark_${m.id}_anchor`]) && Boolean(onPreviewDocument)}
+                                        loading={isPreviewingField}
+                                        title="Preview watermark position"
+                                        onClick={() => void handlePreviewCurrentPhoto()}
+                                      />
                                     </div>
                                     <div className="grid grid-cols-3 gap-1 w-24">
                                       {(Object.keys(ANCHOR_LABELS) as Array<Exclude<PhotoBatchAnchor, 'custom'>>).map(
@@ -2412,7 +2558,10 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                                             key={anc}
                                             type="button"
                                             title={ANCHOR_LABELS[anc]}
-                                            onClick={() => updateMark(m.id, { anchor: anc })}
+                                            onClick={() => {
+                                              markDirty(`mark_${m.id}_anchor`);
+                                              updateMark(m.id, { anchor: anc });
+                                            }}
                                             className={`h-6 rounded border cursor-pointer transition-colors ${
                                               m.anchor === anc
                                                 ? 'border-yellow-400 bg-yellow-400'
@@ -2442,17 +2591,26 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Format
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Format
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.exp_format) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview output format"
+                        onClick={() => void handlePreviewCurrentPhoto()}
+                      />
+                    </div>
                     <select
                       value={setup.out.format}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        markDirty('exp_format');
                         updateSetup((prev) => ({
                           ...prev,
                           out: { ...prev.out, format: e.target.value as 'jpeg' | 'png' | 'webp' },
-                        }))
-                      }
+                        }));
+                      }}
                       className="w-full px-2.5 py-2 text-xs bg-zinc-50 dark:bg-zinc-950 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white"
                     >
                       <option value="jpeg">JPEG</option>
@@ -2462,17 +2620,26 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Longest Side
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Longest Side
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.exp_maxSide) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview resized resolution"
+                        onClick={() => void handlePreviewCurrentPhoto()}
+                      />
+                    </div>
                     <select
                       value={setup.out.maxSide}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        markDirty('exp_maxSide');
                         updateSetup((prev) => ({
                           ...prev,
                           out: { ...prev.out, maxSide: Number(e.target.value) },
-                        }))
-                      }
+                        }));
+                      }}
                       className="w-full px-2.5 py-2 text-xs bg-zinc-50 dark:bg-zinc-950 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white"
                     >
                       <option value={0}>Original size</option>
@@ -2486,9 +2653,17 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                    Batch Aspect Crop
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                      Batch Aspect Crop
+                    </label>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields.exp_aspect) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      title="Preview cropped aspect ratio"
+                      onClick={() => void handlePreviewCurrentPhoto()}
+                    />
+                  </div>
                   <div className="grid grid-cols-4 gap-1.5">
                     {(
                       [
@@ -2501,12 +2676,13 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                       <button
                         key={c.id}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          markDirty('exp_aspect');
                           updateSetup((prev) => ({
                             ...prev,
                             out: { ...prev.out, aspectCrop: c.id },
-                          }))
-                        }
+                          }));
+                        }}
                         className={`py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
                           setup.out.aspectCrop === c.id
                             ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -2521,34 +2697,54 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
 
                 {setup.out.format !== 'png' &&
                   renderSlider('Compression Quality', setup.out.quality, 50, 100, 1, '%', (v) =>
-                    updateSetup((prev) => ({ ...prev, out: { ...prev.out, quality: v } }))
+                    updateSetup((prev) => ({ ...prev, out: { ...prev.out, quality: v } })),
+                    90,
+                    'exp_quality'
                   )}
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Filename Prefix
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Filename Prefix
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.exp_prefix) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview output filename"
+                        onClick={() => void handlePreviewCurrentPhoto()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={setup.out.prefix}
-                      onChange={(e) =>
-                        updateSetup((prev) => ({ ...prev, out: { ...prev.out, prefix: e.target.value } }))
-                      }
+                      onChange={(e) => {
+                        markDirty('exp_prefix');
+                        updateSetup((prev) => ({ ...prev, out: { ...prev.out, prefix: e.target.value } }));
+                      }}
                       placeholder="none"
                       className="w-full px-2.5 py-2 text-xs bg-zinc-50 dark:bg-zinc-950 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Filename Suffix
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Filename Suffix
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.exp_suffix) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview output filename"
+                        onClick={() => void handlePreviewCurrentPhoto()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={setup.out.suffix}
-                      onChange={(e) =>
-                        updateSetup((prev) => ({ ...prev, out: { ...prev.out, suffix: e.target.value } }))
-                      }
+                      onChange={(e) => {
+                        markDirty('exp_suffix');
+                        updateSetup((prev) => ({ ...prev, out: { ...prev.out, suffix: e.target.value } }));
+                      }}
                       placeholder="_edited"
                       className="w-full px-2.5 py-2 text-xs bg-zinc-50 dark:bg-zinc-950 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white"
                     />
@@ -2557,27 +2753,45 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      ZIP Name
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        ZIP Name
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.exp_zipName) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview edited output"
+                        onClick={() => void handlePreviewCurrentPhoto()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={setup.out.zipName}
-                      onChange={(e) =>
-                        updateSetup((prev) => ({ ...prev, out: { ...prev.out, zipName: e.target.value } }))
-                      }
+                      onChange={(e) => {
+                        markDirty('exp_zipName');
+                        updateSetup((prev) => ({ ...prev, out: { ...prev.out, zipName: e.target.value } }));
+                      }}
                       className="w-full px-2.5 py-2 text-xs bg-zinc-50 dark:bg-zinc-950 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Photos per ZIP
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Photos per ZIP
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.exp_perZip) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview edited output"
+                        onClick={() => void handlePreviewCurrentPhoto()}
+                      />
+                    </div>
                     <select
                       value={setup.out.perZip}
-                      onChange={(e) =>
-                        updateSetup((prev) => ({ ...prev, out: { ...prev.out, perZip: Number(e.target.value) } }))
-                      }
+                      onChange={(e) => {
+                        markDirty('exp_perZip');
+                        updateSetup((prev) => ({ ...prev, out: { ...prev.out, perZip: Number(e.target.value) } }));
+                      }}
                       className="w-full px-2.5 py-2 text-xs bg-zinc-50 dark:bg-zinc-950 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white"
                     >
                       <option value={0}>All in one</option>

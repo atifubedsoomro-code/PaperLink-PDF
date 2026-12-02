@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   PdfExcludeBox,
   PdfWatermarkAddOptions,
@@ -114,6 +115,11 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
   >('bottom-right');
   const [addPageRange, setAddPageRange] = useState('');
   const [addResult, setAddResult] = useState<PdfWatermarkResult | null>(null);
+
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   const loadRemovePdf = async (file: File) => {
     onError(null);
@@ -286,6 +292,86 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
     }
   };
 
+  const handlePreviewRemoveWatermark = async () => {
+    if (!onPreviewDocument) return;
+    if (!rmFile) {
+      onError('Upload a PDF file first to preview watermark removal.');
+      return;
+    }
+    onError(null);
+    setIsPreviewingField(true);
+    try {
+      const res = await removePdfWatermark(
+        rmFile,
+        {
+          engine: rmEngine,
+          luminanceCutoff,
+          textDarkenBoost,
+          targetTintHex: useTargetTint ? targetTintHex : undefined,
+          tintSensitivity: useTargetTint ? tintSensitivity : 0,
+          removeLightGreyWatermarks: true,
+          watermarkKeywords: keywords,
+          pageRangeExpr: rmPageRange,
+          excludeBoxes,
+        },
+        (percent, status) => onProgress({ percent, status })
+      );
+      setRmResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.cleanedPages} cleaned pages preview`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview cleaned PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
+  };
+
+  const handlePreviewAddWatermark = async () => {
+    if (!onPreviewDocument) return;
+    if (!addFile) {
+      onError('Upload a PDF file first to preview your watermark & page numbers.');
+      return;
+    }
+    onError(null);
+    setIsPreviewingField(true);
+    try {
+      const opts: PdfWatermarkAddOptions = {
+        watermarkText: wmText,
+        layout: wmLayout,
+        fontSize: wmFontSize,
+        colorHex: wmColor,
+        opacity: wmOpacity,
+        rotationDeg: wmRotation,
+        logoDataUrl: wmLogoUrl,
+        logoScale: 0.24,
+        showPageNumbers,
+        pageNumberFormat: pageNumFmt,
+        pageNumberPosition: pageNumPos,
+        pageRangeExpr: addPageRange,
+      };
+      const res = await applyPdfWatermarkAndNumbers(addFile, opts, (percent, status) =>
+        onProgress({ percent, status })
+      );
+      setAddResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.processedPages} stamped pages preview`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview watermarked PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
+  };
+
   if (mode === 'remove') {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -353,13 +439,24 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
 
           {/* Engine Selector */}
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              Removal Method
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                Removal Method
+              </span>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['rm-engine']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewRemoveWatermark()}
+              />
+            </div>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                onClick={() => setRmEngine('pixel-clean')}
+                onClick={() => {
+                  setRmEngine('pixel-clean');
+                  setRmResult(null);
+                  markDirty('rm-engine');
+                }}
                 className={`p-2 rounded-xl border text-left cursor-pointer transition-colors ${
                   rmEngine === 'pixel-clean'
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
@@ -371,7 +468,11 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setRmEngine('vector-layer')}
+                onClick={() => {
+                  setRmEngine('vector-layer');
+                  setRmResult(null);
+                  markDirty('rm-engine');
+                }}
                 className={`p-2 rounded-xl border text-left cursor-pointer transition-colors ${
                   rmEngine === 'vector-layer'
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
@@ -387,16 +488,27 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
           {rmEngine === 'pixel-clean' ? (
             <div className="space-y-2.5 text-xs">
               <div>
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                   <span>Watermark Lightness Cutoff</span>
-                  <span className="font-mono font-bold tabular-nums">{luminanceCutoff}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold tabular-nums">{luminanceCutoff}</span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['rm-cutoff']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewRemoveWatermark()}
+                    />
+                  </div>
                 </div>
                 <input
                   type="range"
                   min={120}
                   max={240}
                   value={luminanceCutoff}
-                  onChange={(e) => setLuminanceCutoff(Number(e.target.value))}
+                  onChange={(e) => {
+                    setLuminanceCutoff(Number(e.target.value));
+                    setRmResult(null);
+                    markDirty('rm-cutoff');
+                  }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
                 <p className="text-[10px] text-zinc-500">
@@ -405,38 +517,64 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                   <span>Body Text Ink Boost</span>
-                  <span className="font-mono font-bold tabular-nums">{textDarkenBoost}%</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold tabular-nums">{textDarkenBoost}%</span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['rm-boost']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewRemoveWatermark()}
+                    />
+                  </div>
                 </div>
                 <input
                   type="range"
                   min={0}
                   max={100}
                   value={textDarkenBoost}
-                  onChange={(e) => setTextDarkenBoost(Number(e.target.value))}
+                  onChange={(e) => {
+                    setTextDarkenBoost(Number(e.target.value));
+                    setRmResult(null);
+                    markDirty('rm-boost');
+                  }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
               </div>
 
               <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                    Target Colored Watermark Tint
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={useTargetTint}
-                    onChange={(e) => setUseTargetTint(e.target.checked)}
-                    className="accent-yellow-400"
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={useTargetTint}
+                      onChange={(e) => {
+                        setUseTargetTint(e.target.checked);
+                        setRmResult(null);
+                        markDirty('rm-tint');
+                      }}
+                      className="accent-yellow-400 shrink-0"
+                    />
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                      Target Colored Watermark Tint
+                    </span>
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['rm-tint']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewRemoveWatermark()}
                   />
-                </label>
+                </div>
                 {useTargetTint && (
                   <div className="flex items-center gap-3 pt-1">
                     <input
                       type="color"
                       value={targetTintHex}
-                      onChange={(e) => setTargetTintHex(e.target.value)}
+                      onChange={(e) => {
+                        setTargetTintHex(e.target.value);
+                        setRmResult(null);
+                        markDirty('rm-tint');
+                      }}
                       className="w-8 h-8 rounded border-0 bg-transparent cursor-pointer"
                     />
                     <div className="flex-1">
@@ -449,7 +587,11 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
                         min={10}
                         max={75}
                         value={tintSensitivity}
-                        onChange={(e) => setTintSensitivity(Number(e.target.value))}
+                        onChange={(e) => {
+                          setTintSensitivity(Number(e.target.value));
+                          setRmResult(null);
+                          markDirty('rm-tint');
+                        }}
                         className="w-full accent-yellow-400 cursor-pointer"
                       />
                     </div>
@@ -459,44 +601,77 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
             </div>
           ) : (
             <div className="space-y-2 text-xs">
-              <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
-                Watermark Text Keywords to Strip (comma-separated)
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                  Watermark Text Keywords to Strip (comma-separated)
+                </label>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['rm-keywords']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewRemoveWatermark()}
+                />
+              </div>
               <input
                 type="text"
                 value={keywords}
-                onChange={(e) => setKeywords(e.target.value)}
+                onChange={(e) => {
+                  setKeywords(e.target.value);
+                  setRmResult(null);
+                  markDirty('rm-keywords');
+                }}
                 className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono"
               />
             </div>
           )}
 
           <div className="space-y-1.5 text-xs">
-            <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
-              Page Range (blank = all pages, e.g. 1-3, 5)
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                Page Range (blank = all pages, e.g. 1-3, 5)
+              </label>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['rm-range']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewRemoveWatermark()}
+              />
+            </div>
             <input
               type="text"
               value={rmPageRange}
-              onChange={(e) => setRmPageRange(e.target.value)}
+              onChange={(e) => {
+                setRmPageRange(e.target.value);
+                setRmResult(null);
+                markDirty('rm-range');
+              }}
               placeholder="All pages"
               className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono"
             />
           </div>
 
           {excludeBoxes.length > 0 && (
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
               <span className="font-medium text-zinc-700 dark:text-zinc-300">
                 {excludeBoxes.length} corner/logo erase box(es) active
               </span>
-              <button
-                type="button"
-                onClick={() => setExcludeBoxes([])}
-                className="text-red-500 hover:underline inline-flex items-center gap-1 cursor-pointer font-semibold"
-              >
-                <Trash2 className="w-3 h-3" />
-                <span>Clear</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['rm-boxes']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewRemoveWatermark()}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExcludeBoxes([]);
+                    setRmResult(null);
+                    markDirty('rm-boxes');
+                  }}
+                  className="text-red-500 hover:underline inline-flex items-center gap-1 cursor-pointer font-semibold"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Clear</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -632,6 +807,8 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
                             heightFraction,
                           },
                         ]);
+                        setRmResult(null);
+                        markDirty('rm-boxes');
                       }
                     }
                     setDrawBoxStart(null);
@@ -738,7 +915,11 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
             const f = e.target.files?.[0];
             if (!f) return;
             const reader = new FileReader();
-            reader.onload = (ev) => setWmLogoUrl(String(ev.target?.result || ''));
+            reader.onload = (ev) => {
+              setWmLogoUrl(String(ev.target?.result || ''));
+              setAddResult(null);
+              markDirty('add-color');
+            };
             reader.readAsDataURL(f);
             e.target.value = '';
           }}
@@ -784,107 +965,188 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
 
         <div className="space-y-2.5 text-xs">
           <div>
-            <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-              Watermark Text
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                Watermark Text
+              </label>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['add-text']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewAddWatermark()}
+              />
+            </div>
             <input
               type="text"
               value={wmText}
-              onChange={(e) => setWmText(e.target.value)}
+              onChange={(e) => {
+                setWmText(e.target.value);
+                setAddResult(null);
+                markDirty('add-text');
+              }}
               placeholder="e.g. CONFIDENTIAL, DRAFT, UNIVERSITY COPY"
               className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs"
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
-            {(['diagonal', 'center', 'tiled'] as const).map((lay) => (
-              <button
-                key={lay}
-                type="button"
-                onClick={() => setWmLayout(lay)}
-                className={`py-2 rounded-lg border text-xs font-semibold capitalize cursor-pointer ${
-                  wmLayout === lay
-                    ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
-                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-                }`}
-              >
-                {lay}
-              </button>
-            ))}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-zinc-700 dark:text-zinc-300">Layout Style</span>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['add-layout']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewAddWatermark()}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['diagonal', 'center', 'tiled'] as const).map((lay) => (
+                <button
+                  key={lay}
+                  type="button"
+                  onClick={() => {
+                    setWmLayout(lay);
+                    setAddResult(null);
+                    markDirty('add-layout');
+                  }}
+                  className={`py-2 rounded-lg border text-xs font-semibold capitalize cursor-pointer ${
+                    wmLayout === lay
+                      ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
+                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                  }`}
+                >
+                  {lay}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+              <div className="flex items-center justify-between gap-1 text-zinc-600 dark:text-zinc-400 mb-1">
                 <span>Font Size</span>
-                <span className="font-mono font-bold tabular-nums">{wmFontSize}pt</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono font-bold tabular-nums">{wmFontSize}pt</span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['add-size']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewAddWatermark()}
+                  />
+                </div>
               </div>
               <input
                 type="range"
                 min={14}
                 max={88}
                 value={wmFontSize}
-                onChange={(e) => setWmFontSize(Number(e.target.value))}
+                onChange={(e) => {
+                  setWmFontSize(Number(e.target.value));
+                  setAddResult(null);
+                  markDirty('add-size');
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+              <div className="flex items-center justify-between gap-1 text-zinc-600 dark:text-zinc-400 mb-1">
                 <span>Opacity</span>
-                <span className="font-mono font-bold tabular-nums">
-                  {Math.round(wmOpacity * 100)}%
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono font-bold tabular-nums">
+                    {Math.round(wmOpacity * 100)}%
+                  </span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['add-opacity']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewAddWatermark()}
+                  />
+                </div>
               </div>
               <input
                 type="range"
                 min={8}
                 max={85}
                 value={Math.round(wmOpacity * 100)}
-                onChange={(e) => setWmOpacity(Number(e.target.value) / 100)}
+                onChange={(e) => {
+                  setWmOpacity(Number(e.target.value) / 100);
+                  setAddResult(null);
+                  markDirty('add-opacity');
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-zinc-600 dark:text-zinc-400">Text Color</span>
               <input
                 type="color"
                 value={wmColor}
-                onChange={(e) => setWmColor(e.target.value)}
+                onChange={(e) => {
+                  setWmColor(e.target.value);
+                  setAddResult(null);
+                  markDirty('add-color');
+                }}
                 className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent"
               />
             </div>
-            <button
-              type="button"
-              onClick={() => (wmLogoUrl ? setWmLogoUrl(null) : addLogoRef.current?.click())}
-              className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400 font-semibold cursor-pointer"
-            >
-              {wmLogoUrl ? 'Remove Logo Watermark' : '+ Image Logo Watermark'}
-            </button>
+            <div className="flex items-center gap-2">
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['add-color']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewAddWatermark()}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (wmLogoUrl) {
+                    setWmLogoUrl(null);
+                    setAddResult(null);
+                    markDirty('add-color');
+                  } else {
+                    addLogoRef.current?.click();
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400 font-semibold cursor-pointer"
+              >
+                {wmLogoUrl ? 'Remove Logo Watermark' : '+ Image Logo Watermark'}
+              </button>
+            </div>
           </div>
 
           <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2.5">
-            <label className="flex items-center justify-between cursor-pointer">
-              <span className="font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
-                <Hash className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                <span>Stamp Page Numbers</span>
-              </span>
-              <input
-                type="checkbox"
-                checked={showPageNumbers}
-                onChange={(e) => setShowPageNumbers(e.target.checked)}
-                className="accent-yellow-400"
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                <input
+                  type="checkbox"
+                  checked={showPageNumbers}
+                  onChange={(e) => {
+                    setShowPageNumbers(e.target.checked);
+                    setAddResult(null);
+                    markDirty('add-pagenum');
+                  }}
+                  className="accent-yellow-400 shrink-0"
+                />
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 truncate">
+                  <Hash className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />
+                  <span>Stamp Page Numbers</span>
+                </span>
+              </label>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['add-pagenum']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewAddWatermark()}
               />
-            </label>
+            </div>
 
             {showPageNumbers && (
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={pageNumFmt}
-                  onChange={(e) => setPageNumFmt(e.target.value as any)}
+                  onChange={(e) => {
+                    setPageNumFmt(e.target.value as any);
+                    setAddResult(null);
+                    markDirty('add-pagenum');
+                  }}
                   className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs"
                 >
                   <option value="Page X of Y">Page 1 of N</option>
@@ -893,7 +1155,11 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
                 </select>
                 <select
                   value={pageNumPos}
-                  onChange={(e) => setPageNumPos(e.target.value as any)}
+                  onChange={(e) => {
+                    setPageNumPos(e.target.value as any);
+                    setAddResult(null);
+                    markDirty('add-pagenum');
+                  }}
                   className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs"
                 >
                   <option value="bottom-right">Bottom Right</option>
@@ -906,13 +1172,24 @@ export const PdfWatermarkTools: React.FC<PdfWatermarkToolsProps> = ({
           </div>
 
           <div>
-            <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-              Target Pages (optional, e.g. 1-5)
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="block font-semibold text-zinc-700 dark:text-zinc-300">
+                Target Pages (optional, e.g. 1-5)
+              </label>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['add-range']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewAddWatermark()}
+              />
+            </div>
             <input
               type="text"
               value={addPageRange}
-              onChange={(e) => setAddPageRange(e.target.value)}
+              onChange={(e) => {
+                setAddPageRange(e.target.value);
+                setAddResult(null);
+                markDirty('add-range');
+              }}
               placeholder="All pages"
               className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono"
             />

@@ -47,6 +47,8 @@ import {
   probeVideoMetadata,
 } from '../services/videoToolkit';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { PreviewTarget } from './DocumentPreviewModal';
+import { FieldPreviewButton } from './FieldPreviewButton';
 
 export type VideoSubTool =
   | 'video-watermark'
@@ -63,6 +65,7 @@ interface VideoStudioToolsProps {
     statusLabel?: string;
     downloadFile?: ReadyDownloadPayload;
   }) => void;
+  onPreviewDocument?: (target: PreviewTarget) => void;
 }
 
 const CHECKERBOARD_STYLE: React.CSSProperties = {
@@ -121,6 +124,7 @@ function formatBytes(bytes: number): string {
 export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
   activeTool,
   onTaskComplete,
+  onPreviewDocument,
 }) => {
   const previewSharpenId = useId().replace(/:/g, '');
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -128,6 +132,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
   const liveVideoRef = useRef<HTMLVideoElement>(null);
   const previewStageRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
 
   // Persistent source video across all 4 video sub-tools
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -303,6 +308,49 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
       el.pause();
     }
   };
+
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+
+  const handlePreviewVideoSetting = (seekSec?: number, openRenderedModal?: boolean) => {
+    if (!videoFile) {
+      setErrorMsg('Upload a video first to preview your changes.');
+      return;
+    }
+    setErrorMsg(null);
+    if (openRenderedModal && exportResult?.blob && onPreviewDocument) {
+      onPreviewDocument({
+        title: exportResult.fileName,
+        fileName: exportResult.fileName,
+        blob: exportResult.blob,
+        subtitle: `${exportResult.width}×${exportResult.height} · ${exportResult.bitrateMbps} Mbps`,
+      });
+      return;
+    }
+    previewStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = liveVideoRef.current;
+    if (el) {
+      if (typeof seekSec === 'number' && Number.isFinite(seekSec)) {
+        el.currentTime = Math.max(0, seekSec);
+      }
+      el.play().catch(() => {});
+    } else if (onPreviewDocument) {
+      onPreviewDocument({
+        title: videoFile.name,
+        fileName: videoFile.name,
+        blob: videoFile,
+        subtitle: `Video Preview · ${videoFile.type || 'video'}`,
+      });
+    }
+  };
+
+  const renderPreviewBtn = (key: string, seekSec?: number, openRenderedModal = false) => (
+    <FieldPreviewButton
+      visible={Boolean(dirtyFields[key])}
+      title="Preview updated video on stage"
+      onClick={() => handlePreviewVideoSetting(seekSec, openRenderedModal)}
+    />
+  );
 
   const handleStartExport = async () => {
     if (!videoFile || isExporting) return;
@@ -644,67 +692,78 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
           {activeTool === 'video-watermark' && (
             <div className="space-y-3 pt-0.5">
               {/* Mode switcher: Picture / Text / Both */}
-              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
-                {[
-                  { id: 'image' as const, label: 'Picture', icon: ImageIcon },
-                  { id: 'text' as const, label: 'Text', icon: Type },
-                  { id: 'both' as const, label: 'Both', icon: Sparkles },
-                ].map((m) => {
-                  const Icon = m.icon;
-                  const active = wmKind === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setWmKind(m.id);
-                        setWmEnabled(true);
-                      }}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] shadow-2xs'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{m.label}</span>
-                    </button>
-                  );
-                })}
+              <div className="flex items-center gap-2">
+                <div className="flex-1 grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
+                  {[
+                    { id: 'image' as const, label: 'Picture', icon: ImageIcon },
+                    { id: 'text' as const, label: 'Text', icon: Type },
+                    { id: 'both' as const, label: 'Both', icon: Sparkles },
+                  ].map((m) => {
+                    const Icon = m.icon;
+                    const active = wmKind === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          markDirty('wmKind');
+                          setWmKind(m.id);
+                          setWmEnabled(true);
+                        }}
+                        className={`py-1.5 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] shadow-2xs'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{m.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {renderPreviewBtn('wmKind')}
               </div>
 
               {(wmKind === 'image' || wmKind === 'both') && (
                 <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3 space-y-2.5">
                   {/* PROMINENT FIRST CHECKBOX: Remove Background from Watermark Picture */}
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={removeWmBg}
-                      onChange={(e) => setRemoveWmBg(e.target.checked)}
-                      className="w-4 h-4 rounded accent-[var(--pl-accent)] cursor-pointer shrink-0"
-                    />
-                    <span className="text-xs font-extrabold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
-                      <Eraser className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400" />
-                      <span>Remove background from watermark picture</span>
-                    </span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer select-none min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={removeWmBg}
+                        onChange={(e) => {
+                          markDirty('removeWmBg');
+                          setRemoveWmBg(e.target.checked);
+                        }}
+                        className="w-4 h-4 rounded accent-[var(--pl-accent)] cursor-pointer shrink-0"
+                      />
+                      <span className="text-xs font-extrabold text-zinc-900 dark:text-white inline-flex items-center gap-1.5 truncate">
+                        <Eraser className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400 shrink-0" />
+                        <span className="truncate">Remove background from watermark</span>
+                      </span>
+                    </label>
+                    {renderPreviewBtn('removeWmBg')}
+                  </div>
 
                   {removeWmBg && wmOrigUrl && (
-                    <div className="flex items-center gap-2.5 text-[11px] pt-1 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                    <div className="flex items-center gap-2 text-[11px] pt-1 border-t border-zinc-200/80 dark:border-zinc-800/80">
                       <span className="font-semibold text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-                        Cutout Cleanliness
+                        Cleanliness ({wmBgTolerance})
                       </span>
                       <input
                         type="range"
                         min={10}
                         max={65}
                         value={wmBgTolerance}
-                        onChange={(e) => setWmBgTolerance(Number(e.target.value))}
+                        onChange={(e) => {
+                          markDirty('wmBgTolerance');
+                          setWmBgTolerance(Number(e.target.value));
+                        }}
                         className="flex-1 accent-[var(--pl-accent)] cursor-pointer"
                       />
-                      <span className="font-mono text-zinc-700 dark:text-zinc-300 w-7 text-right">
-                        {wmBgTolerance}
-                      </span>
+                      {renderPreviewBtn('wmBgTolerance')}
                     </div>
                   )}
 
@@ -716,7 +775,10 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
-                      if (f) handleLoadWatermarkPicture(f);
+                      if (f) {
+                        markDirty('wmImage');
+                        handleLoadWatermarkPicture(f);
+                      }
                       e.target.value = '';
                     }}
                   />
@@ -742,14 +804,17 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                     </div>
 
                     <div className="flex-1 min-w-0 space-y-1.5">
-                      <button
-                        type="button"
-                        onClick={() => wmInputRef.current?.click()}
-                        className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{wmOrigUrl ? 'Change Watermark Logo' : 'Upload Watermark Picture'}</span>
-                      </button>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => wmInputRef.current?.click()}
+                          className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{wmOrigUrl ? 'Change Watermark Logo' : 'Upload Watermark Picture'}</span>
+                        </button>
+                        {renderPreviewBtn('wmImage')}
+                      </div>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                         {wmBgWorking
                           ? 'Removing background cleanly...'
@@ -767,25 +832,37 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
               {(wmKind === 'text' || wmKind === 'both') && (
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div className="col-span-2">
-                    <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Watermark Text
-                    </label>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="font-semibold text-zinc-700 dark:text-zinc-300">
+                        Watermark Text
+                      </label>
+                      {renderPreviewBtn('wmText')}
+                    </div>
                     <input
                       type="text"
                       value={wmText}
-                      onChange={(e) => setWmText(e.target.value)}
+                      onChange={(e) => {
+                        markDirty('wmText');
+                        setWmText(e.target.value);
+                      }}
                       placeholder="@YourBrand"
                       className="w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-white focus:outline-none focus:border-[var(--pl-accent)]"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Color
-                    </label>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="font-semibold text-zinc-700 dark:text-zinc-300">
+                        Color
+                      </label>
+                      {renderPreviewBtn('wmTextColor')}
+                    </div>
                     <input
                       type="color"
                       value={wmTextColor}
-                      onChange={(e) => setWmTextColor(e.target.value)}
+                      onChange={(e) => {
+                        markDirty('wmTextColor');
+                        setWmTextColor(e.target.value);
+                      }}
                       className="w-full h-[38px] p-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 cursor-pointer"
                     />
                   </div>
@@ -795,9 +872,11 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
               {/* Watermark Sliders */}
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">Size</span>
-                    <span className="font-mono text-zinc-500">{wmKind === 'text' ? `${wmFontSizePct}%` : `${wmScalePct}%`}</span>
+                  <div className="flex justify-between items-center gap-1 mb-1">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                      Size ({wmKind === 'text' ? `${wmFontSizePct}%` : `${wmScalePct}%`})
+                    </span>
+                    {renderPreviewBtn('wmSize')}
                   </div>
                   <input
                     type="range"
@@ -805,6 +884,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                     max={wmKind === 'text' ? 12 : 45}
                     value={wmKind === 'text' ? wmFontSizePct : wmScalePct}
                     onChange={(e) => {
+                      markDirty('wmSize');
                       const v = Number(e.target.value);
                       if (wmKind === 'text') setWmFontSizePct(v);
                       else {
@@ -817,46 +897,61 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                 </div>
 
                 <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">Opacity</span>
-                    <span className="font-mono text-zinc-500">{Math.round(wmOpacity * 100)}%</span>
+                  <div className="flex justify-between items-center gap-1 mb-1">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                      Opacity ({Math.round(wmOpacity * 100)}%)
+                    </span>
+                    {renderPreviewBtn('wmOpacity')}
                   </div>
                   <input
                     type="range"
                     min={10}
                     max={100}
                     value={Math.round(wmOpacity * 100)}
-                    onChange={(e) => setWmOpacity(Number(e.target.value) / 100)}
+                    onChange={(e) => {
+                      markDirty('wmOpacity');
+                      setWmOpacity(Number(e.target.value) / 100);
+                    }}
                     className="w-full accent-[var(--pl-accent)] cursor-pointer"
                   />
                 </div>
 
                 <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">Rotation</span>
-                    <span className="font-mono text-zinc-500">{wmRotationDeg}°</span>
+                  <div className="flex justify-between items-center gap-1 mb-1">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                      Rotation ({wmRotationDeg}°)
+                    </span>
+                    {renderPreviewBtn('wmRotationDeg')}
                   </div>
                   <input
                     type="range"
                     min={-45}
                     max={45}
                     value={wmRotationDeg}
-                    onChange={(e) => setWmRotationDeg(Number(e.target.value))}
+                    onChange={(e) => {
+                      markDirty('wmRotationDeg');
+                      setWmRotationDeg(Number(e.target.value));
+                    }}
                     className="w-full accent-[var(--pl-accent)] cursor-pointer"
                   />
                 </div>
 
                 <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">Edge Margin</span>
-                    <span className="font-mono text-zinc-500">{wmMarginPct}%</span>
+                  <div className="flex justify-between items-center gap-1 mb-1">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                      Margin ({wmMarginPct}%)
+                    </span>
+                    {renderPreviewBtn('wmMarginPct')}
                   </div>
                   <input
                     type="range"
                     min={1}
                     max={12}
                     value={wmMarginPct}
-                    onChange={(e) => setWmMarginPct(Number(e.target.value))}
+                    onChange={(e) => {
+                      markDirty('wmMarginPct');
+                      setWmMarginPct(Number(e.target.value));
+                    }}
                     className="w-full accent-[var(--pl-accent)] cursor-pointer"
                   />
                 </div>
@@ -864,19 +959,25 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
 
               {/* Placement Anchor Grid + Tile Checkbox */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-                    Position (or drag directly on video)
+                    Position (or drag on video)
                   </span>
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
-                    <input
-                      type="checkbox"
-                      checked={wmTile}
-                      onChange={(e) => setWmTile(e.target.checked)}
-                      className="w-3.5 h-3.5 accent-[var(--pl-accent)]"
-                    />
-                    <span>Tile Grid</span>
-                  </label>
+                  <div className="flex items-center gap-2">
+                    {renderPreviewBtn('wmPosition')}
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                      <input
+                        type="checkbox"
+                        checked={wmTile}
+                        onChange={(e) => {
+                          markDirty('wmPosition');
+                          setWmTile(e.target.checked);
+                        }}
+                        className="w-3.5 h-3.5 accent-[var(--pl-accent)]"
+                      />
+                      <span>Tile Grid</span>
+                    </label>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5">
@@ -896,6 +997,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                       key={pos.id}
                       type="button"
                       onClick={() => {
+                        markDirty('wmPosition');
                         setWmTile(false);
                         setWmPosition(pos.id);
                       }}
@@ -915,6 +1017,10 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
 
           {activeTool === 'video-enhance' && (
             <div className="space-y-3 pt-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Enhancement Presets</span>
+                {renderPreviewBtn('enhPreset')}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 {ENHANCE_PRESETS.map((p) => {
                   const active = enhance.presetName === p.id;
@@ -922,13 +1028,14 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        markDirty('enhPreset');
                         setEnhance((prev) => ({
                           ...prev,
                           ...p.values,
                           presetName: p.id,
-                        }))
-                      }
+                        }));
+                      }}
                       className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                         active
                           ? 'border-[var(--pl-accent)] bg-blue-50/70 dark:bg-yellow-400/10'
@@ -948,9 +1055,12 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
 
               {/* Upscale Resolution Target */}
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Resolution Output
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    Resolution Output
+                  </label>
+                  {renderPreviewBtn('enhUpscale')}
+                </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   {[
                     { id: 'original' as const, label: 'Original' },
@@ -961,7 +1071,10 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setEnhance((e) => ({ ...e, upscaleTarget: opt.id }))}
+                      onClick={() => {
+                        markDirty('enhUpscale');
+                        setEnhance((e) => ({ ...e, upscaleTarget: opt.id }));
+                      }}
                       className={`py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
                         enhance.upscaleTarget === opt.id
                           ? 'bg-[var(--pl-cta-via)] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)]'
@@ -985,25 +1098,25 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                   { key: 'warmth' as const, label: 'Color Warmth', min: -25, max: 25, suffix: '' },
                 ].map((s) => (
                   <div key={s.key}>
-                    <div className="flex justify-between mb-1">
-                      <span className="font-semibold text-zinc-700 dark:text-zinc-300">{s.label}</span>
-                      <span className="font-mono text-zinc-500">
-                        {enhance[s.key]}
-                        {s.suffix}
+                    <div className="flex justify-between items-center gap-1 mb-1">
+                      <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                        {s.label} ({enhance[s.key]}{s.suffix})
                       </span>
+                      {renderPreviewBtn(`enh_${s.key}`)}
                     </div>
                     <input
                       type="range"
                       min={s.min}
                       max={s.max}
                       value={enhance[s.key]}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        markDirty(`enh_${s.key}`);
                         setEnhance((prev) => ({
                           ...prev,
                           presetName: 'custom',
                           [s.key]: Number(e.target.value),
-                        }))
-                      }
+                        }));
+                      }}
                       className="w-full accent-[var(--pl-accent)] cursor-pointer"
                     />
                   </div>
@@ -1015,20 +1128,26 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                   <input
                     type="checkbox"
                     checked={showCompareOverlay}
-                    onChange={(e) => setShowCompareOverlay(e.target.checked)}
+                    onChange={(e) => {
+                      markDirty('showCompareOverlay');
+                      setShowCompareOverlay(e.target.checked);
+                    }}
                     className="w-3.5 h-3.5 accent-[var(--pl-accent)]"
                   />
                   <span>Split Before / After Preview</span>
                 </label>
 
-                <button
-                  type="button"
-                  onClick={() => setEnhance(DEFAULT_VIDEO_ENHANCE)}
-                  className="text-[11px] font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Reset</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {renderPreviewBtn('showCompareOverlay')}
+                  <button
+                    type="button"
+                    onClick={() => setEnhance(DEFAULT_VIDEO_ENHANCE)}
+                    className="text-[11px] font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1037,14 +1156,17 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
             <div className="space-y-3 pt-0.5 text-xs">
               {/* Trim Start / End */}
               <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400" />
                     <span>Trim Clip Range</span>
                   </span>
-                  <span className="font-mono text-[11px] text-zinc-500">
-                    {formatTime(trimStart)} &rarr; {formatTime(trimEnd || meta?.durationSec || 0)}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                      {formatTime(trimStart)} &rarr; {formatTime(trimEnd || meta?.durationSec || 0)}
+                    </span>
+                    {renderPreviewBtn('trimRange', trimStart)}
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -1059,6 +1181,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                       step={0.1}
                       value={trimStart}
                       onChange={(e) => {
+                        markDirty('trimRange');
                         const v = Number(e.target.value);
                         setTrimStart(v);
                         if (liveVideoRef.current) liveVideoRef.current.currentTime = v;
@@ -1067,7 +1190,10 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                     />
                     <button
                       type="button"
-                      onClick={() => setTrimStart(Number(currentTime.toFixed(1)))}
+                      onClick={() => {
+                        markDirty('trimRange');
+                        setTrimStart(Number(currentTime.toFixed(1)));
+                      }}
                       className="px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 text-[10px] font-bold hover:border-[var(--pl-accent)] cursor-pointer"
                     >
                       In
@@ -1084,12 +1210,18 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                       max={Math.max(1, meta?.durationSec || 10)}
                       step={0.1}
                       value={trimEnd || meta?.durationSec || 10}
-                      onChange={(e) => setTrimEnd(Number(e.target.value))}
+                      onChange={(e) => {
+                        markDirty('trimRange');
+                        setTrimEnd(Number(e.target.value));
+                      }}
                       className="flex-1 accent-[var(--pl-accent)] cursor-pointer"
                     />
                     <button
                       type="button"
-                      onClick={() => setTrimEnd(Number(Math.max(trimStart + 0.2, currentTime).toFixed(1)))}
+                      onClick={() => {
+                        markDirty('trimRange');
+                        setTrimEnd(Number(Math.max(trimStart + 0.2, currentTime).toFixed(1)));
+                      }}
                       className="px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 text-[10px] font-bold hover:border-[var(--pl-accent)] cursor-pointer"
                     >
                       Out
@@ -1100,16 +1232,22 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
 
               {/* Aspect Crop Presets */}
               <div>
-                <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5 inline-flex items-center gap-1.5">
-                  <Crop className="w-3.5 h-3.5" />
-                  <span>Aspect Ratio Frame</span>
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="font-semibold text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5">
+                    <Crop className="w-3.5 h-3.5" />
+                    <span>Aspect Ratio Frame</span>
+                  </label>
+                  {renderPreviewBtn('aspectRatio')}
+                </div>
                 <div className="grid grid-cols-5 gap-1.5">
                   {(['original', '16:9', '9:16', '1:1', '4:5'] as VideoAspectPreset[]).map((ar) => (
                     <button
                       key={ar}
                       type="button"
-                      onClick={() => setAspectRatio(ar)}
+                      onClick={() => {
+                        markDirty('aspectRatio');
+                        setAspectRatio(ar);
+                      }}
                       className={`py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
                         aspectRatio === ar
                           ? 'bg-[var(--pl-cta-via)] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)]'
@@ -1125,16 +1263,22 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
               {/* Speed & Audio */}
               <div className="grid grid-cols-2 gap-3 items-end">
                 <div>
-                  <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5 inline-flex items-center gap-1.5">
-                    <Gauge className="w-3.5 h-3.5" />
-                    <span>Playback Speed</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-1 mb-1.5">
+                    <label className="font-semibold text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5">
+                      <Gauge className="w-3.5 h-3.5" />
+                      <span>Speed</span>
+                    </label>
+                    {renderPreviewBtn('playbackSpeed')}
+                  </div>
                   <div className="grid grid-cols-4 gap-1">
                     {[0.5, 1, 1.5, 2].map((sp) => (
                       <button
                         key={sp}
                         type="button"
-                        onClick={() => setPlaybackSpeed(sp)}
+                        onClick={() => {
+                          markDirty('playbackSpeed');
+                          setPlaybackSpeed(sp);
+                        }}
                         className={`py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
                           playbackSpeed === sp
                             ? 'bg-[var(--pl-cta-via)] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)]'
@@ -1147,18 +1291,24 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setMuteAudio((m) => !m)}
-                  className={`py-2 px-3 rounded-lg border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                    muteAudio
-                      ? 'border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300'
-                      : 'border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200'
-                  }`}
-                >
-                  {muteAudio ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                  <span>{muteAudio ? 'Audio Muted' : 'Keep Original Audio'}</span>
-                </button>
+                <div className="space-y-1">
+                  <div className="flex justify-end">{renderPreviewBtn('muteAudio')}</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markDirty('muteAudio');
+                      setMuteAudio((m) => !m);
+                    }}
+                    className={`w-full py-2 px-3 rounded-lg border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      muteAudio
+                        ? 'border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300'
+                        : 'border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200'
+                    }`}
+                  >
+                    {muteAudio ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                    <span>{muteAudio ? 'Audio Muted' : 'Keep Original Audio'}</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1166,9 +1316,12 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
           {activeTool === 'video-compress' && (
             <div className="space-y-4 pt-1 text-xs">
               <div>
-                <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Output Target Resolution
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="font-semibold text-zinc-700 dark:text-zinc-300">
+                    Output Target Resolution
+                  </label>
+                  {renderPreviewBtn('targetHeight')}
+                </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {[
                     { id: 'original' as const, label: 'Keep Source Res' },
@@ -1178,7 +1331,10 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                     <button
                       key={String(r.id)}
                       type="button"
-                      onClick={() => setTargetHeight(r.id)}
+                      onClick={() => {
+                        markDirty('targetHeight');
+                        setTargetHeight(r.id);
+                      }}
                       className={`py-2 rounded-lg border text-[11px] font-bold cursor-pointer ${
                         targetHeight === r.id
                           ? 'bg-[var(--pl-cta-via)] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)]'
@@ -1191,31 +1347,40 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setMuteAudio((m) => !m)}
-                className="w-full py-2 px-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-bold inline-flex items-center justify-between cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2 text-zinc-700 dark:text-zinc-300">
-                  {muteAudio ? <VolumeX className="w-3.5 h-3.5 text-red-500" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-600" />}
-                  <span>{muteAudio ? 'Audio Removed (Smaller Size)' : 'Preserve Original Audio Track'}</span>
-                </span>
-                <span className="text-[11px] text-zinc-500">{muteAudio ? 'Muted' : 'Included'}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    markDirty('muteAudio');
+                    setMuteAudio((m) => !m);
+                  }}
+                  className="flex-1 py-2 px-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-bold inline-flex items-center justify-between cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                    {muteAudio ? <VolumeX className="w-3.5 h-3.5 text-red-500" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-600" />}
+                    <span>{muteAudio ? 'Audio Removed (Smaller Size)' : 'Preserve Original Audio Track'}</span>
+                  </span>
+                  <span className="text-[11px] text-zinc-500">{muteAudio ? 'Muted' : 'Included'}</span>
+                </button>
+                {renderPreviewBtn('muteAudio')}
+              </div>
             </div>
           )}
 
           {/* 3. Shared Export Fidelity Selector (Ensures Editors Keep Full Quality) */}
           <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-bold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
                 <Sliders className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400" />
                 <span>Export Bitrate &amp; Quality</span>
               </span>
-              <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                {plannedDims ? `${plannedDims.width}×${plannedDims.height} · ` : ''}
-                {plannedBitrateMbps} Mbps
-              </span>
+              <div className="flex items-center gap-2">
+                {renderPreviewBtn('qualityTier', undefined, true)}
+                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                  {plannedDims ? `${plannedDims.width}×${plannedDims.height} · ` : ''}
+                  {plannedBitrateMbps} Mbps
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5">
@@ -1231,7 +1396,10 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                 <button
                   key={tier.id}
                   type="button"
-                  onClick={() => setQualityTier(tier.id)}
+                  onClick={() => {
+                    markDirty('qualityTier');
+                    setQualityTier(tier.id);
+                  }}
                   className={`py-2 px-2 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors flex flex-col items-center justify-center leading-tight text-center ${
                     qualityTier === tier.id
                       ? 'bg-[var(--pl-cta-via)] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)]'

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   PdfRenderedImagePage,
   PdfToImageFormat,
@@ -69,6 +70,12 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
   const [pageRangeExpr, setPageRangeExpr] = useState<string>('all');
   const [transparentBg, setTransparentBg] = useState<boolean>(false);
   const [result, setResult] = useState<PdfToImageResult | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState<boolean>(false);
+
+  const markDirty = (key: string) => {
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
 
   const handleSelectFile = (file: File) => {
     onError(null);
@@ -120,6 +127,45 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
       onError(err?.message || 'Failed to render PDF pages as images.');
     } finally {
       setIsWorking(false);
+    }
+  };
+
+  const handlePreviewField = async () => {
+    if (!onPreviewDocument) return;
+    onError(null);
+    if (!pdfFile) {
+      onError('Upload a PDF file first to preview your changes.');
+      return;
+    }
+    setIsPreviewingField(true);
+    try {
+      const res =
+        result ||
+        (await convertPdfToImages(
+          pdfFile,
+          {
+            format,
+            scale,
+            quality,
+            pageRangeExpr,
+            transparentBg: format !== 'jpg' && transparentBg,
+          },
+          (percent, status) => onProgress({ percent, status })
+        ));
+      setResult(res);
+      const firstPage = res.pages[0];
+      if (!firstPage) throw new Error('No rendered pages found to preview.');
+      onPreviewDocument({
+        title: firstPage.fileName,
+        fileName: firstPage.fileName,
+        blob: firstPage.blob,
+        subtitle: `Page ${firstPage.pageNumber} preview (${res.format.toUpperCase()}, ${firstPage.width}×${firstPage.height})`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Failed to render image preview.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
     }
   };
 
@@ -199,9 +245,17 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
 
         {/* Image Output Format */}
         <div className="space-y-1.5">
-          <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-            Output Format
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+              Output Format
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields.p2i_format) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              title="Preview output image format"
+              onClick={() => void handlePreviewField()}
+            />
+          </div>
           <div className="grid grid-cols-3 gap-1.5">
             {([
               { id: 'png', title: 'PNG', desc: 'Sharp text' },
@@ -211,7 +265,11 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setFormat(opt.id)}
+                onClick={() => {
+                  markDirty('p2i_format');
+                  setResult(null);
+                  setFormat(opt.id);
+                }}
                 className={`p-2 rounded-xl border text-left transition-colors cursor-pointer ${
                   format === opt.id
                     ? 'border-yellow-400 bg-yellow-400/10'
@@ -227,9 +285,17 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
 
         {/* DPI Resolution Scale */}
         <div className="space-y-1.5">
-          <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-            Resolution Scale
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+              Resolution Scale
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields.p2i_scale) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              title="Preview resolution scale"
+              onClick={() => void handlePreviewField()}
+            />
+          </div>
           <div className="grid grid-cols-4 gap-1.5">
             {([
               { s: 1 as PdfToImageScale, label: '1× Screen', hint: '72 DPI' },
@@ -240,7 +306,11 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
               <button
                 key={item.s}
                 type="button"
-                onClick={() => setScale(item.s)}
+                onClick={() => {
+                  markDirty('p2i_scale');
+                  setResult(null);
+                  setScale(item.s);
+                }}
                 className={`py-1.5 px-1.5 rounded-xl border text-center transition-colors cursor-pointer ${
                   scale === item.s
                     ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
@@ -263,13 +333,25 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
         {/* Page Range & Options */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              Pages
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                Pages
+              </label>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields.p2i_pages) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                title="Preview page selection"
+                onClick={() => void handlePreviewField()}
+              />
+            </div>
             <input
               type="text"
               value={pageRangeExpr}
-              onChange={(e) => setPageRangeExpr(e.target.value)}
+              onChange={(e) => {
+                markDirty('p2i_pages');
+                setResult(null);
+                setPageRangeExpr(e.target.value);
+              }}
               placeholder="all or 1-3, 5"
               className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:border-yellow-400"
             />
@@ -277,9 +359,17 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
 
           {format !== 'png' ? (
             <div>
-              <div className="flex items-center justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+              <div className="flex items-center justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1 gap-2">
                 <span>Quality</span>
-                <span className="font-mono tabular-nums">{Math.round(quality * 100)}%</span>
+                <div className="flex items-center gap-1.5">
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields.p2i_quality) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    title="Preview image quality"
+                    onClick={() => void handlePreviewField()}
+                  />
+                  <span className="font-mono tabular-nums">{Math.round(quality * 100)}%</span>
+                </div>
               </div>
               <input
                 type="range"
@@ -287,21 +377,35 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
                 max={1}
                 step={0.04}
                 value={quality}
-                onChange={(e) => setQuality(parseFloat(e.target.value))}
+                onChange={(e) => {
+                  markDirty('p2i_quality');
+                  setResult(null);
+                  setQuality(parseFloat(e.target.value));
+                }}
                 className="w-full accent-yellow-400 cursor-pointer mt-1.5"
               />
             </div>
           ) : (
-            <div className="flex items-end">
-              <label className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+            <div className="flex items-end gap-1.5">
+              <label className="flex-1 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={transparentBg}
-                  onChange={(e) => setTransparentBg(e.target.checked)}
+                  onChange={(e) => {
+                    markDirty('p2i_trans');
+                    setResult(null);
+                    setTransparentBg(e.target.checked);
+                  }}
                   className="accent-yellow-400"
                 />
                 <span>Transparent base</span>
               </label>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields.p2i_trans) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                title="Preview transparent PNG"
+                onClick={() => void handlePreviewField()}
+              />
             </div>
           )}
         </div>

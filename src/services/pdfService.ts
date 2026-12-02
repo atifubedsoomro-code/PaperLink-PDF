@@ -5,10 +5,10 @@ import { COVER_THEMES } from '../constants/themes';
 import {
   computeCoverRenderSignature,
   getCoverFontCssFamily,
-  getTemplateGeometry,
   normalizeLayoutStyle,
   NormalizedCoverLayout,
   parseSummaryLines,
+  resolveAutoLayoutCoverMetrics,
   resolveEffectiveColors,
 } from '../utils/coverFormatting';
 import { renderCustomTextStampDataUrl } from '../utils/stampRenderer';
@@ -1070,7 +1070,10 @@ export async function generateCoverPagePdf(
       : Math.round((PREVIEW_PAPER_W * 841.89) / 595.28);
   const page = pdfDoc.addPage([dims.width, dims.height]);
 
+  const autoMetrics = resolveAutoLayoutCoverMetrics(coverData, theme, paperH500);
+
   const off = (key: CoverDraggableKey) => {
+    if (!autoMetrics.allowOffsets) return { dx: 0, dy: 0 };
     const o = coverData.elementOffsets?.[key];
     return {
       dx: (o?.x ?? 0) * s,
@@ -1114,7 +1117,7 @@ export async function generateCoverPagePdf(
   const borderRgb = hexToPdfRgb(borderHex);
   const dividerRgb = hexToPdfRgb(isDarkTheme ? '#334155' : '#cbd5e1');
 
-  const geom = getTemplateGeometry(theme.layoutStyle, paperH500, coverData);
+  const geom = autoMetrics.geom;
   const norm = geom.normalized;
   const isCentered = geom.isCentered;
 
@@ -1241,7 +1244,7 @@ export async function generateCoverPagePdf(
       primaryHex,
       accentHex,
       isDarkTheme,
-      coverData.bannerHeightPx
+      autoMetrics.bannerHeightPx
     );
   }
   if (chromePngBytes) {
@@ -1378,7 +1381,7 @@ export async function generateCoverPagePdf(
   const qrPos = coverData.qrPosition || 'bottom-right';
   const ctaRaw =
     coverData.qrCallToAction || 'Scan with phone camera to view full soft copy on Google Drive.';
-  const ctaFontPx = coverData.qrCtaFontSize ?? 9;
+  const ctaFontPx = autoMetrics.qrCtaFontSize;
 
   const syncStampText = coverData.showSyncTimestamp
     ? `Synced ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
@@ -1410,23 +1413,23 @@ export async function generateCoverPagePdf(
     }
   }
 
-  const titlePx = Math.max(16, Math.min(54, coverData.titleFontSize || 30));
+  const titlePx = Math.max(16, Math.min(54, autoMetrics.titleFontSize));
   const titleFontSize = titlePx * s;
   const titleLineH = titleFontSize * 1.2;
   const titleWeight = coverData.titleBold === false ? 500 : 800;
 
-  const subPx = Math.max(10, Math.min(26, coverData.subtitleFontSize || 14));
+  const subPx = Math.max(10, Math.min(26, autoMetrics.subtitleFontSize));
   const subFontSize = subPx * s;
   const subLineH = subFontSize * 1.35;
   const subWeight = coverData.subtitleBold ? 700 : 500;
 
-  const sumPx = Math.max(8, Math.min(22, coverData.summaryFontSize || 12));
+  const sumPx = Math.max(8, Math.min(22, autoMetrics.summaryFontSize));
   const sumFontSize = sumPx * s;
-  const sumLineH = sumFontSize * (coverData.summaryLineHeight ?? 1.45);
+  const sumLineH = sumFontSize * autoMetrics.summaryLineHeight;
   const sumWeight = coverData.summaryBold ? 700 : 400;
 
-  const metaFontPx = coverData.metaFontSize ?? 12;
-  const headerFontPx = coverData.headerMetaFontSize ?? 11;
+  const metaFontPx = autoMetrics.metaFontSize;
+  const headerFontPx = autoMetrics.headerMetaFontSize;
 
   // ============================================================================
   // PATH A: 1:1 DOM-SLOT ALIGNED EXPORT (Guarantees preview & PDF match identically)
@@ -1940,7 +1943,7 @@ export async function generateCoverPagePdf(
     const padBottom = geom.padBottom * s;
     const contentWidth = dims.width - padXLeft - padXRight;
 
-    const qrImgSize = (coverData.qrSizePx ?? 108) * s;
+    const qrImgSize = autoMetrics.qrSizePx * s;
     const qrCardPad = 8 * s;
     const qrLabelH = 16 * s;
     const qrCardW = qrImgSize + qrCardPad * 2;
@@ -1951,7 +1954,7 @@ export async function generateCoverPagePdf(
     let sigDrawW = 0;
     let sigDrawH = 0;
     if (embeddedSignature) {
-      const maxH = (coverData.signatureScalePx ?? 36) * s;
+      const maxH = autoMetrics.signatureScalePx * s;
       const maxW = maxH * 3.4;
       const ratio = Math.min(maxW / embeddedSignature.width, maxH / embeddedSignature.height);
       sigDrawW = embeddedSignature.width * ratio;
@@ -2037,24 +2040,24 @@ export async function generateCoverPagePdf(
 
     // Middle Stack
     const topAreaStart = dims.height - geom.padTop * s;
-    const titleAreaFrac = Math.max(0.4, Math.min(1, (coverData.titleAreaWidthPct ?? 100) / 100));
+    const titleAreaFrac = Math.max(0.4, Math.min(1, autoMetrics.titleAreaWidthPct / 100));
     const titleBoxW = contentWidth * titleAreaFrac;
     const titleBoxX = isCentered ? padXLeft + (contentWidth - titleBoxW) / 2 : padXLeft;
-    const sumAreaFrac = Math.max(0.4, Math.min(1, (coverData.summaryAreaWidthPct ?? 100) / 100));
+    const sumAreaFrac = Math.max(0.4, Math.min(1, autoMetrics.summaryAreaWidthPct / 100));
     const sumBoxW = contentWidth * sumAreaFrac;
     const sumBoxX = isCentered ? padXLeft + (contentWidth - sumBoxW) / 2 : padXLeft;
 
     let cursorY = topAreaStart;
     if (embeddedLogo) {
-      const maxH = (coverData.logoScalePx ?? 40) * s;
+      const maxH = autoMetrics.logoScalePx * s;
       const ratio = Math.min((maxH * 3.8) / embeddedLogo.width, maxH / embeddedLogo.height);
       const lw = embeddedLogo.width * ratio;
       const lh = embeddedLogo.height * ratio;
       const lOff = off('logo');
       const lx =
-        coverData.logoPosition === 'top-center'
+        autoMetrics.logoPosition === 'top-center'
           ? padXLeft + (contentWidth - lw) / 2
-          : coverData.logoPosition === 'top-right'
+          : autoMetrics.logoPosition === 'top-right'
           ? dims.width - padXRight - lw
           : padXLeft;
       page.drawImage(embeddedLogo, { x: lx + lOff.dx, y: cursorY - lh + lOff.dy, width: lw, height: lh });

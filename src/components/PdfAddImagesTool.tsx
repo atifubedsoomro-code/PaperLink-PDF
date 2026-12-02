@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   PdfPicturePlacement,
   PdfAddPicturesResult,
@@ -88,6 +89,12 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lockAspect, setLockAspect] = useState(true);
   const [result, setResult] = useState<PdfAddPicturesResult | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+
+  const markDirty = (key: string) => {
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
 
   const dragRef = useRef<{
     id: string;
@@ -288,6 +295,35 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
       onError(err?.message || 'Failed to add pictures to PDF.');
     } finally {
       setIsWorking(false);
+    }
+  };
+
+  const handlePreviewField = async () => {
+    if (!onPreviewDocument) return;
+    onError(null);
+    if (!sourceFile) {
+      onError('Select a PDF file first to preview your changes.');
+      return;
+    }
+    setIsPreviewingField(true);
+    try {
+      const res =
+        result ||
+        (await applyPicturesToPdf(sourceFile, placements, (percent, status) =>
+          onProgress({ percent, status })
+        ));
+      setResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.picturesCount} pictures embedded`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Failed to render PDF preview.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
     }
   };
 
@@ -615,27 +651,44 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                 <div className="space-y-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-zinc-500 truncate">{selected.label}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateSelected((p) => ({
-                          ...p,
-                          rotationDeg: (p.rotationDeg + 90) % 360,
-                        }))
-                      }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400 font-semibold cursor-pointer shrink-0"
-                    >
-                      <RotateCw className="w-3.5 h-3.5" />
-                      <span>Rotate ({selected.rotationDeg}°)</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.pic_rotate) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview rotated picture in PDF"
+                        onClick={() => void handlePreviewField()}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          markDirty('pic_rotate');
+                          updateSelected((p) => ({
+                            ...p,
+                            rotationDeg: (p.rotationDeg + 90) % 360,
+                          }));
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400 font-semibold cursor-pointer shrink-0"
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                        <span>Rotate ({selected.rotationDeg}°)</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                    <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1 gap-2">
                       <span>Width Scale</span>
-                      <span className="font-mono font-bold tabular-nums">
-                        {Math.round(selected.widthFraction * 100)}%
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields.pic_scale) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          title="Preview picture scale in PDF"
+                          onClick={() => void handlePreviewField()}
+                        />
+                        <span className="font-mono font-bold tabular-nums">
+                          {Math.round(selected.widthFraction * 100)}%
+                        </span>
+                      </div>
                     </div>
                     <input
                       type="range"
@@ -643,6 +696,7 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                       max="92"
                       value={Math.round(selected.widthFraction * 100)}
                       onChange={(e) => {
+                        markDirty('pic_scale');
                         const newW = Number(e.target.value) / 100;
                         updateSelected((p) => {
                           if (!lockAspect) return { ...p, widthFraction: newW };
@@ -659,33 +713,53 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                    <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1 gap-2">
                       <span>Opacity</span>
-                      <span className="font-mono font-bold tabular-nums">
-                        {Math.round(selected.opacity * 100)}%
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields.pic_opacity) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          title="Preview picture opacity in PDF"
+                          onClick={() => void handlePreviewField()}
+                        />
+                        <span className="font-mono font-bold tabular-nums">
+                          {Math.round(selected.opacity * 100)}%
+                        </span>
+                      </div>
                     </div>
                     <input
                       type="range"
                       min="15"
                       max="100"
                       value={Math.round(selected.opacity * 100)}
-                      onChange={(e) =>
-                        updateSelected((p) => ({ ...p, opacity: Number(e.target.value) / 100 }))
-                      }
+                      onChange={(e) => {
+                        markDirty('pic_opacity');
+                        updateSelected((p) => ({ ...p, opacity: Number(e.target.value) / 100 }));
+                      }}
                       className="w-full accent-yellow-400 cursor-pointer"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <span className="block text-zinc-600 dark:text-zinc-400 mb-1">Corners</span>
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="block text-zinc-600 dark:text-zinc-400">Corners</span>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields.pic_corners) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          title="Preview corner style in PDF"
+                          onClick={() => void handlePreviewField()}
+                        />
+                      </div>
                       <div className="grid grid-cols-3 gap-1">
                         {(['square', 'rounded', 'circle'] as PictureCornerStyle[]).map((style) => (
                           <button
                             key={style}
                             type="button"
-                            onClick={() => updateSelected((p) => ({ ...p, cornerStyle: style }))}
+                            onClick={() => {
+                              markDirty('pic_corners');
+                              updateSelected((p) => ({ ...p, cornerStyle: style }));
+                            }}
                             className={`py-1.5 rounded-lg border text-[11px] font-semibold capitalize cursor-pointer ${
                               selected.cornerStyle === style
                                 ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
@@ -699,27 +773,37 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                     </div>
 
                     <div>
-                      <span className="block text-zinc-600 dark:text-zinc-400 mb-1">Frame Border</span>
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="block text-zinc-600 dark:text-zinc-400">Frame Border</span>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields.pic_border) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          title="Preview frame border in PDF"
+                          onClick={() => void handlePreviewField()}
+                        />
+                      </div>
                       <div className="flex items-center gap-2">
                         <input
                           type="number"
                           min={0}
                           max={8}
                           value={selected.borderWidth}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            markDirty('pic_border');
                             updateSelected((p) => ({
                               ...p,
                               borderWidth: Math.max(0, Math.min(8, Number(e.target.value) || 0)),
-                            }))
-                          }
+                            }));
+                          }}
                           className="w-16 px-2 py-1 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono"
                         />
                         <input
                           type="color"
                           value={selected.borderColor}
-                          onChange={(e) =>
-                            updateSelected((p) => ({ ...p, borderColor: e.target.value }))
-                          }
+                          onChange={(e) => {
+                            markDirty('pic_border');
+                            updateSelected((p) => ({ ...p, borderColor: e.target.value }));
+                          }}
                           className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent"
                           title="Frame border color"
                         />

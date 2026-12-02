@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   CompressionLevel,
   PdfMergeSource,
@@ -305,6 +306,20 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
   const [scanAutoWatermark, setScanAutoWatermark] = useState(true);
   const [scanWatermarkCutoff, setScanWatermarkCutoff] = useState(176);
   const [scanPageRange, setScanPageRange] = useState('');
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+
+  const ensureWorkingFileForPreview = (): File | null => {
+    if (!workingFile) {
+      onError('Open or drop a PDF first to preview this change.');
+      return null;
+    }
+    if (!onPreviewDocument) return null;
+    return workingFile;
+  };
 
   // Helper: render reusable export result card
   const renderOutputCard = () => {
@@ -514,26 +529,56 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewPageOps = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument || activeKept === 0) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const res = await transformPdfPages(target, pageThumbs);
+        const outName = target.name.replace(/\.pdf$/i, '_pages_preview.pdf');
+        onPreviewDocument({
+          title: outName,
+          fileName: outName,
+          blob: res.blob,
+          subtitle: `Page Organization Preview · ${res.pageCount} pages`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Could not generate page preview.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-zinc-600 dark:text-zinc-400 tabular-nums">
             {activeKept} / {pageThumbs.length} pages kept
           </span>
-          <button
-            type="button"
-            disabled={!hasChanges || isWorking}
-            onClick={() =>
-              setPageThumbs((prev) =>
-                [...prev]
-                  .sort((a, b) => a.originalIndex - b.originalIndex)
-                  .map((p) => ({ ...p, deleted: false, rotationDelta: 0 }))
-              )
-            }
-            className="text-[11px] font-semibold text-amber-600 dark:text-yellow-400 hover:underline disabled:opacity-40 cursor-pointer"
-          >
-            Reset Order
-          </button>
+          <div className="flex items-center gap-2">
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['rotate-delete-ops']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              disabled={!workingFile || activeKept === 0}
+              onClick={() => void handlePreviewPageOps()}
+            />
+            <button
+              type="button"
+              disabled={!hasChanges || isWorking}
+              onClick={() => {
+                setPageThumbs((prev) =>
+                  [...prev]
+                    .sort((a, b) => a.originalIndex - b.originalIndex)
+                    .map((p) => ({ ...p, deleted: false, rotationDelta: 0 }))
+                );
+                markDirty('rotate-delete-ops');
+              }}
+              className="text-[11px] font-semibold text-amber-600 dark:text-yellow-400 hover:underline disabled:opacity-40 cursor-pointer"
+            >
+              Reset Order
+            </button>
+          </div>
         </div>
 
         <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
@@ -566,13 +611,14 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
                 <button
                   type="button"
                   disabled={idx === 0}
-                  onClick={() =>
+                  onClick={() => {
                     setPageThumbs((prev) => {
                       const next = [...prev];
                       [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
                       return next;
-                    })
-                  }
+                    });
+                    markDirty('rotate-delete-ops');
+                  }}
                   className="p-1 rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-35 cursor-pointer"
                   title="Move up"
                 >
@@ -581,13 +627,14 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
                 <button
                   type="button"
                   disabled={idx === pageThumbs.length - 1}
-                  onClick={() =>
+                  onClick={() => {
                     setPageThumbs((prev) => {
                       const next = [...prev];
                       [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
                       return next;
-                    })
-                  }
+                    });
+                    markDirty('rotate-delete-ops');
+                  }}
                   className="p-1 rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-35 cursor-pointer"
                   title="Move down"
                 >
@@ -595,13 +642,14 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
                     setPageThumbs((prev) =>
                       prev.map((item, i) =>
                         i === idx ? { ...item, rotationDelta: (item.rotationDelta + 90) % 360 } : item
                       )
-                    )
-                  }
+                    );
+                    markDirty('rotate-delete-ops');
+                  }}
                   className="p-1 rounded border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 cursor-pointer"
                   title="Rotate 90°"
                 >
@@ -609,11 +657,12 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
                     setPageThumbs((prev) =>
                       prev.map((item, i) => (i === idx ? { ...item, deleted: !item.deleted } : item))
-                    )
-                  }
+                    );
+                    markDirty('rotate-delete-ops');
+                  }}
                   className={`p-1 rounded border cursor-pointer ${
                     pg.deleted
                       ? 'border-emerald-500 text-emerald-600'
@@ -650,9 +699,42 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
           if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf')) continue;
           added.push(await inspectPdfSource(f));
         }
-        setExtraMergeFiles((prev) => [...prev, ...added]);
+        if (added.length > 0) {
+          setExtraMergeFiles((prev) => [...prev, ...added]);
+          markDirty('merge-files');
+        }
       } catch (err: any) {
         onError(err?.message || 'Could not inspect selected PDF.');
+      }
+    };
+
+    const handlePreviewMerge = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      if (extraMergeFiles.length === 0) {
+        onError('Add at least one PDF to preview the merge result.');
+        return;
+      }
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const currentSrc = await inspectPdfSource(target);
+        const ordered =
+          mergePosition === 'before'
+            ? [...extraMergeFiles, currentSrc]
+            : [currentSrc, ...extraMergeFiles];
+        const res = await mergeMultiplePdfs(ordered, target.name.replace(/\.pdf$/i, ''));
+        const outName = target.name.replace(/\.pdf$/i, '_merged_preview.pdf');
+        onPreviewDocument({
+          title: outName,
+          fileName: outName,
+          blob: res.blob,
+          subtitle: `Merge Preview · ${res.totalPages} total pages`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Failed to preview merged PDF.');
+      } finally {
+        setIsPreviewingField(false);
       }
     };
 
@@ -712,21 +794,34 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
           Combine extra PDFs directly into your active PDF without leaving the editor.
         </p>
 
-        <div className="grid grid-cols-2 gap-1.5">
-          {(['after', 'before'] as const).map((pos) => (
-            <button
-              key={pos}
-              type="button"
-              onClick={() => setMergePosition(pos)}
-              className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
-                mergePosition === pos
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {pos === 'after' ? 'Append After' : 'Prepend Before'}
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500">Insert Order</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['merge-pos']) && extraMergeFiles.length > 0 && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewMerge()}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(['after', 'before'] as const).map((pos) => (
+              <button
+                key={pos}
+                type="button"
+                onClick={() => {
+                  setMergePosition(pos);
+                  markDirty('merge-pos');
+                }}
+                className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
+                  mergePosition === pos
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {pos === 'after' ? 'Append After' : 'Prepend Before'}
+              </button>
+            ))}
+          </div>
         </div>
 
         <button
@@ -739,25 +834,40 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
         </button>
 
         {extraMergeFiles.length > 0 && (
-          <div className="space-y-1.5 max-h-40 overflow-y-auto">
-            {extraMergeFiles.map((src, i) => (
-              <div
-                key={src.id}
-                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-zinc-900 dark:text-white">{src.name}</p>
-                  <p className="text-[10px] font-mono text-zinc-500 tabular-nums">{src.pageCount} pages</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setExtraMergeFiles((prev) => prev.filter((_, idx) => idx !== i))}
-                  className="p-1 text-zinc-400 hover:text-red-500 cursor-pointer"
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-zinc-500">
+                Queued PDFs ({extraMergeFiles.length})
+              </span>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['merge-files']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewMerge()}
+              />
+            </div>
+            <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              {extraMergeFiles.map((src, i) => (
+                <div
+                  key={src.id}
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-zinc-900 dark:text-white">{src.name}</p>
+                    <p className="text-[10px] font-mono text-zinc-500 tabular-nums">{src.pageCount} pages</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExtraMergeFiles((prev) => prev.filter((_, idx) => idx !== i));
+                      markDirty('merge-files');
+                    }}
+                    className="p-1 text-zinc-400 hover:text-red-500 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -812,39 +922,82 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewSplit = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const res = await splitPdfFile(target, splitMode, splitExpr);
+        const first = res.files[0];
+        if (!first) throw new Error('No pages matched that range.');
+        onPreviewDocument({
+          title: first.fileName,
+          fileName: first.fileName,
+          blob: first.blob,
+          subtitle: `Split Preview (${first.label}) · ${res.files.length} part(s) total`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Could not preview split range.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
-        <div className="grid grid-cols-2 gap-1.5">
-          {[
-            { id: 'extract-range' as const, label: 'Extract Range' },
-            { id: 'fixed-chunks' as const, label: 'Fixed Chunks' },
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => {
-                setSplitMode(m.id);
-                setSplitExpr(m.id === 'extract-range' ? `1-${Math.max(1, Math.min(2, pageCount))}` : '1');
-              }}
-              className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
-                splitMode === m.id
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Split Mode</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['split-mode']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewSplit()}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { id: 'extract-range' as const, label: 'Extract Range' },
+              { id: 'fixed-chunks' as const, label: 'Fixed Chunks' },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setSplitMode(m.id);
+                  setSplitExpr(m.id === 'extract-range' ? `1-${Math.max(1, Math.min(2, pageCount))}` : '1');
+                  markDirty('split-mode');
+                }}
+                className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
+                  splitMode === m.id
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div>
-          <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-            {splitMode === 'extract-range' ? `Page Range (1–${pageCount})` : 'Pages per Chunk'}
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              {splitMode === 'extract-range' ? `Page Range (1–${pageCount})` : 'Pages per Chunk'}
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['split-expr']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewSplit()}
+            />
+          </div>
           <input
             type="text"
             value={splitExpr}
-            onChange={(e) => setSplitExpr(e.target.value)}
+            onChange={(e) => {
+              setSplitExpr(e.target.value);
+              markDirty('split-expr');
+            }}
             placeholder={splitMode === 'extract-range' ? 'e.g. 1-3, 5' : 'e.g. 2'}
             className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-xs"
           />
@@ -938,6 +1091,36 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewScanCrop = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const previewRange = scanPageRange.trim() || (pageCount > 4 ? String(currentPage) : '');
+        const res = await scanCropAndCleanPdf(target, {
+          autoDetectEdges: scanAutoDetectEdges,
+          autoRemoveWatermark: scanAutoWatermark,
+          flattenShadows: scanFlattenShadows,
+          enhanceMode: scanEnhanceMode,
+          fitPage: scanFitPage,
+          watermarkCutoff: scanWatermarkCutoff,
+          pageRangeExpr: previewRange,
+        });
+        const outName = target.name.replace(/\.pdf$/i, '_scan_preview.pdf');
+        onPreviewDocument({
+          title: outName,
+          fileName: outName,
+          blob: res.blob,
+          subtitle: `Auto-Scan Preview · ${res.processedPages} page(s) rendered`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Failed to generate auto-scan preview.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
         <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
@@ -945,9 +1128,16 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
         </p>
 
         <div>
-          <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-            Scan Enhancement Preset
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              Scan Enhancement Preset
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['scan-mode']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewScanCrop()}
+            />
+          </div>
           <div className="grid grid-cols-2 gap-1.5">
             {[
               { id: 'magic-color' as const, label: 'Magic Color' },
@@ -958,7 +1148,10 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
               <button
                 key={mode.id}
                 type="button"
-                onClick={() => setScanEnhanceMode(mode.id)}
+                onClick={() => {
+                  setScanEnhanceMode(mode.id);
+                  markDirty('scan-mode');
+                }}
                 className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
                   scanEnhanceMode === mode.id
                     ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
@@ -972,12 +1165,22 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
         </div>
 
         <div>
-          <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-            Whole-Page Fit Mode
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              Whole-Page Fit Mode
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['scan-fit']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewScanCrop()}
+            />
+          </div>
           <select
             value={scanFitPage}
-            onChange={(e) => setScanFitPage(e.target.value as PdfScanFitPage)}
+            onChange={(e) => {
+              setScanFitPage(e.target.value as PdfScanFitPage);
+              markDirty('scan-fit');
+            }}
             className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs font-medium"
           >
             <option value="a4-full-bleed">A4 Whole-Page Bleed (Recommended)</option>
@@ -988,6 +1191,16 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
         </div>
 
         <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              Cleanup Options
+            </span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['scan-opts']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewScanCrop()}
+            />
+          </div>
           {[
             {
               label: 'Auto-crop phone desk/dark margins',
@@ -1012,7 +1225,10 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
               <input
                 type="checkbox"
                 checked={opt.checked}
-                onChange={(e) => opt.onChange(e.target.checked)}
+                onChange={(e) => {
+                  opt.onChange(e.target.checked);
+                  markDirty('scan-opts');
+                }}
                 className="accent-yellow-400 rounded cursor-pointer"
               />
               <span>{opt.label}</span>
@@ -1022,29 +1238,49 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
 
         {scanAutoWatermark && (
           <div>
-            <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+            <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
               <span>Watermark Strip Strength</span>
-              <span className="font-mono font-bold tabular-nums">{scanWatermarkCutoff}</span>
+              <div className="flex items-center gap-1.5">
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['scan-cutoff']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewScanCrop()}
+                />
+                <span className="font-mono font-bold tabular-nums">{scanWatermarkCutoff}</span>
+              </div>
             </div>
             <input
               type="range"
               min="125"
               max="235"
               value={scanWatermarkCutoff}
-              onChange={(e) => setScanWatermarkCutoff(Number(e.target.value))}
+              onChange={(e) => {
+                setScanWatermarkCutoff(Number(e.target.value));
+                markDirty('scan-cutoff');
+              }}
               className="w-full accent-yellow-400 cursor-pointer"
             />
           </div>
         )}
 
         <div>
-          <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-            Page Range (blank = all pages)
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              Page Range (blank = all pages)
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['scan-range']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewScanCrop()}
+            />
+          </div>
           <input
             type="text"
             value={scanPageRange}
-            onChange={(e) => setScanPageRange(e.target.value)}
+            onChange={(e) => {
+              setScanPageRange(e.target.value);
+              markDirty('scan-range');
+            }}
             placeholder={`e.g. 1-${pageCount}`}
             className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-xs"
           />
@@ -1105,81 +1341,164 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewWatermarkClean = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const previewRange = rmPageRange.trim() || (pageCount > 4 ? String(currentPage) : '');
+        const res = await removePdfWatermark(target, {
+          engine: rmEngine,
+          luminanceCutoff,
+          textDarkenBoost,
+          tintSensitivity: 25,
+          removeLightGreyWatermarks: true,
+          watermarkKeywords: rmKeywords,
+          pageRangeExpr: previewRange,
+        });
+        const outName = target.name.replace(/\.pdf$/i, '_cleaned_preview.pdf');
+        onPreviewDocument({
+          title: outName,
+          fileName: outName,
+          blob: res.blob,
+          subtitle: `Watermark Cleanup Preview · ${res.cleanedPages} page(s)`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Could not preview watermark cleanup.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
-        <div className="grid grid-cols-2 gap-1.5">
-          {[
-            { id: 'pixel-clean' as const, label: 'Pixel Clean' },
-            { id: 'vector-layer' as const, label: 'Vector Strip' },
-          ].map((eng) => (
-            <button
-              key={eng.id}
-              type="button"
-              onClick={() => setRmEngine(eng.id)}
-              className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
-                rmEngine === eng.id
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {eng.label}
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Removal Engine</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['rm-engine']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewWatermarkClean()}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { id: 'pixel-clean' as const, label: 'Pixel Clean' },
+              { id: 'vector-layer' as const, label: 'Vector Strip' },
+            ].map((eng) => (
+              <button
+                key={eng.id}
+                type="button"
+                onClick={() => {
+                  setRmEngine(eng.id);
+                  markDirty('rm-engine');
+                }}
+                className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
+                  rmEngine === eng.id
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {eng.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {rmEngine === 'pixel-clean' ? (
           <div className="space-y-2.5">
             <div>
-              <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+              <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                 <span>Watermark Cutoff</span>
-                <span className="font-mono font-bold tabular-nums">{luminanceCutoff}</span>
+                <div className="flex items-center gap-1.5">
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['rm-cutoff']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewWatermarkClean()}
+                  />
+                  <span className="font-mono font-bold tabular-nums">{luminanceCutoff}</span>
+                </div>
               </div>
               <input
                 type="range"
                 min="115"
                 max="240"
                 value={luminanceCutoff}
-                onChange={(e) => setLuminanceCutoff(Number(e.target.value))}
+                onChange={(e) => {
+                  setLuminanceCutoff(Number(e.target.value));
+                  markDirty('rm-cutoff');
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
             <div>
-              <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+              <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                 <span>Ink Darken Boost</span>
-                <span className="font-mono font-bold tabular-nums">{textDarkenBoost}%</span>
+                <div className="flex items-center gap-1.5">
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['rm-darken']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewWatermarkClean()}
+                  />
+                  <span className="font-mono font-bold tabular-nums">{textDarkenBoost}%</span>
+                </div>
               </div>
               <input
                 type="range"
                 min="0"
                 max="100"
                 value={textDarkenBoost}
-                onChange={(e) => setTextDarkenBoost(Number(e.target.value))}
+                onChange={(e) => {
+                  setTextDarkenBoost(Number(e.target.value));
+                  markDirty('rm-darken');
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
           </div>
         ) : (
           <div>
-            <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-              Target Watermark Keywords
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                Target Watermark Keywords
+              </label>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['rm-keywords']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewWatermarkClean()}
+              />
+            </div>
             <input
               type="text"
               value={rmKeywords}
-              onChange={(e) => setRmKeywords(e.target.value)}
+              onChange={(e) => {
+                setRmKeywords(e.target.value);
+                markDirty('rm-keywords');
+              }}
               className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
             />
           </div>
         )}
 
         <div>
-          <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-            Page Range (blank = all pages)
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              Page Range (blank = all pages)
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['rm-range']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewWatermarkClean()}
+            />
+          </div>
           <input
             type="text"
             value={rmPageRange}
-            onChange={(e) => setRmPageRange(e.target.value)}
+            onChange={(e) => {
+              setRmPageRange(e.target.value);
+              markDirty('rm-range');
+            }}
             placeholder={`e.g. 1-${pageCount}`}
             className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-xs"
           />
@@ -1243,6 +1562,38 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewWatermarkAdd = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const res = await applyPdfWatermarkAndNumbers(target, {
+          watermarkText: wmText,
+          layout: wmLayout,
+          fontSize: wmFontSize,
+          colorHex: wmColor,
+          opacity: wmOpacity,
+          rotationDeg: wmLayout === 'center' ? 0 : 40,
+          logoDataUrl: wmLogoUrl,
+          showPageNumbers,
+          pageNumberFormat: pageNumFmt,
+          pageNumberPosition: pageNumPos,
+        });
+        const outName = target.name.replace(/\.pdf$/i, '_watermark_preview.pdf');
+        onPreviewDocument({
+          title: outName,
+          fileName: outName,
+          blob: res.blob,
+          subtitle: `Watermark & Page # Preview · ${res.processedPages} page(s)`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Failed to render watermark preview.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
         <input
@@ -1254,67 +1605,113 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
             const f = e.target.files?.[0];
             if (!f) return;
             const reader = new FileReader();
-            reader.onload = () => setWmLogoUrl(String(reader.result || ''));
+            reader.onload = () => {
+              setWmLogoUrl(String(reader.result || ''));
+              markDirty('wm-style');
+            };
             reader.readAsDataURL(f);
             e.target.value = '';
           }}
         />
         <div>
-          <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-            Watermark Text (optional)
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              Watermark Text (optional)
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['wm-text']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewWatermarkAdd()}
+            />
+          </div>
           <input
             type="text"
             value={wmText}
-            onChange={(e) => setWmText(e.target.value)}
+            onChange={(e) => {
+              setWmText(e.target.value);
+              markDirty('wm-text');
+            }}
             placeholder="CONFIDENTIAL"
             className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-semibold text-xs"
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5">
-          {(['diagonal', 'center', 'tiled'] as const).map((lay) => (
-            <button
-              key={lay}
-              type="button"
-              onClick={() => setWmLayout(lay)}
-              className={`py-1.5 rounded-lg border capitalize font-semibold cursor-pointer ${
-                wmLayout === lay
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {lay}
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Layout</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['wm-layout']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewWatermarkAdd()}
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(['diagonal', 'center', 'tiled'] as const).map((lay) => (
+              <button
+                key={lay}
+                type="button"
+                onClick={() => {
+                  setWmLayout(lay);
+                  markDirty('wm-layout');
+                }}
+                className={`py-1.5 rounded-lg border capitalize font-semibold cursor-pointer ${
+                  wmLayout === lay
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {lay}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 items-center">
           <div>
-            <div className="flex justify-between text-zinc-500 mb-0.5">
+            <div className="flex items-center justify-between gap-1 text-zinc-500 mb-0.5">
               <span>Size</span>
-              <span className="font-mono font-bold tabular-nums">{wmFontSize}pt</span>
+              <div className="flex items-center gap-1.5">
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['wm-size']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewWatermarkAdd()}
+                />
+                <span className="font-mono font-bold tabular-nums">{wmFontSize}pt</span>
+              </div>
             </div>
             <input
               type="range"
               min="16"
               max="80"
               value={wmFontSize}
-              onChange={(e) => setWmFontSize(Number(e.target.value))}
+              onChange={(e) => {
+                setWmFontSize(Number(e.target.value));
+                markDirty('wm-size');
+              }}
               className="w-full accent-yellow-400 cursor-pointer"
             />
           </div>
           <div>
-            <div className="flex justify-between text-zinc-500 mb-0.5">
+            <div className="flex items-center justify-between gap-1 text-zinc-500 mb-0.5">
               <span>Opacity</span>
-              <span className="font-mono font-bold tabular-nums">{Math.round(wmOpacity * 100)}%</span>
+              <div className="flex items-center gap-1.5">
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['wm-opacity']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewWatermarkAdd()}
+                />
+                <span className="font-mono font-bold tabular-nums">{Math.round(wmOpacity * 100)}%</span>
+              </div>
             </div>
             <input
               type="range"
               min="8"
               max="85"
               value={Math.round(wmOpacity * 100)}
-              onChange={(e) => setWmOpacity(Number(e.target.value) / 100)}
+              onChange={(e) => {
+                setWmOpacity(Number(e.target.value) / 100);
+                markDirty('wm-opacity');
+              }}
               className="w-full accent-yellow-400 cursor-pointer"
             />
           </div>
@@ -1326,34 +1723,64 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
             <input
               type="color"
               value={wmColor}
-              onChange={(e) => setWmColor(e.target.value)}
+              onChange={(e) => {
+                setWmColor(e.target.value);
+                markDirty('wm-style');
+              }}
               className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => (wmLogoUrl ? setWmLogoUrl(null) : wmLogoRef.current?.click())}
-            className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 text-[11px] font-semibold cursor-pointer"
-          >
-            {wmLogoUrl ? 'Remove Logo' : '+ Logo Image'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['wm-style']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewWatermarkAdd()}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (wmLogoUrl) {
+                  setWmLogoUrl(null);
+                  markDirty('wm-style');
+                } else {
+                  wmLogoRef.current?.click();
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 text-[11px] font-semibold cursor-pointer"
+            >
+              {wmLogoUrl ? 'Remove Logo' : '+ Logo Image'}
+            </button>
+          </div>
         </div>
 
         <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="font-semibold text-zinc-800 dark:text-zinc-200">Stamp Page Numbers</span>
-            <input
-              type="checkbox"
-              checked={showPageNumbers}
-              onChange={(e) => setShowPageNumbers(e.target.checked)}
-              className="accent-yellow-400 w-4 h-4 cursor-pointer"
+          <div className="flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showPageNumbers}
+                onChange={(e) => {
+                  setShowPageNumbers(e.target.checked);
+                  markDirty('wm-pagenum');
+                }}
+                className="accent-yellow-400 w-4 h-4 cursor-pointer"
+              />
+              <span className="font-semibold text-zinc-800 dark:text-zinc-200">Stamp Page Numbers</span>
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['wm-pagenum']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewWatermarkAdd()}
             />
-          </label>
+          </div>
           {showPageNumbers && (
             <div className="grid grid-cols-2 gap-1.5">
               <select
                 value={pageNumFmt}
-                onChange={(e) => setPageNumFmt(e.target.value as any)}
+                onChange={(e) => {
+                  setPageNumFmt(e.target.value as any);
+                  markDirty('wm-pagenum');
+                }}
                 className="px-2 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-[11px]"
               >
                 <option value="Page X of Y">Page X of Y</option>
@@ -1362,7 +1789,10 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
               </select>
               <select
                 value={pageNumPos}
-                onChange={(e) => setPageNumPos(e.target.value as any)}
+                onChange={(e) => {
+                  setPageNumPos(e.target.value as any);
+                  markDirty('wm-pagenum');
+                }}
                 className="px-2 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-[11px]"
               >
                 <option value="bottom-right">Bottom Right</option>
@@ -1429,36 +1859,75 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewCompress = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const res = await compressPdfFile(target, compressLevel, undefined, compressQuality);
+        const outName = target.name.replace(/\.pdf$/i, '_compressed_preview.pdf');
+        onPreviewDocument({
+          title: outName,
+          fileName: outName,
+          blob: res.blob,
+          subtitle: `Compress Preview · ${formatBytes(res.originalSize)} → ${formatBytes(res.compressedSize)}`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Failed to preview compressed PDF.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
-        <div className="grid grid-cols-3 gap-1.5">
-          {[
-            { id: 'lossless' as const, label: 'Lossless', q: 98 },
-            { id: 'balanced' as const, label: 'Balanced', q: 70 },
-            { id: 'maximum' as const, label: 'Max', q: 38 },
-          ].map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => {
-                setCompressLevel(p.id);
-                setCompressQuality(p.q);
-              }}
-              className={`py-1.5 rounded-lg border font-semibold cursor-pointer ${
-                compressLevel === p.id
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Compression Preset</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['cmp-level']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewCompress()}
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { id: 'lossless' as const, label: 'Lossless', q: 98 },
+              { id: 'balanced' as const, label: 'Balanced', q: 70 },
+              { id: 'maximum' as const, label: 'Max', q: 38 },
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setCompressLevel(p.id);
+                  setCompressQuality(p.q);
+                  markDirty('cmp-level');
+                }}
+                className={`py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                  compressLevel === p.id
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div>
-          <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+          <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
             <span>Target Quality</span>
-            <span className="font-mono font-bold tabular-nums">{compressQuality}%</span>
+            <div className="flex items-center gap-1.5">
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['cmp-quality']) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewCompress()}
+              />
+              <span className="font-mono font-bold tabular-nums">{compressQuality}%</span>
+            </div>
           </div>
           <input
             type="range"
@@ -1469,6 +1938,7 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
               const q = Number(e.target.value);
               setCompressQuality(q);
               setCompressLevel(q >= 96 ? 'lossless' : q >= 55 ? 'balanced' : 'maximum');
+              markDirty('cmp-quality');
             }}
             className="w-full accent-yellow-400 cursor-pointer"
           />
@@ -1576,6 +2046,42 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewProtect = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      if (!userPassword.trim()) {
+        onError('Enter an open password first to preview encryption.');
+        return;
+      }
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const res = await protectPdfWithPassword(target, {
+          userPassword: userPassword.trim(),
+          algorithm,
+          permissions: {
+            printing: allowPrinting ? 'highResolution' : false,
+            modifying: false,
+            copying: allowCopying,
+            annotating: false,
+            fillingForms: false,
+            contentAccessibility: true,
+            documentAssembly: false,
+          },
+        });
+        onPreviewDocument({
+          title: res.fileName,
+          fileName: res.fileName,
+          blob: res.blob,
+          subtitle: `Encrypted Preview (${res.algorithm}) · ${res.pageCount} pages`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Could not preview protected PDF.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
         <input
@@ -1613,13 +2119,25 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
         </div>
 
         <div>
-          <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-            {protectMode === 'encrypt' ? 'New Open Password' : 'Existing PDF Password'}
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              {protectMode === 'encrypt' ? 'New Open Password' : 'Existing PDF Password'}
+            </label>
+            {protectMode === 'encrypt' && (
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['prot-pass']) && Boolean(userPassword.trim()) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewProtect()}
+              />
+            )}
+          </div>
           <input
             type="password"
             value={userPassword}
-            onChange={(e) => setUserPassword(e.target.value)}
+            onChange={(e) => {
+              setUserPassword(e.target.value);
+              markDirty('prot-pass');
+            }}
             placeholder="Enter password..."
             className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
           />
@@ -1627,41 +2145,67 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
 
         {protectMode === 'encrypt' ? (
           <>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(['AES-256', 'AES-128'] as const).map((alg) => (
-                <button
-                  key={alg}
-                  type="button"
-                  onClick={() => setAlgorithm(alg)}
-                  className={`py-1.5 rounded-lg border font-mono font-bold cursor-pointer ${
-                    algorithm === alg
-                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  {alg}
-                </button>
-              ))}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Cipher Strength</span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['prot-alg']) && Boolean(userPassword.trim()) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewProtect()}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['AES-256', 'AES-128'] as const).map((alg) => (
+                  <button
+                    key={alg}
+                    type="button"
+                    onClick={() => {
+                      setAlgorithm(alg);
+                      markDirty('prot-alg');
+                    }}
+                    className={`py-1.5 rounded-lg border font-mono font-bold cursor-pointer ${
+                      algorithm === alg
+                        ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                        : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {alg}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowPrinting}
-                  onChange={(e) => setAllowPrinting(e.target.checked)}
-                  className="accent-yellow-400"
-                />
-                <span>Allow Print</span>
-              </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowCopying}
-                  onChange={(e) => setAllowCopying(e.target.checked)}
-                  className="accent-yellow-400"
-                />
-                <span>Allow Copy</span>
-              </label>
+              <div className="flex items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allowPrinting}
+                    onChange={(e) => {
+                      setAllowPrinting(e.target.checked);
+                      markDirty('prot-perms');
+                    }}
+                    className="accent-yellow-400"
+                  />
+                  <span>Allow Print</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allowCopying}
+                    onChange={(e) => {
+                      setAllowCopying(e.target.checked);
+                      markDirty('prot-perms');
+                    }}
+                    className="accent-yellow-400"
+                  />
+                  <span>Allow Copy</span>
+                </label>
+              </div>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['prot-perms']) && Boolean(userPassword.trim()) && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewProtect()}
+              />
             </div>
             <button
               type="button"
@@ -1725,26 +2269,59 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewWord = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const res = await convertPdfToWord(target, p2wMode);
+        onPreviewDocument({
+          title: res.fileName,
+          fileName: res.fileName,
+          blob: res.blob,
+          subtitle: `Word Document Preview · ${res.pageCount} pages`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Could not generate Word preview.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
-        <div className="grid grid-cols-2 gap-1.5">
-          {[
-            { id: 'editable' as const, label: 'Editable Text' },
-            { id: 'layout' as const, label: 'Preserve Layout' },
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setP2wMode(m.id)}
-              className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
-                p2wMode === m.id
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Conversion Mode</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['p2w-mode']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewWord()}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { id: 'editable' as const, label: 'Editable Text' },
+              { id: 'layout' as const, label: 'Preserve Layout' },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setP2wMode(m.id);
+                  markDirty('p2w-mode');
+                }}
+                className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
+                  p2wMode === m.id
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
         </div>
         <button
           type="button"
@@ -1801,39 +2378,92 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewImages = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const res = await convertPdfToImages(target, {
+          format: p2iFormat,
+          scale: p2iScale,
+          quality: 0.92,
+          pageRangeExpr: String(currentPage),
+        });
+        const first = res.pages[0];
+        if (!first) throw new Error('No page image rendered.');
+        onPreviewDocument({
+          title: first.fileName,
+          fileName: first.fileName,
+          blob: first.blob,
+          subtitle: `Image Preview · Page ${currentPage} (${p2iFormat.toUpperCase()} @ ${p2iScale}x)`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Could not generate image preview.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
-        <div className="grid grid-cols-3 gap-1.5">
-          {(['png', 'jpg', 'webp'] as const).map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              onClick={() => setP2iFormat(fmt)}
-              className={`py-1.5 rounded-lg border font-mono font-bold uppercase cursor-pointer ${
-                p2iFormat === fmt
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {fmt}
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Image Format</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['p2i-fmt']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewImages()}
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(['png', 'jpg', 'webp'] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => {
+                  setP2iFormat(fmt);
+                  markDirty('p2i-fmt');
+                }}
+                className={`py-1.5 rounded-lg border font-mono font-bold uppercase cursor-pointer ${
+                  p2iFormat === fmt
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {fmt}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {([1, 2, 3] as const).map((sc) => (
-            <button
-              key={sc}
-              type="button"
-              onClick={() => setP2iScale(sc)}
-              className={`py-1.5 rounded-lg border font-mono font-semibold cursor-pointer ${
-                p2iScale === sc
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {sc}x DPI
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Resolution Scale</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['p2i-scale']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewImages()}
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {([1, 2, 3] as const).map((sc) => (
+              <button
+                key={sc}
+                type="button"
+                onClick={() => {
+                  setP2iScale(sc);
+                  markDirty('p2i-scale');
+                }}
+                className={`py-1.5 rounded-lg border font-mono font-semibold cursor-pointer ${
+                  p2iScale === sc
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {sc}x DPI
+              </button>
+            ))}
+          </div>
         </div>
         <button
           type="button"
@@ -1887,34 +2517,91 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewExcel = async () => {
+      const target = ensureWorkingFileForPreview();
+      if (!target || !onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        const res = await convertPdfToExcel(target, {
+          format: p2eFormat,
+          singleCombinedSheet: p2eSingleSheet,
+        });
+        const csvText = res.previewRows
+          .map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+        const previewBlob =
+          p2eFormat === 'csv'
+            ? res.blob
+            : new Blob([csvText || 'No tabular text extracted.'], { type: 'text/csv' });
+        const previewName =
+          p2eFormat === 'csv'
+            ? res.fileName
+            : res.fileName.replace(/\.xlsx$/i, '_preview.csv');
+        onPreviewDocument({
+          title: res.fileName,
+          fileName: previewName,
+          blob: previewBlob,
+          subtitle: `Spreadsheet Preview · ${res.totalRows} rows extracted (${p2eFormat.toUpperCase()})`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Could not preview Excel conversion.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
-        <div className="grid grid-cols-2 gap-1.5">
-          {(['xlsx', 'csv'] as const).map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              onClick={() => setP2eFormat(fmt)}
-              className={`py-1.5 rounded-lg border font-mono font-bold uppercase cursor-pointer ${
-                p2eFormat === fmt
-                  ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                  : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              .{fmt}
-            </button>
-          ))}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Output Format</span>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['p2e-fmt']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewExcel()}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(['xlsx', 'csv'] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => {
+                  setP2eFormat(fmt);
+                  markDirty('p2e-fmt');
+                }}
+                className={`py-1.5 rounded-lg border font-mono font-bold uppercase cursor-pointer ${
+                  p2eFormat === fmt
+                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                .{fmt}
+              </button>
+            ))}
+          </div>
         </div>
         {p2eFormat === 'xlsx' && (
-          <label className="flex items-center justify-between cursor-pointer text-[11px]">
-            <span className="text-zinc-600 dark:text-zinc-400">Combine all pages into 1 sheet</span>
-            <input
-              type="checkbox"
-              checked={p2eSingleSheet}
-              onChange={(e) => setP2eSingleSheet(e.target.checked)}
-              className="accent-yellow-400"
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={p2eSingleSheet}
+                onChange={(e) => {
+                  setP2eSingleSheet(e.target.checked);
+                  markDirty('p2e-sheet');
+                }}
+                className="accent-yellow-400"
+              />
+              <span className="text-zinc-600 dark:text-zinc-400">Combine all pages into 1 sheet</span>
+            </label>
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['p2e-sheet']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewExcel()}
             />
-          </label>
+          </div>
         )}
         <button
           type="button"
@@ -2099,6 +2786,47 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
       }
     };
 
+    const handlePreviewImportOffice = async () => {
+      if (importFiles.length === 0) {
+        onError('Select at least one file to preview the converted PDF.');
+        return;
+      }
+      if (!onPreviewDocument) return;
+      onError(null);
+      setIsPreviewingField(true);
+      try {
+        let convertedBlob: Blob;
+        let convertedName: string;
+        if (importKind === 'word') {
+          const res = await convertWordToPdf(importFiles[0], 'a4');
+          convertedBlob = res.blob;
+          convertedName = res.fileName;
+        } else if (importKind === 'images') {
+          const res = await convertImagesToPdf(importFiles, 'a4');
+          convertedBlob = res.blob;
+          convertedName = res.fileName;
+        } else if (importKind === 'ppt') {
+          const res = await convertPptToPdf(importFiles[0], { layout: pptLayout });
+          convertedBlob = res.blob;
+          convertedName = res.fileName;
+        } else {
+          const res = await convertExcelToPdf(importFiles[0], { orientation: excelOrientation });
+          convertedBlob = res.blob;
+          convertedName = res.fileName;
+        }
+        onPreviewDocument({
+          title: convertedName,
+          fileName: convertedName,
+          blob: convertedBlob,
+          subtitle: `Office Import Preview (${importKind.toUpperCase()} → PDF)`,
+        });
+      } catch (err: any) {
+        onError(err?.message || 'Could not preview converted document.');
+      } finally {
+        setIsPreviewingField(false);
+      }
+    };
+
     return (
       <div className="space-y-3 text-xs">
         <input
@@ -2108,7 +2836,9 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
           multiple={importKind === 'images'}
           className="hidden"
           onChange={(e) => {
-            setImportFiles(Array.from(e.target.files || []));
+            const picked = Array.from(e.target.files || []);
+            setImportFiles(picked);
+            if (picked.length > 0) markDirty('imp-files');
             e.target.value = '';
           }}
         />
@@ -2142,55 +2872,101 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => importInputRef.current?.click()}
-          className="w-full py-2.5 px-3 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 font-semibold cursor-pointer text-zinc-700 dark:text-zinc-300 truncate"
-        >
-          {importFiles.length > 0
-            ? `${importFiles.length} file(s): ${importFiles[0].name}`
-            : `Select ${importKind.toUpperCase()} file(s)...`}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="flex-1 py-2.5 px-3 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-yellow-400 font-semibold cursor-pointer text-zinc-700 dark:text-zinc-300 truncate"
+          >
+            {importFiles.length > 0
+              ? `${importFiles.length} file(s): ${importFiles[0].name}`
+              : `Select ${importKind.toUpperCase()} file(s)...`}
+          </button>
+          <FieldPreviewButton
+            visible={Boolean(dirtyFields['imp-files']) && importFiles.length > 0 && Boolean(onPreviewDocument)}
+            loading={isPreviewingField}
+            onClick={() => void handlePreviewImportOffice()}
+          />
+        </div>
 
         {importKind === 'ppt' && (
-          <select
-            value={pptLayout}
-            onChange={(e) => setPptLayout(e.target.value as PptToPdfLayout)}
-            className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
-          >
-            <option value="slide-fit">Slide Fit (16:9 / 4:3)</option>
-            <option value="a4-landscape">A4 Landscape</option>
-            <option value="a4-portrait">A4 Portrait</option>
-          </select>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-[11px] font-semibold text-zinc-500">Slide Page Fit</span>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['imp-ppt-layout']) && importFiles.length > 0 && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewImportOffice()}
+              />
+            </div>
+            <select
+              value={pptLayout}
+              onChange={(e) => {
+                setPptLayout(e.target.value as PptToPdfLayout);
+                markDirty('imp-ppt-layout');
+              }}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
+            >
+              <option value="slide-fit">Slide Fit (16:9 / 4:3)</option>
+              <option value="a4-landscape">A4 Landscape</option>
+              <option value="a4-portrait">A4 Portrait</option>
+            </select>
+          </div>
         )}
 
         {importKind === 'excel' && (
-          <select
-            value={excelOrientation}
-            onChange={(e) => setExcelOrientation(e.target.value as ExcelPdfOrientation)}
-            className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
-          >
-            <option value="landscape">Landscape Sheet</option>
-            <option value="portrait">Portrait Sheet</option>
-          </select>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-[11px] font-semibold text-zinc-500">Sheet Orientation</span>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['imp-xls-orient']) && importFiles.length > 0 && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewImportOffice()}
+              />
+            </div>
+            <select
+              value={excelOrientation}
+              onChange={(e) => {
+                setExcelOrientation(e.target.value as ExcelPdfOrientation);
+                markDirty('imp-xls-orient');
+              }}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
+            >
+              <option value="landscape">Landscape Sheet</option>
+              <option value="portrait">Portrait Sheet</option>
+            </select>
+          </div>
         )}
 
         {workingFile && (
-          <div className="grid grid-cols-2 gap-1.5">
-            {(['append', 'replace'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setImportAppendMode(m)}
-                className={`py-1 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
-                  importAppendMode === m
-                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-                }`}
-              >
-                {m === 'append' ? 'Append to Active' : 'Open as New PDF'}
-              </button>
-            ))}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-[11px] font-semibold text-zinc-500">Import Target</span>
+              <FieldPreviewButton
+                visible={Boolean(dirtyFields['imp-append']) && importFiles.length > 0 && Boolean(onPreviewDocument)}
+                loading={isPreviewingField}
+                onClick={() => void handlePreviewImportOffice()}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(['append', 'replace'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setImportAppendMode(m);
+                    markDirty('imp-append');
+                  }}
+                  className={`py-1 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                    importAppendMode === m
+                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                  }`}
+                >
+                  {m === 'append' ? 'Append to Active' : 'Open as New PDF'}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

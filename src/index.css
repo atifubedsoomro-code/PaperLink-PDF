@@ -118,21 +118,27 @@ html.theme-green {
   --color-amber-900: #172554;
 }
 
-/* Ensure active primary yellow-400 utility buttons in Studio default theme use Cobalt CTA + white text */
+/* Ensure active primary yellow-400 utility buttons & badges in Studio default theme use Cobalt CTA + white text */
 html.theme-studio button.bg-yellow-400:not(#printable-cover-sheet button),
 html.theme-studio a.bg-yellow-400:not(#printable-cover-sheet a),
 html.theme-studio span.bg-yellow-400:not(#printable-cover-sheet span),
+html.theme-studio div.bg-yellow-400:not(#printable-cover-sheet div),
+html.theme-studio label.bg-yellow-400:not(#printable-cover-sheet label),
 html.theme-green button.bg-yellow-400:not(#printable-cover-sheet button),
 html.theme-green a.bg-yellow-400:not(#printable-cover-sheet a),
-html.theme-green span.bg-yellow-400:not(#printable-cover-sheet span) {
+html.theme-green span.bg-yellow-400:not(#printable-cover-sheet span),
+html.theme-green div.bg-yellow-400:not(#printable-cover-sheet div),
+html.theme-green label.bg-yellow-400:not(#printable-cover-sheet label) {
   background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 58%, #1e3a8a 100%);
   color: #ffffff;
   border-color: #1d4ed8;
 }
 html.theme-studio button.bg-yellow-400:hover:not(#printable-cover-sheet button),
 html.theme-studio a.bg-yellow-400:hover:not(#printable-cover-sheet a),
+html.theme-studio label.bg-yellow-400:hover:not(#printable-cover-sheet label),
 html.theme-green button.bg-yellow-400:hover:not(#printable-cover-sheet button),
-html.theme-green a.bg-yellow-400:hover:not(#printable-cover-sheet a) {
+html.theme-green a.bg-yellow-400:hover:not(#printable-cover-sheet a),
+html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label) {
   background: linear-gradient(180deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%);
   color: #ffffff;
 }

@@ -44,6 +44,7 @@ import { LiquidCrystalButton, LiquidCrystalCard } from './LiquidCrystal';
 import { RobotProgressBar } from './RobotProgressBar';
 import { MiniAiRobot } from './MiniAiRobot';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   PdfToWordMode,
   CompressionLevel,
@@ -266,6 +267,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   const [stampAllPages, setStampAllPages] = useState(false);
   const isDrawingRef = useRef(false);
 
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+
   const resetFeedback = () => {
     setErrorMsg(null);
     setProgress(null);
@@ -274,6 +280,305 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   const openGeneratedPdfInStudio = (blob: Blob, fileName: string) => {
     const file = new File([blob], fileName, { type: 'application/pdf' });
     onSendPdfToCoverStudio(file);
+  };
+
+  const handlePreviewPdfToWord = async () => {
+    if (!onPreviewDocument) return;
+    if (!p2wFile) {
+      setErrorMsg('Upload a PDF file first to preview your Word conversion.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertPdfToWord(p2wFile, p2wMode, (percent, status) =>
+        setProgress({ percent, status })
+      );
+      setP2wResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `Converted Word Document (${res.mode === 'editable' ? 'Editable Text' : 'Preserve Layout'})`,
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not preview Word conversion.');
+    } finally {
+      setIsPreviewingField(false);
+      setProgress(null);
+    }
+  };
+
+  const handlePreviewWordToPdf = async () => {
+    if (!onPreviewDocument) return;
+    if (!w2pFile) {
+      setErrorMsg('Upload a Word (.docx) file first to preview your PDF.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertWordToPdf(w2pFile, w2pPaper, (percent, status) =>
+        setProgress({ percent, status })
+      );
+      setW2pResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.pageCount} pages · ${w2pPaper.toUpperCase()} preview`,
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not preview Word to PDF output.');
+    } finally {
+      setIsPreviewingField(false);
+      setProgress(null);
+    }
+  };
+
+  const handlePreviewMerge = async () => {
+    if (!onPreviewDocument) return;
+    if (mergeSources.length < 2) {
+      setErrorMsg('Add at least 2 PDF files first to preview merged output.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await mergeMultiplePdfs(mergeSources, mergeOutputName, (percent, status) =>
+        setProgress({ percent, status })
+      );
+      setMergeResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.totalPages} merged pages preview`,
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not preview merged PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      setProgress(null);
+    }
+  };
+
+  const handlePreviewCompress = async () => {
+    if (!onPreviewDocument) return;
+    if (!compressFile) {
+      setErrorMsg('Upload a PDF file first to preview compression settings.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await compressPdfFile(
+        compressFile,
+        compressLevel,
+        (percent, status) => setProgress({ percent, status }),
+        compressQualityPct
+      );
+      setCompressResult(res);
+      try {
+        const afterBuf = await res.blob.arrayBuffer();
+        const afterThumbs = await renderPdfPages(afterBuf, 1);
+        if (afterThumbs[0]) setCompressAfterThumb(afterThumbs[0]);
+      } catch {
+        // Optional thumbnail preview
+      }
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${formatBytes(res.compressedSize)} compressed preview (${compressQualityPct >= 96 ? 'Lossless' : `${compressQualityPct}%`})`,
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not preview compressed PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      setProgress(null);
+    }
+  };
+
+  const handlePreviewSplit = async () => {
+    if (!onPreviewDocument) return;
+    if (!splitFile) {
+      setErrorMsg('Upload a PDF file first to preview split pages.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await splitPdfFile(splitFile, splitMode, splitExpr, (percent, status) =>
+        setProgress({ percent, status })
+      );
+      setSplitResult(res);
+      const first = res.files[0];
+      if (first) {
+        onPreviewDocument({
+          title: first.fileName,
+          fileName: first.fileName,
+          blob: first.blob,
+          subtitle: `${first.label} · ${first.pageCount} page(s)${res.files.length > 1 ? ` (Part 1 of ${res.files.length})` : ''}`,
+        });
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not preview split PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      setProgress(null);
+    }
+  };
+
+  const handlePreviewImagesToPdf = async () => {
+    if (!onPreviewDocument) return;
+    if (imageFiles.length === 0) {
+      setErrorMsg('Add at least 1 image first to preview the PDF.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertImagesToPdf(imageFiles, imgPaper, (percent, status) =>
+        setProgress({ percent, status })
+      );
+      setImgResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.pageCount} pages · ${imgPaper.toUpperCase()} preview`,
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not preview image PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      setProgress(null);
+    }
+  };
+
+  const handlePreviewTransform = async () => {
+    if (!onPreviewDocument) return;
+    if (!orgFile || orgThumbs.length === 0 || orgThumbs.every((t) => t.deleted)) {
+      setErrorMsg('Keep at least one page to preview organized PDF.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await transformPdfPages(orgFile, orgThumbs, (percent, status) =>
+        setProgress({ percent, status })
+      );
+      setOrgResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.pageCount} organized pages preview`,
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not preview organized PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      setProgress(null);
+    }
+  };
+
+  const handlePreviewSignPdf = async () => {
+    if (!onPreviewDocument) return;
+    if (!signFile) {
+      setErrorMsg('Select a PDF file first to preview your signature or stamp.');
+      return;
+    }
+    if (signToolMode === 'rubber-stamp') {
+      if (!stampText.trim()) {
+        setErrorMsg('Enter a stamp label such as APPROVED or CONFIDENTIAL.');
+        return;
+      }
+      resetFeedback();
+      setIsPreviewingField(true);
+      try {
+        const totalTarget = Math.max(1, signPagePreviews.length);
+        const targetPages = stampAllPages
+          ? Array.from({ length: totalTarget }, (_, idx) => idx + 1)
+          : [signTargetPage];
+        const isRound = stampShape === 'round';
+        const elements = targetPages.map((pg) => ({
+          id: `stamp_${pg}_${Date.now()}`,
+          kind: 'stamp' as const,
+          pageNumber: pg,
+          xFraction: Math.max(0.02, Math.min(0.92 - sigWidthFrac, sigPos.x)),
+          yFraction: Math.max(0.02, Math.min(0.86, sigPos.y)),
+          widthFraction: Math.max(0.16, sigWidthFrac),
+          heightFraction: isRound ? Math.max(0.12, sigWidthFrac * 0.72) : 0.088,
+          text: stampText.trim(),
+          subtext: stampSubtext.trim() || undefined,
+          color: stampColor,
+          shape: stampShape,
+          rotationDeg: stampAngle,
+          opacity: stampOpacity,
+        }));
+        const res = await applyPdfEdits(signFile, elements, (percent, status) =>
+          setProgress({ percent, status })
+        );
+        const fileName = `${signFile.name.replace(/\.pdf$/i, '')}_stamped.pdf`;
+        setSignResult({
+          blob: res.blob,
+          bytes: res.bytes,
+          fileName,
+          pageCount: res.pageCount,
+        });
+        onPreviewDocument({
+          title: fileName,
+          fileName,
+          blob: res.blob,
+          subtitle: `Stamp preview (${stampText.toUpperCase()})`,
+        });
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Could not preview stamped PDF.');
+      } finally {
+        setIsPreviewingField(false);
+        setProgress(null);
+      }
+      return;
+    }
+
+    let sigDataUrl = uploadedStampUrl;
+    if (!sigDataUrl && hasDrawnSig && sigCanvasRef.current) {
+      sigDataUrl = sigCanvasRef.current.toDataURL('image/png');
+    }
+    if (!sigDataUrl) {
+      setErrorMsg('Draw your signature or upload a stamp PNG first to preview.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await signAndStampPdf(
+        signFile,
+        {
+          pageNumber: signTargetPage,
+          xFraction: sigPos.x,
+          yFraction: sigPos.y,
+          widthFraction: sigWidthFrac,
+          dataUrl: sigDataUrl,
+          signerNote: sigNote,
+        },
+        (percent, status) => setProgress({ percent, status })
+      );
+      setSignResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `Signature preview on Page ${signTargetPage}`,
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not preview signed PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      setProgress(null);
+    }
   };
 
   // --- Handlers: Tools 1..4 ---
@@ -364,6 +669,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
       return next;
     });
     setMergeResult(null);
+    markDirty('merge-sources');
   };
 
   const handleRunMerge = async () => {
@@ -561,6 +867,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
     parts.push(rangeStart === rangeEnd ? `${rangeStart}` : `${rangeStart}-${rangeEnd}`);
     setSplitExpr(parts.join(', '));
     setSplitResult(null);
+    markDirty('split-expr');
   };
 
   const handleRunSplit = async () => {
@@ -620,6 +927,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
       return next;
     });
     setImgResult(null);
+    markDirty('img-order');
   };
 
   const handleRunImagesToPdf = async () => {
@@ -680,6 +988,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
       return updater(prev);
     });
     setOrgResult(null);
+    markDirty('org-pages');
   };
 
   const handleOrgUndo = () => {
@@ -688,6 +997,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
     setOrgUndoStack((stack) => stack.slice(0, -1));
     setOrgThumbs(previousState);
     setOrgResult(null);
+    markDirty('org-pages');
   };
 
   const handleOrgResetAll = () => {
@@ -695,6 +1005,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
     setOrgUndoStack((stack) => [...stack.slice(-29), orgThumbs.map((t) => ({ ...t }))]);
     setOrgThumbs(orgInitialThumbs.map((t) => ({ ...t })));
     setOrgResult(null);
+    markDirty('org-pages');
   };
 
   const handleRunTransform = async () => {
@@ -1154,13 +1465,24 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             )}
 
             <div className="space-y-1.5">
-              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                Mode
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  Mode
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['p2w-mode']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewPdfToWord()}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setP2wMode('editable')}
+                  onClick={() => {
+                    setP2wMode('editable');
+                    setP2wResult(null);
+                    markDirty('p2w-mode');
+                  }}
                   className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                     p2wMode === 'editable'
                       ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
@@ -1172,7 +1494,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setP2wMode('layout')}
+                  onClick={() => {
+                    setP2wMode('layout');
+                    setP2wResult(null);
+                    markDirty('p2w-mode');
+                  }}
                   className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                     p2wMode === 'layout'
                       ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
@@ -1341,13 +1667,24 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             )}
 
             <div className="space-y-1.5">
-              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                Page Size
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  Page Size
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['w2p-paper']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewWordToPdf()}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setW2pPaper('a4')}
+                  onClick={() => {
+                    setW2pPaper('a4');
+                    setW2pResult(null);
+                    markDirty('w2p-paper');
+                  }}
                   className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
                     w2pPaper === 'a4'
                       ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
@@ -1358,7 +1695,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setW2pPaper('letter')}
+                  onClick={() => {
+                    setW2pPaper('letter');
+                    setW2pResult(null);
+                    markDirty('w2p-paper');
+                  }}
                   className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
                     w2pPaper === 'letter'
                       ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
@@ -1460,14 +1801,21 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   Reorder files &amp; set optional ranges (e.g. 1-3, 5)
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => mergeInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Add PDFs</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['merge-sources']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewMerge()}
+                />
+                <button
+                  type="button"
+                  onClick={() => mergeInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Add PDFs</span>
+                </button>
+              </div>
               <input
                 ref={mergeInputRef}
                 type="file"
@@ -1527,6 +1875,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                             prev.map((item) => (item.id === src.id ? { ...item, pageRange: val } : item))
                           );
                           setMergeResult(null);
+                          markDirty('merge-sources');
                         }}
                         placeholder={`Pages (1-${src.pageCount})`}
                         aria-label={`Page range for ${src.name}`}
@@ -1555,6 +1904,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                         onClick={() => {
                           setMergeSources((prev) => prev.filter((item) => item.id !== src.id));
                           setMergeResult(null);
+                          markDirty('merge-sources');
                         }}
                         className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-red-500 dark:hover:text-red-400 cursor-pointer"
                         title="Remove file"
@@ -1572,13 +1922,24 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             <div className="space-y-3">
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Merge Output</h3>
               <div>
-                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1.5">
-                  Output File Name
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
+                    Output File Name
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['merge-output-name']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewMerge()}
+                  />
+                </div>
                 <input
                   type="text"
                   value={mergeOutputName}
-                  onChange={(e) => setMergeOutputName(e.target.value)}
+                  onChange={(e) => {
+                    setMergeOutputName(e.target.value);
+                    setMergeResult(null);
+                    markDirty('merge-output-name');
+                  }}
                   className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 />
               </div>
@@ -1729,6 +2090,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             )}
 
             <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Compression Preset
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['compress-level']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewCompress()}
+                />
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 {[
                   { id: 'lossless' as CompressionLevel, pct: 100, title: 'Lossless', desc: 'Crisp vector text' },
@@ -1742,6 +2113,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                       setCompressLevel(opt.id);
                       setCompressQualityPct(opt.pct);
                       setCompressResult(null);
+                      markDirty('compress-level');
                     }}
                     className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors ${
                       compressLevel === opt.id
@@ -1756,13 +2128,20 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </div>
 
               <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-zinc-700 dark:text-zinc-300">
                     Quality &amp; DPI
                   </span>
-                  <span className="font-mono font-bold text-amber-700 dark:text-yellow-400 tabular-nums">
-                    {compressQualityPct >= 96 ? '100% (Lossless)' : `${compressQualityPct}% Quality`}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-amber-700 dark:text-yellow-400 tabular-nums">
+                      {compressQualityPct >= 96 ? '100% (Lossless)' : `${compressQualityPct}% Quality`}
+                    </span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['compress-quality']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewCompress()}
+                    />
+                  </div>
                 </div>
 
                 <input
@@ -1776,6 +2155,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     setCompressQualityPct(val);
                     setCompressLevel(val >= 96 ? 'lossless' : val >= 55 ? 'balanced' : 'maximum');
                     setCompressResult(null);
+                    markDirty('compress-quality');
                   }}
                   aria-label="PDF compression strength slider"
                   className="w-full accent-yellow-400 cursor-pointer"
@@ -2035,60 +2415,82 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSplitMode('extract-range');
-                  setSplitExpr(splitPageCount > 1 ? `1-${Math.min(3, splitPageCount)}` : '1');
-                  setSplitResult(null);
-                }}
-                className={`p-2.5 rounded-xl border text-left cursor-pointer ${
-                  splitMode === 'extract-range'
-                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                    : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
-                }`}
-              >
-                <p className="text-xs font-bold">Custom Pages</p>
-                <p className="text-[11px] opacity-80 mt-0.5">e.g. 1-3, 6</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSplitMode('fixed-chunks');
-                  setSplitExpr('2');
-                  setSplitResult(null);
-                }}
-                className={`p-2.5 rounded-xl border text-left cursor-pointer ${
-                  splitMode === 'fixed-chunks'
-                    ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                    : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
-                }`}
-              >
-                <p className="text-xs font-bold">Every N Pages</p>
-                <p className="text-[11px] opacity-80 mt-0.5">Multiple PDF parts</p>
-              </button>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Split Mode
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['split-mode']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewSplit()}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSplitMode('extract-range');
+                    setSplitExpr(splitPageCount > 1 ? `1-${Math.min(3, splitPageCount)}` : '1');
+                    setSplitResult(null);
+                    markDirty('split-mode');
+                  }}
+                  className={`p-2.5 rounded-xl border text-left cursor-pointer ${
+                    splitMode === 'extract-range'
+                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
+                  }`}
+                >
+                  <p className="text-xs font-bold">Custom Pages</p>
+                  <p className="text-[11px] opacity-80 mt-0.5">e.g. 1-3, 6</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSplitMode('fixed-chunks');
+                    setSplitExpr('2');
+                    setSplitResult(null);
+                    markDirty('split-mode');
+                  }}
+                  className={`p-2.5 rounded-xl border text-left cursor-pointer ${
+                    splitMode === 'fixed-chunks'
+                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
+                  }`}
+                >
+                  <p className="text-xs font-bold">Every N Pages</p>
+                  <p className="text-[11px] opacity-80 mt-0.5">Multiple PDF parts</p>
+                </button>
+              </div>
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                   {splitMode === 'extract-range'
                     ? `Page Range (1–${splitPageCount || '?'})`
                     : 'Pages Per Part'}
                 </label>
-                {splitFile && splitMode === 'extract-range' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSplitExpr(splitPageCount > 1 ? `1-${splitPageCount}` : '1');
-                      setSplitResult(null);
-                    }}
-                    className="text-[11px] font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
-                  >
-                    Select all
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {splitFile && splitMode === 'extract-range' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSplitExpr(splitPageCount > 1 ? `1-${splitPageCount}` : '1');
+                        setSplitResult(null);
+                        markDirty('split-expr');
+                      }}
+                      className="text-[11px] font-semibold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
+                    >
+                      Select all
+                    </button>
+                  )}
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['split-expr']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewSplit()}
+                  />
+                </div>
               </div>
               <input
                 type={splitMode === 'fixed-chunks' ? 'number' : 'text'}
@@ -2097,6 +2499,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 onChange={(e) => {
                   setSplitExpr(e.target.value);
                   setSplitResult(null);
+                  markDirty('split-expr');
                 }}
                 placeholder={splitMode === 'extract-range' ? '1-3, 5' : '2'}
                 className="w-full px-3 py-1.5 text-xs font-mono rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
@@ -2255,14 +2658,21 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           <div className="lg:col-span-7 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-zinc-900 dark:text-white">Images to PDF</h2>
-              <button
-                type="button"
-                onClick={() => imgInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Images</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['img-order']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewImagesToPdf()}
+                />
+                <button
+                  type="button"
+                  onClick={() => imgInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Images</span>
+                </button>
+              </div>
               <input
                 ref={imgInputRef}
                 type="file"
@@ -2319,7 +2729,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setImageFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          setImageFiles((prev) => prev.filter((_, i) => i !== idx));
+                          setImgResult(null);
+                          markDirty('img-order');
+                        }}
                         className="p-1.5 rounded border border-zinc-200 dark:border-zinc-800 hover:text-red-500 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2330,25 +2744,41 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2">
-              {([
-                { id: 'a4', label: 'A4 Fit' },
-                { id: 'letter', label: 'US Letter' },
-                { id: 'fit', label: 'Original Size' },
-              ] as const).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setImgPaper(opt.id)}
-                  className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
-                    imgPaper === opt.id
-                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Page Layout
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['img-paper']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewImagesToPdf()}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { id: 'a4', label: 'A4 Fit' },
+                  { id: 'letter', label: 'US Letter' },
+                  { id: 'fit', label: 'Original Size' },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setImgPaper(opt.id);
+                      setImgResult(null);
+                      markDirty('img-paper');
+                    }}
+                    className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
+                      imgPaper === opt.id
+                        ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <button
@@ -2499,6 +2929,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                       {rotatedPages > 0 ? ` · ${rotatedPages} rotated` : ''}
                       {deletedPages > 0 ? ` · ${deletedPages} removed` : ''}
                     </span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['org-pages']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewTransform()}
+                    />
                   </div>
                 );
               })()}
@@ -2688,29 +3123,49 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
-              <button
-                type="button"
-                onClick={() => setSignToolMode('signature')}
-                className={`py-1.5 px-3 rounded-lg font-bold cursor-pointer transition-colors ${
-                  signToolMode === 'signature'
-                    ? 'bg-yellow-400 text-black'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                }`}
-              >
-                Signature / PNG
-              </button>
-              <button
-                type="button"
-                onClick={() => setSignToolMode('rubber-stamp')}
-                className={`py-1.5 px-3 rounded-lg font-bold cursor-pointer transition-colors ${
-                  signToolMode === 'rubber-stamp'
-                    ? 'bg-yellow-400 text-black'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                }`}
-              >
-                Rubber Stamp
-              </button>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Tool Mode
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['sign-mode']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewSignPdf()}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignToolMode('signature');
+                    setSignResult(null);
+                    markDirty('sign-mode');
+                  }}
+                  className={`py-1.5 px-3 rounded-lg font-bold cursor-pointer transition-colors ${
+                    signToolMode === 'signature'
+                      ? 'bg-yellow-400 text-black'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                  }`}
+                >
+                  Signature / PNG
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignToolMode('rubber-stamp');
+                    setSignResult(null);
+                    markDirty('sign-mode');
+                  }}
+                  className={`py-1.5 px-3 rounded-lg font-bold cursor-pointer transition-colors ${
+                    signToolMode === 'rubber-stamp'
+                      ? 'bg-yellow-400 text-black'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                  }`}
+                >
+                  Rubber Stamp
+                </button>
+              </div>
             </div>
 
             {signToolMode === 'signature' ? (
@@ -2718,12 +3173,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                 <span className="font-semibold text-zinc-700 dark:text-zinc-300">Signature</span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {['#0f172a', '#1d4ed8', '#991b1b'].map((c) => (
                     <button
                       key={c}
                       type="button"
-                      onClick={() => setSigColor(c)}
+                      onClick={() => {
+                        setSigColor(c);
+                        setSignResult(null);
+                        markDirty('sign-signature');
+                      }}
                       className={`w-3.5 h-3.5 rounded-full border cursor-pointer ${sigColor === c ? 'ring-2 ring-yellow-400' : 'border-zinc-400'}`}
                       style={{ backgroundColor: c }}
                       aria-label={`Ink color ${c}`}
@@ -2732,7 +3191,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   {savedSignatureUrl ? (
                     <button
                       type="button"
-                      onClick={() => setUploadedStampUrl(savedSignatureUrl)}
+                      onClick={() => {
+                        setUploadedStampUrl(savedSignatureUrl);
+                        setSignResult(null);
+                        markDirty('sign-signature');
+                      }}
                       className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                     >
                       Use Profile
@@ -2763,18 +3226,30 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                       if (!imgFile) return;
                       const reader = new FileReader();
                       reader.onload = (ev) => {
-                        if (ev.target?.result) setUploadedStampUrl(ev.target.result as string);
+                        if (ev.target?.result) {
+                          setUploadedStampUrl(ev.target.result as string);
+                          setSignResult(null);
+                          markDirty('sign-signature');
+                        }
                       };
                       reader.readAsDataURL(imgFile);
                     }}
                   />
                   <button
                     type="button"
-                    onClick={clearSignaturePad}
+                    onClick={() => {
+                      clearSignaturePad();
+                      setSignResult(null);
+                    }}
                     className="text-xs text-zinc-500 hover:text-red-500 cursor-pointer"
                   >
                     Clear
                   </button>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['sign-signature']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewSignPdf()}
+                  />
                 </div>
               </div>
 
@@ -2803,7 +3278,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     setHasDrawnSig(true);
                   }}
                   onPointerUp={() => {
-                    isDrawingRef.current = false;
+                    if (isDrawingRef.current) {
+                      isDrawingRef.current = false;
+                      setSignResult(null);
+                      markDirty('sign-signature');
+                    }
                   }}
                   onPointerLeave={() => {
                     isDrawingRef.current = false;
@@ -2815,21 +3294,39 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="block text-zinc-600 dark:text-zinc-400 mb-1">
-                  Signer Note / Date (Optional)
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-zinc-600 dark:text-zinc-400">
+                    Signer Note / Date (Optional)
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['sign-note']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewSignPdf()}
+                  />
+                </div>
                 <input
                   type="text"
                   value={sigNote}
-                  onChange={(e) => setSigNote(e.target.value)}
+                  onChange={(e) => {
+                    setSigNote(e.target.value);
+                    setSignResult(null);
+                    markDirty('sign-note');
+                  }}
                   placeholder="e.g. Approved 15 Nov 2026"
                   className="w-full px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
                 />
               </div>
               <div>
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                   <span>Width</span>
-                  <span className="font-mono">{Math.round(sigWidthFrac * 100)}%</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono tabular-nums">{Math.round(sigWidthFrac * 100)}%</span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['sign-width']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewSignPdf()}
+                    />
+                  </div>
                 </div>
                 <input
                   type="range"
@@ -2837,7 +3334,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   max="0.45"
                   step="0.02"
                   value={sigWidthFrac}
-                  onChange={(e) => setSigWidthFrac(parseFloat(e.target.value))}
+                  onChange={(e) => {
+                    setSigWidthFrac(parseFloat(e.target.value));
+                    setSignResult(null);
+                    markDirty('sign-width');
+                  }}
                   className="w-full accent-yellow-400 mt-1.5 cursor-pointer"
                 />
               </div>
@@ -2845,57 +3346,93 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </>
             ) : (
               <div className="space-y-3 text-xs">
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { text: 'APPROVED', color: '#16a34a', shape: 'double-rect' as PdfStampShape },
-                    { text: 'CONFIDENTIAL', color: '#dc2626', shape: 'rect' as PdfStampShape },
-                    { text: 'PAID', color: '#059669', shape: 'round' as PdfStampShape },
-                    { text: 'URGENT', color: '#ea580c', shape: 'solid-badge' as PdfStampShape },
-                    { text: 'CERTIFIED', color: '#1d4ed8', shape: 'round' as PdfStampShape },
-                    { text: 'DRAFT', color: '#d97706', shape: 'rect' as PdfStampShape },
-                    { text: 'RECEIVED', color: '#0f766e', shape: 'rect' as PdfStampShape },
-                    { text: 'FINAL', color: '#4f46e5', shape: 'solid-badge' as PdfStampShape },
-                  ].map((st) => (
-                    <button
-                      key={st.text}
-                      type="button"
-                      onClick={() => {
-                        setStampText(st.text);
-                        setStampColor(st.color);
-                        setStampShape(st.shape);
-                      }}
-                      className="px-2.5 py-1 rounded-lg border text-[10px] font-mono font-bold cursor-pointer"
-                      style={{
-                        color: stampText === st.text ? '#ffffff' : st.color,
-                        backgroundColor: stampText === st.text ? st.color : 'transparent',
-                        borderColor: st.color,
-                      }}
-                    >
-                      {st.text}
-                    </button>
-                  ))}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                      Stamp Presets
+                    </span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['sign-stamp-preset']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewSignPdf()}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { text: 'APPROVED', color: '#16a34a', shape: 'double-rect' as PdfStampShape },
+                      { text: 'CONFIDENTIAL', color: '#dc2626', shape: 'rect' as PdfStampShape },
+                      { text: 'PAID', color: '#059669', shape: 'round' as PdfStampShape },
+                      { text: 'URGENT', color: '#ea580c', shape: 'solid-badge' as PdfStampShape },
+                      { text: 'CERTIFIED', color: '#1d4ed8', shape: 'round' as PdfStampShape },
+                      { text: 'DRAFT', color: '#d97706', shape: 'rect' as PdfStampShape },
+                      { text: 'RECEIVED', color: '#0f766e', shape: 'rect' as PdfStampShape },
+                      { text: 'FINAL', color: '#4f46e5', shape: 'solid-badge' as PdfStampShape },
+                    ].map((st) => (
+                      <button
+                        key={st.text}
+                        type="button"
+                        onClick={() => {
+                          setStampText(st.text);
+                          setStampColor(st.color);
+                          setStampShape(st.shape);
+                          setSignResult(null);
+                          markDirty('sign-stamp-preset');
+                        }}
+                        className="px-2.5 py-1 rounded-lg border text-[10px] font-mono font-bold cursor-pointer"
+                        style={{
+                          color: stampText === st.text ? '#ffffff' : st.color,
+                          backgroundColor: stampText === st.text ? st.color : 'transparent',
+                          borderColor: st.color,
+                        }}
+                      >
+                        {st.text}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Stamp Text
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Stamp Text
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields['sign-stamp-text']) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        onClick={() => void handlePreviewSignPdf()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={stampText}
-                      onChange={(e) => setStampText(e.target.value)}
+                      onChange={(e) => {
+                        setStampText(e.target.value);
+                        setSignResult(null);
+                        markDirty('sign-stamp-text');
+                      }}
                       className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono font-bold uppercase text-zinc-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Date / Author Subtext
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Date / Author Subtext
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields['sign-stamp-subtext']) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        onClick={() => void handlePreviewSignPdf()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={stampSubtext}
-                      onChange={(e) => setStampSubtext(e.target.value)}
+                      onChange={(e) => {
+                        setStampSubtext(e.target.value);
+                        setSignResult(null);
+                        markDirty('sign-stamp-subtext');
+                      }}
                       placeholder="e.g. 28 NOV 2026"
                       className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono uppercase text-zinc-900 dark:text-white"
                     />
@@ -2904,12 +3441,23 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Shape
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Shape
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields['sign-stamp-shape']) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        onClick={() => void handlePreviewSignPdf()}
+                      />
+                    </div>
                     <select
                       value={stampShape}
-                      onChange={(e) => setStampShape(e.target.value as PdfStampShape)}
+                      onChange={(e) => {
+                        setStampShape(e.target.value as PdfStampShape);
+                        setSignResult(null);
+                        markDirty('sign-stamp-shape');
+                      }}
                       className="w-full px-2 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 cursor-pointer"
                     >
                       <option value="double-rect">Double Box</option>
@@ -2919,28 +3467,50 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Rotation ({stampAngle}°)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Rotation ({stampAngle}°)
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields['sign-stamp-angle']) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        onClick={() => void handlePreviewSignPdf()}
+                      />
+                    </div>
                     <input
                       type="range"
                       min={-30}
                       max={30}
                       step={2}
                       value={stampAngle}
-                      onChange={(e) => setStampAngle(Number(e.target.value))}
+                      onChange={(e) => {
+                        setStampAngle(Number(e.target.value));
+                        setSignResult(null);
+                        markDirty('sign-stamp-angle');
+                      }}
                       className="w-full accent-yellow-400 mt-2 cursor-pointer"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Ink &amp; Opacity ({Math.round(stampOpacity * 100)}%)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                        Ink &amp; Opacity ({Math.round(stampOpacity * 100)}%)
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields['sign-stamp-ink']) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        onClick={() => void handlePreviewSignPdf()}
+                      />
+                    </div>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
                         value={stampColor}
-                        onChange={(e) => setStampColor(e.target.value)}
+                        onChange={(e) => {
+                          setStampColor(e.target.value);
+                          setSignResult(null);
+                          markDirty('sign-stamp-ink');
+                        }}
                         className="w-7 h-7 rounded border border-zinc-300 cursor-pointer bg-transparent shrink-0"
                       />
                       <input
@@ -2949,7 +3519,11 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                         max={1}
                         step={0.05}
                         value={stampOpacity}
-                        onChange={(e) => setStampOpacity(Number(e.target.value))}
+                        onChange={(e) => {
+                          setStampOpacity(Number(e.target.value));
+                          setSignResult(null);
+                          markDirty('sign-stamp-ink');
+                        }}
                         className="w-full accent-yellow-400 cursor-pointer"
                       />
                     </div>
@@ -2957,15 +3531,26 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 </div>
 
                 {signPagePreviews.length > 1 && (
-                  <label className="inline-flex items-center gap-2 font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={stampAllPages}
-                      onChange={(e) => setStampAllPages(e.target.checked)}
-                      className="accent-yellow-400"
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={stampAllPages}
+                        onChange={(e) => {
+                          setStampAllPages(e.target.checked);
+                          setSignResult(null);
+                          markDirty('sign-stamp-all');
+                        }}
+                        className="accent-yellow-400"
+                      />
+                      <span>Apply this rubber stamp to ALL {signPagePreviews.length} pages</span>
+                    </label>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['sign-stamp-all']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewSignPdf()}
                     />
-                    <span>Apply this rubber stamp to ALL {signPagePreviews.length} pages</span>
-                  </label>
+                  </div>
                 )}
               </div>
             )}
@@ -3030,23 +3615,34 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
           {/* Click-to-place PDF page preview */}
           <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-bold text-zinc-900 dark:text-white">
                 Click page to place position
               </span>
-              {signPagePreviews.length > 1 && (
-                <select
-                  value={signTargetPage}
-                  onChange={(e) => setSignTargetPage(Number(e.target.value))}
-                  className="px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono"
-                >
-                  {signPagePreviews.map((_, idx) => (
-                    <option key={idx + 1} value={idx + 1}>
-                      Page {idx + 1}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <div className="flex items-center gap-2">
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['sign-pos']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewSignPdf()}
+                />
+                {signPagePreviews.length > 1 && (
+                  <select
+                    value={signTargetPage}
+                    onChange={(e) => {
+                      setSignTargetPage(Number(e.target.value));
+                      setSignResult(null);
+                      markDirty('sign-pos');
+                    }}
+                    className="px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-mono"
+                  >
+                    {signPagePreviews.map((_, idx) => (
+                      <option key={idx + 1} value={idx + 1}>
+                        Page {idx + 1}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
 
             {signPagePreviews[signTargetPage - 1] ? (
@@ -3056,6 +3652,8 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   const x = Math.max(0.02, Math.min(0.85, (e.clientX - rect.left) / rect.width - sigWidthFrac / 2));
                   const y = Math.max(0.02, Math.min(0.9, (e.clientY - rect.top) / rect.height - 0.05));
                   setSigPos({ x, y });
+                  setSignResult(null);
+                  markDirty('sign-pos');
                 }}
                 className="relative mx-auto border border-zinc-300 dark:border-zinc-700 rounded-xl overflow-hidden cursor-crosshair bg-white max-h-[420px]"
               >

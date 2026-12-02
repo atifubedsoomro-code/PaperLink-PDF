@@ -3,11 +3,14 @@ import { COVER_THEMES } from '../constants/themes';
 import { CoverTheme } from '../types';
 import { getTemplateGeometry } from '../utils/coverFormatting';
 import { CoverTemplateChrome } from './CoverTemplateArt';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import { Check } from 'lucide-react';
 
 interface ThemeSelectorProps {
   selectedThemeId: string;
   onSelectTheme: (theme: CoverTheme) => void;
+  onPreviewCover?: () => void;
+  isPreparingPreview?: boolean;
 }
 
 const MINI_W = 500;
@@ -169,8 +172,11 @@ const ScaledThumbWrapper: React.FC<{ theme: CoverTheme }> = ({ theme }) => {
 export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
   selectedThemeId,
   onSelectTheme,
+  onPreviewCover,
+  isPreparingPreview = false,
 }) => {
   const [filterCategory, setFilterCategory] = useState<string>('All');
+  const [hasChangedTheme, setHasChangedTheme] = useState(false);
 
   const categories = [
     'All',
@@ -204,6 +210,14 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
           <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
             ({filteredThemes.length})
           </span>
+          {onPreviewCover && (
+            <FieldPreviewButton
+              visible={hasChangedTheme}
+              loading={isPreparingPreview}
+              onClick={onPreviewCover}
+              title="Preview cover with selected design"
+            />
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
@@ -235,7 +249,10 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
             <button
               key={theme.id}
               type="button"
-              onClick={() => onSelectTheme(theme)}
+              onClick={() => {
+                setHasChangedTheme(true);
+                onSelectTheme(theme);
+              }}
               className={`group text-left rounded-xl p-2 border transition-all duration-150 relative overflow-hidden flex flex-col justify-between cursor-pointer hover:-translate-y-0.5 ${
                 isSelected
                   ? 'border-[var(--pl-accent)] bg-blue-50/75 dark:bg-yellow-400/10 ring-1 ring-[var(--pl-accent)]/40 shadow-xs'

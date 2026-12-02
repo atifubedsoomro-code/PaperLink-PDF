@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   ExcelPdfOrientation,
   ExcelToImageResult,
@@ -131,6 +132,11 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
   const [pdfPptFile, setPdfPptFile] = useState<File | null>(null);
   const [pdfPptScale, setPdfPptScale] = useState<1.5 | 2>(1.5);
   const [pdfPptResult, setPdfPptResult] = useState<PdfToPptResult | null>(null);
+
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   const resetFeedback = () => {
     onError(null);
@@ -359,7 +365,9 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
   const toggleSheetSelection = (
     name: string,
     selected: string[],
-    setter: React.Dispatch<React.SetStateAction<string[]>>
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    dirtyKey: string,
+    invalidateResult: () => void
   ) => {
     setter((prev) => {
       if (prev.includes(name)) {
@@ -367,6 +375,209 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
       }
       return [...prev, name];
     });
+    invalidateResult();
+    markDirty(dirtyKey);
+  };
+
+  const handlePreviewPptToPdf = async () => {
+    if (!onPreviewDocument) return;
+    if (!pptPdfFile) {
+      onError('Upload a PowerPoint (.pptx) file first to preview PDF output.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertPptToPdf(
+        pptPdfFile,
+        { layout: pptPdfLayout, includeNotes: pptPdfLayout === 'a4-portrait' && pptIncludeNotes },
+        (percent, status) => onProgress({ percent, status })
+      );
+      setPptPdfResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.slideCount} slides · ${pptPdfLayout} preview`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview PowerPoint PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
+  };
+
+  const handlePreviewPptToImages = async () => {
+    if (!onPreviewDocument) return;
+    if (!pptImgFile) {
+      onError('Upload a PowerPoint (.pptx) file first to preview slide images.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertPptToImages(
+        pptImgFile,
+        { format: pptImgFormat, scale: pptImgScale, quality: 0.92, slideRangeExpr: pptImgRange },
+        (percent, status) => onProgress({ percent, status })
+      );
+      setPptImgResult(res);
+      const first = res.slides[0];
+      if (first) {
+        onPreviewDocument({
+          title: first.fileName,
+          fileName: first.fileName,
+          blob: first.blob,
+          subtitle: `Slide 1 of ${res.slides.length} (${pptImgFormat.toUpperCase()})`,
+        });
+      }
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview slide images.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
+  };
+
+  const handlePreviewExcelToPdf = async () => {
+    if (!onPreviewDocument) return;
+    if (!excelPdfFile) {
+      onError('Upload an Excel or CSV file first to preview PDF output.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertExcelToPdf(
+        excelPdfFile,
+        {
+          sheetNames: excelPdfSheets.length > 0 ? excelPdfSheets : undefined,
+          orientation: excelPdfOrientation,
+          paperSize: excelPdfPaper,
+        },
+        (percent, status) => onProgress({ percent, status })
+      );
+      setExcelPdfResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.sheetCount} sheet(s) · ${res.pageCount} page(s)`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview spreadsheet PDF.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
+  };
+
+  const handlePreviewExcelToImages = async () => {
+    if (!onPreviewDocument) return;
+    if (!excelImgFile) {
+      onError('Upload an Excel or CSV file first to preview rendered images.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertExcelToImages(
+        excelImgFile,
+        {
+          sheetNames: excelImgSheets.length > 0 ? excelImgSheets : undefined,
+          format: excelImgFormat,
+          scale: excelImgScale,
+          quality: 0.92,
+        },
+        (percent, status) => onProgress({ percent, status })
+      );
+      setExcelImgResult(res);
+      const first = res.pages[0];
+      if (first) {
+        onPreviewDocument({
+          title: first.fileName,
+          fileName: first.fileName,
+          blob: first.blob,
+          subtitle: `Sheet "${first.sheetName}" (${excelImgFormat.toUpperCase()})`,
+        });
+      }
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview spreadsheet images.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
+  };
+
+  const handlePreviewPdfToExcel = async () => {
+    if (!onPreviewDocument) return;
+    if (!pdfXlsFile) {
+      onError('Upload a PDF document first to preview extracted spreadsheet rows.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertPdfToExcel(
+        pdfXlsFile,
+        { format: pdfXlsFormat, singleCombinedSheet: pdfXlsSingleSheet },
+        (percent, status) => onProgress({ percent, status })
+      );
+      setPdfXlsResult(res);
+      const csvText = res.previewRows
+        .map((row) => row.map((cell) => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+      const previewBlob =
+        res.format === 'csv'
+          ? res.blob
+          : new Blob([csvText || 'No tabular rows detected.'], { type: 'text/csv' });
+      const previewName = res.format === 'csv' ? res.fileName : res.fileName.replace(/\.xlsx$/i, '_preview.csv');
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: previewName,
+        blob: previewBlob,
+        subtitle: `${res.totalRows} rows extracted across ${res.pageCount} page(s)`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview extracted table rows.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
+  };
+
+  const handlePreviewPdfToPpt = async () => {
+    if (!onPreviewDocument) return;
+    if (!pdfPptFile) {
+      onError('Upload a PDF document first to preview generated slides.');
+      return;
+    }
+    resetFeedback();
+    setIsPreviewingField(true);
+    try {
+      const res = await convertPdfToPpt(
+        pdfPptFile,
+        { scale: pdfPptScale },
+        (percent, status) => onProgress({ percent, status })
+      );
+      setPdfPptResult(res);
+      if (res.thumbnails[0]) {
+        const resp = await fetch(res.thumbnails[0]);
+        const slideBlob = await resp.blob();
+        onPreviewDocument({
+          title: res.fileName,
+          fileName: res.fileName.replace(/\.pptx$/i, '_slide1.png'),
+          blob: slideBlob,
+          subtitle: `Slide 1 preview · ${res.slideCount} slides total (${pdfPptScale}× scale)`,
+        });
+      }
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview PowerPoint slides.');
+    } finally {
+      setIsPreviewingField(false);
+      onProgress(null);
+    }
   };
 
   return (
@@ -444,9 +655,16 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
             )}
 
             <div className="space-y-1.5">
-              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                PDF Page Layout
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  PDF Page Layout
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['ppt-pdf-layout']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewPptToPdf()}
+                />
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
@@ -458,7 +676,11 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setPptPdfLayout(opt.id)}
+                    onClick={() => {
+                      setPptPdfLayout(opt.id);
+                      setPptPdfResult(null);
+                      markDirty('ppt-pdf-layout');
+                    }}
                     className={`p-2 rounded-xl border text-left transition-colors cursor-pointer ${
                       pptPdfLayout === opt.id
                         ? 'border-yellow-400 bg-yellow-400/10'
@@ -473,15 +695,26 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
             </div>
 
             {pptPdfLayout === 'a4-portrait' && (
-              <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={pptIncludeNotes}
-                  onChange={(e) => setPptIncludeNotes(e.target.checked)}
-                  className="accent-yellow-400 w-4 h-4 rounded"
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer flex-1 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={pptIncludeNotes}
+                    onChange={(e) => {
+                      setPptIncludeNotes(e.target.checked);
+                      setPptPdfResult(null);
+                      markDirty('ppt-pdf-notes');
+                    }}
+                    className="accent-yellow-400 w-4 h-4 rounded shrink-0"
+                  />
+                  <span className="truncate">Include slide speaker notes below each slide</span>
+                </label>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['ppt-pdf-notes']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewPptToPdf()}
                 />
-                <span>Include slide speaker notes below each slide</span>
-              </label>
+              </div>
             )}
 
             <button
@@ -643,28 +876,51 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2">
-              {(['png', 'jpg', 'webp'] as const).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setPptImgFormat(fmt)}
-                  className={`py-2 px-3 rounded-xl border text-xs font-bold uppercase cursor-pointer transition-colors ${
-                    pptImgFormat === fmt
-                      ? 'border-yellow-400 bg-yellow-400 text-black'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300'
-                  }`}
-                >
-                  .{fmt}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  Image Format
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['ppt-img-format']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewPptToImages()}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(['png', 'jpg', 'webp'] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => {
+                      setPptImgFormat(fmt);
+                      setPptImgResult(null);
+                      markDirty('ppt-img-format');
+                    }}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold uppercase cursor-pointer transition-colors ${
+                      pptImgFormat === fmt
+                        ? 'border-yellow-400 bg-yellow-400 text-black'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    .{fmt}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Resolution
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Resolution
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['ppt-img-scale']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewPptToImages()}
+                  />
+                </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {([
                     { v: 1 as PptImageScale, label: '720p+' },
@@ -674,7 +930,11 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                     <button
                       key={s.v}
                       type="button"
-                      onClick={() => setPptImgScale(s.v)}
+                      onClick={() => {
+                        setPptImgScale(s.v);
+                        setPptImgResult(null);
+                        markDirty('ppt-img-scale');
+                      }}
                       className={`py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
                         pptImgScale === s.v
                           ? 'border-yellow-400 bg-yellow-400/15 text-amber-700 dark:text-yellow-300'
@@ -687,13 +947,24 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Slides (e.g. all or 1-4)
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Slides (e.g. all or 1-4)
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['ppt-img-range']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewPptToImages()}
+                  />
+                </div>
                 <input
                   type="text"
                   value={pptImgRange}
-                  onChange={(e) => setPptImgRange(e.target.value)}
+                  onChange={(e) => {
+                    setPptImgRange(e.target.value);
+                    setPptImgResult(null);
+                    markDirty('ppt-img-range');
+                  }}
                   placeholder="all"
                   className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:border-yellow-400"
                 />
@@ -839,9 +1110,16 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
 
             {excelPdfInfo && excelPdfInfo.sheets.length > 0 && (
               <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                  Worksheets ({excelPdfSheets.length}/{excelPdfInfo.sheets.length})
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
+                    Worksheets ({excelPdfSheets.length}/{excelPdfInfo.sheets.length})
+                  </span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['excel-pdf-sheets']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewExcelToPdf()}
+                  />
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {excelPdfInfo.sheets.map((s) => {
                     const checked = excelPdfSheets.includes(s.name);
@@ -849,7 +1127,15 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                       <button
                         key={s.name}
                         type="button"
-                        onClick={() => toggleSheetSelection(s.name, excelPdfSheets, setExcelPdfSheets)}
+                        onClick={() =>
+                          toggleSheetSelection(
+                            s.name,
+                            excelPdfSheets,
+                            setExcelPdfSheets,
+                            'excel-pdf-sheets',
+                            () => setExcelPdfResult(null)
+                          )
+                        }
                         className={`px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer tabular-nums ${
                           checked
                             ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300'
@@ -866,15 +1152,26 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 block mb-1">
-                  Orientation
-                </span>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 block">
+                    Orientation
+                  </span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['excel-pdf-orient']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewExcelToPdf()}
+                  />
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(['landscape', 'portrait'] as const).map((o) => (
                     <button
                       key={o}
                       type="button"
-                      onClick={() => setExcelPdfOrientation(o)}
+                      onClick={() => {
+                        setExcelPdfOrientation(o);
+                        setExcelPdfResult(null);
+                        markDirty('excel-pdf-orient');
+                      }}
                       className={`py-1.5 px-2 rounded-lg border text-xs font-bold capitalize cursor-pointer ${
                         excelPdfOrientation === o
                           ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -887,15 +1184,26 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                 </div>
               </div>
               <div>
-                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 block mb-1">
-                  Paper Size
-                </span>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 block">
+                    Paper Size
+                  </span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['excel-pdf-paper']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewExcelToPdf()}
+                  />
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(['a4', 'letter'] as const).map((sz) => (
                     <button
                       key={sz}
                       type="button"
-                      onClick={() => setExcelPdfPaper(sz)}
+                      onClick={() => {
+                        setExcelPdfPaper(sz);
+                        setExcelPdfResult(null);
+                        markDirty('excel-pdf-paper');
+                      }}
                       className={`py-1.5 px-2 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                         excelPdfPaper === sz
                           ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -1087,63 +1395,115 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
             )}
 
             {excelImgInfo && excelImgInfo.sheets.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {excelImgInfo.sheets.map((s) => {
-                  const checked = excelImgSheets.includes(s.name);
-                  return (
-                    <button
-                      key={s.name}
-                      type="button"
-                      onClick={() => toggleSheetSelection(s.name, excelImgSheets, setExcelImgSheets)}
-                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer ${
-                        checked
-                          ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300'
-                          : 'border-zinc-200 dark:border-zinc-800 text-zinc-500'
-                      }`}
-                    >
-                      {s.name}
-                    </button>
-                  );
-                })}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    Worksheets ({excelImgSheets.length}/{excelImgInfo.sheets.length})
+                  </span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['excel-img-sheets']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewExcelToImages()}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {excelImgInfo.sheets.map((s) => {
+                    const checked = excelImgSheets.includes(s.name);
+                    return (
+                      <button
+                        key={s.name}
+                        type="button"
+                        onClick={() =>
+                          toggleSheetSelection(
+                            s.name,
+                            excelImgSheets,
+                            setExcelImgSheets,
+                            'excel-img-sheets',
+                            () => setExcelImgResult(null)
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer ${
+                          checked
+                            ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300'
+                            : 'border-zinc-200 dark:border-zinc-800 text-zinc-500'
+                        }`}
+                      >
+                        {s.name}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2">
-              {(['png', 'jpg', 'webp'] as const).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setExcelImgFormat(fmt)}
-                  className={`py-2 rounded-xl border text-xs font-bold uppercase cursor-pointer ${
-                    excelImgFormat === fmt
-                      ? 'border-yellow-400 bg-yellow-400 text-black'
-                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
-                  }`}
-                >
-                  .{fmt}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  Image Format
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['excel-img-format']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewExcelToImages()}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(['png', 'jpg', 'webp'] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => {
+                      setExcelImgFormat(fmt);
+                      setExcelImgResult(null);
+                      markDirty('excel-img-format');
+                    }}
+                    className={`py-2 rounded-xl border text-xs font-bold uppercase cursor-pointer ${
+                      excelImgFormat === fmt
+                        ? 'border-yellow-400 bg-yellow-400 text-black'
+                        : 'border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    .{fmt}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {([
-                { v: 1 as const, label: '1× Screen' },
-                { v: 1.5 as const, label: '1.5× HD' },
-                { v: 2 as const, label: '2× Ultra' },
-              ]).map((sc) => (
-                <button
-                  key={sc.v}
-                  type="button"
-                  onClick={() => setExcelImgScale(sc.v)}
-                  className={`py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                    excelImgScale === sc.v
-                      ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300'
-                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  {sc.label}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  Render Resolution
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['excel-img-scale']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewExcelToImages()}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { v: 1 as const, label: '1× Screen' },
+                  { v: 1.5 as const, label: '1.5× HD' },
+                  { v: 2 as const, label: '2× Ultra' },
+                ]).map((sc) => (
+                  <button
+                    key={sc.v}
+                    type="button"
+                    onClick={() => {
+                      setExcelImgScale(sc.v);
+                      setExcelImgResult(null);
+                      markDirty('excel-img-scale');
+                    }}
+                    className={`py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                      excelImgScale === sc.v
+                        ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300'
+                        : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <button
@@ -1289,39 +1649,66 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { id: 'xlsx', title: 'Excel (.xlsx)', desc: 'Multi-sheet' },
-                  { id: 'csv', title: 'CSV (.csv)', desc: 'Plain table' },
-                ] as const
-              ).map((fmt) => (
-                <button
-                  key={fmt.id}
-                  type="button"
-                  onClick={() => setPdfXlsFormat(fmt.id)}
-                  className={`p-2 rounded-xl border text-left cursor-pointer ${
-                    pdfXlsFormat === fmt.id
-                      ? 'border-yellow-400 bg-yellow-400/10'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950'
-                  }`}
-                >
-                  <p className="text-xs font-bold text-zinc-900 dark:text-white">{fmt.title}</p>
-                  <p className="text-[10px] text-zinc-500 mt-0.5">{fmt.desc}</p>
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  Output Format
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['pdf-xls-format']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewPdfToExcel()}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { id: 'xlsx', title: 'Excel (.xlsx)', desc: 'Multi-sheet' },
+                    { id: 'csv', title: 'CSV (.csv)', desc: 'Plain table' },
+                  ] as const
+                ).map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => {
+                      setPdfXlsFormat(fmt.id);
+                      setPdfXlsResult(null);
+                      markDirty('pdf-xls-format');
+                    }}
+                    className={`p-2 rounded-xl border text-left cursor-pointer ${
+                      pdfXlsFormat === fmt.id
+                        ? 'border-yellow-400 bg-yellow-400/10'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-zinc-900 dark:text-white">{fmt.title}</p>
+                    <p className="text-[10px] text-zinc-500 mt-0.5">{fmt.desc}</p>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {pdfXlsFormat === 'xlsx' && (
-              <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={pdfXlsSingleSheet}
-                  onChange={(e) => setPdfXlsSingleSheet(e.target.checked)}
-                  className="accent-yellow-400 w-4 h-4 rounded"
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer flex-1 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={pdfXlsSingleSheet}
+                    onChange={(e) => {
+                      setPdfXlsSingleSheet(e.target.checked);
+                      setPdfXlsResult(null);
+                      markDirty('pdf-xls-single');
+                    }}
+                    className="accent-yellow-400 w-4 h-4 rounded shrink-0"
+                  />
+                  <span className="truncate">Combine all pages into one worksheet</span>
+                </label>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['pdf-xls-single']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewPdfToExcel()}
                 />
-                <span>Combine all pages into one worksheet</span>
-              </label>
+              </div>
             )}
 
             <button
@@ -1467,25 +1854,41 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                { v: 1.5 as const, label: '1.5× Crisp HD', desc: 'Balanced' },
-                { v: 2 as const, label: '2× Ultra Sharp', desc: 'Projector' },
-              ]).map((s) => (
-                <button
-                  key={s.v}
-                  type="button"
-                  onClick={() => setPdfPptScale(s.v)}
-                  className={`p-2 rounded-xl border text-left cursor-pointer ${
-                    pdfPptScale === s.v
-                      ? 'border-yellow-400 bg-yellow-400/10'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950'
-                  }`}
-                >
-                  <p className="text-xs font-bold text-zinc-900 dark:text-white">{s.label}</p>
-                  <p className="text-[10px] text-zinc-500 mt-0.5">{s.desc}</p>
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  Slide Render Quality
+                </span>
+                <FieldPreviewButton
+                  visible={Boolean(dirtyFields['pdf-ppt-scale']) && Boolean(onPreviewDocument)}
+                  loading={isPreviewingField}
+                  onClick={() => void handlePreviewPdfToPpt()}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  { v: 1.5 as const, label: '1.5× Crisp HD', desc: 'Balanced' },
+                  { v: 2 as const, label: '2× Ultra Sharp', desc: 'Projector' },
+                ]).map((s) => (
+                  <button
+                    key={s.v}
+                    type="button"
+                    onClick={() => {
+                      setPdfPptScale(s.v);
+                      setPdfPptResult(null);
+                      markDirty('pdf-ppt-scale');
+                    }}
+                    className={`p-2 rounded-xl border text-left cursor-pointer ${
+                      pdfPptScale === s.v
+                        ? 'border-yellow-400 bg-yellow-400/10'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-zinc-900 dark:text-white">{s.label}</p>
+                    <p className="text-[10px] text-zinc-500 mt-0.5">{s.desc}</p>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <button

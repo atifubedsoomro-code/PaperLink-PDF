@@ -51,6 +51,7 @@ import {
   SIDEBAR_TOOL_GROUPS,
   SidebarToolSection,
 } from './PdfEditorSidebarPanels';
+import { FieldPreviewButton } from './FieldPreviewButton';
 
 interface PdfEditorToolProps {
   externalFile?: File | null;
@@ -137,6 +138,11 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
   const [hasDrawnInk, setHasDrawnInk] = useState(false);
   const isDrawingInkRef = useRef(false);
   const [lastSavedStatus, setLastSavedStatus] = useState<string | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   const dragStateRef = useRef<{
     id: string;
@@ -171,6 +177,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
     setElements([]);
     setSelectedId(null);
     setRevisionHistory([]);
+    setDirtyFields({});
     setIsWorking(true);
     onProgress({ percent: 25, status: 'Loading PDF into Parent Edit Studio...' });
     try {
@@ -257,6 +264,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
         })
       );
       setLastSavedStatus(null);
+      setDirtyFields((prev) => (prev['canvas-stage'] ? prev : { ...prev, 'canvas-stage': true }));
     };
 
     const onPointerUp = () => {
@@ -379,6 +387,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
     setSelectedId(id);
     setSidebarSection('canvas');
     setLastSavedStatus(null);
+    markDirty('canvas-stage');
   };
 
   const handleAddPictureFile = (file: File) => {
@@ -420,6 +429,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
         setSelectedId(id);
         setSidebarSection('canvas');
         setLastSavedStatus(null);
+        markDirty('canvas-stage');
       };
       img.src = rawUrl;
     };
@@ -453,6 +463,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
       setSelectedId(id);
       setSidebarSection('canvas');
       setLastSavedStatus(null);
+      markDirty('canvas-stage');
     };
     img.src = sigUrl;
   };
@@ -480,6 +491,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
             }
           : el
       );
+      markDirty(`${selectedElement.id}-rotate`);
     };
     img.src = selectedElement.dataUrl;
   };
@@ -530,6 +542,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
     setSelectedId(id);
     setSidebarSection('canvas');
     setLastSavedStatus(null);
+    markDirty('canvas-stage');
   };
 
   const handleAddStamp = (preset: {
@@ -562,6 +575,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
     setSelectedId(id);
     setSidebarSection('canvas');
     setLastSavedStatus(null);
+    markDirty('canvas-stage');
   };
 
   const handleInsertInkDrawing = () => {
@@ -587,6 +601,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
     setShowDrawModal(false);
     setHasDrawnInk(false);
     setLastSavedStatus(null);
+    markDirty('canvas-stage');
   };
 
   const handleCopyToAllPages = () => {
@@ -602,6 +617,36 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
     }
     setElements((prev) => [...prev, ...copies]);
     setLastSavedStatus(null);
+    markDirty('canvas-stage');
+  };
+
+  const handlePreviewCanvasEdits = async () => {
+    if (!sourceFile) {
+      onError('Open or drop a PDF first to preview your edits.');
+      return;
+    }
+    if (!onPreviewDocument) return;
+    onError(null);
+    setIsPreviewingField(true);
+    try {
+      const previewBlob =
+        elements.length > 0
+          ? (await applyPdfEdits(sourceFile, elements)).blob
+          : sourceFile;
+      const outName = sourceFile.name.endsWith('.pdf')
+        ? sourceFile.name.replace(/\.pdf$/i, '_preview.pdf')
+        : `${sourceFile.name}_preview.pdf`;
+      onPreviewDocument({
+        title: outName,
+        fileName: outName,
+        blob: previewBlob,
+        subtitle: `Edit PDF Preview · ${pagePreviews.length} page(s) · ${elements.length} overlay(s)`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Failed to render PDF preview.');
+    } finally {
+      setIsPreviewingField(false);
+    }
   };
 
   const handleExportOrSavePdf = async (action: 'download' | 'preview' | 'cover' | 'bake') => {
@@ -618,19 +663,23 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
       if (action === 'bake') {
         setLastSavedStatus(`Visual overlays saved into active PDF (${formatBytes(committed.size)})`);
       } else if (action === 'download') {
-        triggerDownload(committed, outName);
-        setLastSavedStatus(`Downloaded ${outName}`);
-        onTaskComplete?.({
-          headline: 'Edited PDF Exported Successfully',
-          subtext: `${outName} (${pagePreviews.length} pages) ready to save.`,
-          statusLabel: 'PDF Editor Export',
-          downloadFile: {
-            blob: committed,
-            fileName: outName,
-            fileSizeBytes: committed.size,
-            toolLabel: 'Edit PDF',
-          },
-        });
+        if (onTaskComplete) {
+          setLastSavedStatus(`Ready to save ${outName} (${formatBytes(committed.size)})`);
+          onTaskComplete({
+            headline: 'Edited PDF Exported Successfully',
+            subtext: `${outName} (${pagePreviews.length} pages) ready to save.`,
+            statusLabel: 'PDF Editor Export',
+            downloadFile: {
+              blob: committed,
+              fileName: outName,
+              fileSizeBytes: committed.size,
+              toolLabel: 'Edit PDF',
+            },
+          });
+        } else {
+          triggerDownload(committed, outName);
+          setLastSavedStatus(`Downloaded ${outName}`);
+        }
       } else if (action === 'preview' && onPreviewDocument) {
         onPreviewDocument({
           title: outName,
@@ -942,167 +991,220 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                   </div>
                 ) : selectedElement.kind === 'text' ? (
                   <div className="space-y-3 text-xs">
-                    <textarea
-                      ref={textAreaRef}
-                      rows={3}
-                      value={selectedElement.text}
-                      onChange={(e) =>
-                        updateSelected((el) => (el.kind === 'text' ? { ...el, text: e.target.value } : el))
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
-                      placeholder="Type text here..."
-                    />
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-[11px] font-semibold text-zinc-500">Text Content</span>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-text`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
+                        />
+                      </div>
+                      <textarea
+                        ref={textAreaRef}
+                        rows={3}
+                        value={selectedElement.text}
+                        onChange={(e) => {
+                          updateSelected((el) => (el.kind === 'text' ? { ...el, text: e.target.value } : el));
+                          markDirty(`${selectedElement.id}-text`);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-yellow-400 focus:outline-none"
+                        placeholder="Type text here..."
+                      />
+                    </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                        <div className="flex items-center justify-between gap-1 text-zinc-600 dark:text-zinc-400 mb-1">
                           <span>Font Size</span>
-                          <span className="font-mono font-bold tabular-nums">{selectedElement.fontSize}pt</span>
+                          <div className="flex items-center gap-1.5">
+                            <FieldPreviewButton
+                              visible={Boolean(dirtyFields[`${selectedElement.id}-fontSize`]) && Boolean(onPreviewDocument)}
+                              loading={isPreviewingField}
+                              onClick={() => void handlePreviewCanvasEdits()}
+                            />
+                            <span className="font-mono font-bold tabular-nums">{selectedElement.fontSize}pt</span>
+                          </div>
                         </div>
                         <input
                           type="range"
                           min="8"
                           max="72"
                           value={selectedElement.fontSize}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             updateSelected((el) =>
                               el.kind === 'text' ? { ...el, fontSize: Number(e.target.value) } : el
-                            )
-                          }
+                            );
+                            markDirty(`${selectedElement.id}-fontSize`);
+                          }}
                           className="w-full accent-yellow-400 cursor-pointer"
                         />
                       </div>
                       <div>
-                        <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                        <div className="flex items-center justify-between gap-1 text-zinc-600 dark:text-zinc-400 mb-1">
                           <span>Width</span>
-                          <span className="font-mono font-bold tabular-nums">
-                            {Math.round(selectedElement.widthFraction * 100)}%
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <FieldPreviewButton
+                              visible={Boolean(dirtyFields[`${selectedElement.id}-width`]) && Boolean(onPreviewDocument)}
+                              loading={isPreviewingField}
+                              onClick={() => void handlePreviewCanvasEdits()}
+                            />
+                            <span className="font-mono font-bold tabular-nums">
+                              {Math.round(selectedElement.widthFraction * 100)}%
+                            </span>
+                          </div>
                         </div>
                         <input
                           type="range"
                           min="10"
                           max="92"
                           value={Math.round(selectedElement.widthFraction * 100)}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             updateSelected((el) =>
                               el.kind === 'text'
                                 ? { ...el, widthFraction: Number(e.target.value) / 100 }
                                 : el
-                            )
-                          }
+                            );
+                            markDirty(`${selectedElement.id}-width`);
+                          }}
                           className="w-full accent-yellow-400 cursor-pointer"
                         />
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <select
-                        value={selectedElement.fontFamily}
-                        onChange={(e) =>
-                          updateSelected((el) =>
-                            el.kind === 'text'
-                              ? { ...el, fontFamily: e.target.value as PdfEditorFont }
-                              : el
-                          )
-                        }
-                        className="px-2 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
-                      >
-                        <option value="helvetica">Sans</option>
-                        <option value="times">Serif</option>
-                        <option value="courier">Mono</option>
-                      </select>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-zinc-500">Font &amp; Alignment</span>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-style`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <select
+                          value={selectedElement.fontFamily}
+                          onChange={(e) => {
+                            updateSelected((el) =>
+                              el.kind === 'text'
+                                ? { ...el, fontFamily: e.target.value as PdfEditorFont }
+                                : el
+                            );
+                            markDirty(`${selectedElement.id}-style`);
+                          }}
+                          className="px-2 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
+                        >
+                          <option value="helvetica">Sans</option>
+                          <option value="times">Serif</option>
+                          <option value="courier">Mono</option>
+                        </select>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateSelected((el) => (el.kind === 'text' ? { ...el, bold: !el.bold } : el))
-                        }
-                        className={`p-1.5 rounded-lg border cursor-pointer ${
-                          selectedElement.bold
-                            ? 'bg-yellow-400 text-black border-yellow-400'
-                            : 'border-zinc-200 dark:border-zinc-800'
-                        }`}
-                      >
-                        <Bold className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateSelected((el) =>
-                            el.kind === 'text' ? { ...el, italic: !el.italic } : el
-                          )
-                        }
-                        className={`p-1.5 rounded-lg border cursor-pointer ${
-                          selectedElement.italic
-                            ? 'bg-yellow-400 text-black border-yellow-400'
-                            : 'border-zinc-200 dark:border-zinc-800'
-                        }`}
-                      >
-                        <Italic className="w-3.5 h-3.5" />
-                      </button>
-
-                      {(['left', 'center', 'right'] as const).map((al) => (
                         <button
-                          key={al}
                           type="button"
-                          onClick={() =>
-                            updateSelected((el) => (el.kind === 'text' ? { ...el, align: al } : el))
-                          }
+                          onClick={() => {
+                            updateSelected((el) => (el.kind === 'text' ? { ...el, bold: !el.bold } : el));
+                            markDirty(`${selectedElement.id}-style`);
+                          }}
                           className={`p-1.5 rounded-lg border cursor-pointer ${
-                            selectedElement.align === al
+                            selectedElement.bold
                               ? 'bg-yellow-400 text-black border-yellow-400'
                               : 'border-zinc-200 dark:border-zinc-800'
                           }`}
                         >
-                          {al === 'left' ? (
-                            <AlignLeft className="w-3.5 h-3.5" />
-                          ) : al === 'center' ? (
-                            <AlignCenter className="w-3.5 h-3.5" />
-                          ) : (
-                            <AlignRight className="w-3.5 h-3.5" />
-                          )}
+                          <Bold className="w-3.5 h-3.5" />
                         </button>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-zinc-500">Ink</span>
-                        <input
-                          type="color"
-                          value={selectedElement.color}
-                          onChange={(e) =>
+                        <button
+                          type="button"
+                          onClick={() => {
                             updateSelected((el) =>
-                              el.kind === 'text' ? { ...el, color: e.target.value } : el
-                            )
-                          }
-                          className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
-                        />
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {[
-                          { label: 'Clear', val: 'transparent' },
-                          { label: 'White', val: '#ffffff' },
-                          { label: 'Highlight', val: '#fef08a' },
-                        ].map((bg) => (
+                              el.kind === 'text' ? { ...el, italic: !el.italic } : el
+                            );
+                            markDirty(`${selectedElement.id}-style`);
+                          }}
+                          className={`p-1.5 rounded-lg border cursor-pointer ${
+                            selectedElement.italic
+                              ? 'bg-yellow-400 text-black border-yellow-400'
+                              : 'border-zinc-200 dark:border-zinc-800'
+                          }`}
+                        >
+                          <Italic className="w-3.5 h-3.5" />
+                        </button>
+
+                        {(['left', 'center', 'right'] as const).map((al) => (
                           <button
-                            key={bg.label}
+                            key={al}
                             type="button"
-                            onClick={() =>
-                              updateSelected((el) =>
-                                el.kind === 'text' ? { ...el, backgroundColor: bg.val } : el
-                              )
-                            }
-                            className={`px-2 py-1 rounded border text-[10px] cursor-pointer ${
-                              selectedElement.backgroundColor === bg.val
-                                ? 'border-yellow-400 bg-yellow-400/15 font-bold'
+                            onClick={() => {
+                              updateSelected((el) => (el.kind === 'text' ? { ...el, align: al } : el));
+                              markDirty(`${selectedElement.id}-style`);
+                            }}
+                            className={`p-1.5 rounded-lg border cursor-pointer ${
+                              selectedElement.align === al
+                                ? 'bg-yellow-400 text-black border-yellow-400'
                                 : 'border-zinc-200 dark:border-zinc-800'
                             }`}
                           >
-                            {bg.label}
+                            {al === 'left' ? (
+                              <AlignLeft className="w-3.5 h-3.5" />
+                            ) : al === 'center' ? (
+                              <AlignCenter className="w-3.5 h-3.5" />
+                            ) : (
+                              <AlignRight className="w-3.5 h-3.5" />
+                            )}
                           </button>
                         ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-zinc-500">Ink &amp; Background</span>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-colors`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-zinc-500">Ink</span>
+                          <input
+                            type="color"
+                            value={selectedElement.color}
+                            onChange={(e) => {
+                              updateSelected((el) =>
+                                el.kind === 'text' ? { ...el, color: e.target.value } : el
+                              );
+                              markDirty(`${selectedElement.id}-colors`);
+                            }}
+                            className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {[
+                            { label: 'Clear', val: 'transparent' },
+                            { label: 'White', val: '#ffffff' },
+                            { label: 'Highlight', val: '#fef08a' },
+                          ].map((bg) => (
+                            <button
+                              key={bg.label}
+                              type="button"
+                              onClick={() => {
+                                updateSelected((el) =>
+                                  el.kind === 'text' ? { ...el, backgroundColor: bg.val } : el
+                                );
+                                markDirty(`${selectedElement.id}-colors`);
+                              }}
+                              className={`px-2 py-1 rounded border text-[10px] cursor-pointer ${
+                                selectedElement.backgroundColor === bg.val
+                                  ? 'border-yellow-400 bg-yellow-400/15 font-bold'
+                                  : 'border-zinc-200 dark:border-zinc-800'
+                              }`}
+                            >
+                              {bg.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1112,21 +1214,35 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                       <span className="text-zinc-600 dark:text-zinc-400 truncate">
                         {selectedElement.label}
                       </span>
-                      <button
-                        type="button"
-                        onClick={handleRotateSelectedPicture}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400 font-semibold cursor-pointer shrink-0"
-                      >
-                        <RotateCw className="w-3 h-3" />
-                        <span>Rotate 90°</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-rotate`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleRotateSelectedPicture}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400 font-semibold cursor-pointer shrink-0"
+                        >
+                          <RotateCw className="w-3 h-3" />
+                          <span>Rotate 90°</span>
+                        </button>
+                      </div>
                     </div>
                     <div>
-                      <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                      <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                         <span>Width</span>
-                        <span className="font-mono font-bold tabular-nums">
-                          {Math.round(selectedElement.widthFraction * 100)}%
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields[`${selectedElement.id}-width`]) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            onClick={() => void handlePreviewCanvasEdits()}
+                          />
+                          <span className="font-mono font-bold tabular-nums">
+                            {Math.round(selectedElement.widthFraction * 100)}%
+                          </span>
+                        </div>
                       </div>
                       <input
                         type="range"
@@ -1144,105 +1260,141 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                               heightFraction: Math.min(0.9, Math.max(0.04, newW * ratio)),
                             };
                           });
+                          markDirty(`${selectedElement.id}-width`);
                         }}
                         className="w-full accent-yellow-400 cursor-pointer"
                       />
                     </div>
                     <div>
-                      <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                      <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                         <span>Opacity</span>
-                        <span className="font-mono font-bold tabular-nums">
-                          {Math.round(selectedElement.opacity * 100)}%
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields[`${selectedElement.id}-opacity`]) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            onClick={() => void handlePreviewCanvasEdits()}
+                          />
+                          <span className="font-mono font-bold tabular-nums">
+                            {Math.round(selectedElement.opacity * 100)}%
+                          </span>
+                        </div>
                       </div>
                       <input
                         type="range"
                         min="15"
                         max="100"
                         value={Math.round(selectedElement.opacity * 100)}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           updateSelected((el) =>
                             el.kind === 'image'
                               ? { ...el, opacity: Number(e.target.value) / 100 }
                               : el
-                          )
-                        }
+                          );
+                          markDirty(`${selectedElement.id}-opacity`);
+                        }}
                         className="w-full accent-yellow-400 cursor-pointer"
                       />
                     </div>
                   </div>
                 ) : selectedElement.kind === 'shape' ? (
                   <div className="space-y-3 text-xs">
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {[
-                        { id: 'highlight' as const, label: 'Highlight', fill: '#facc15', op: 0.38 },
-                        { id: 'redact' as const, label: 'Whiteout', fill: '#ffffff', op: 1 },
-                        { id: 'outline' as const, label: 'Outline', fill: 'transparent', op: 1 },
-                      ].map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() =>
-                            updateSelected((el) =>
-                              el.kind === 'shape'
-                                ? { ...el, shapeKind: opt.id, fillColor: opt.fill, opacity: opt.op }
-                                : el
-                            )
-                          }
-                          className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
-                            selectedElement.shapeKind === opt.id
-                              ? 'border-yellow-400 bg-yellow-400/15'
-                              : 'border-zinc-200 dark:border-zinc-800'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-[11px] font-semibold text-zinc-500">Shape Style</span>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-kind`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
+                        />
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { id: 'highlight' as const, label: 'Highlight', fill: '#facc15', op: 0.38 },
+                          { id: 'redact' as const, label: 'Whiteout', fill: '#ffffff', op: 1 },
+                          { id: 'outline' as const, label: 'Outline', fill: 'transparent', op: 1 },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              updateSelected((el) =>
+                                el.kind === 'shape'
+                                  ? { ...el, shapeKind: opt.id, fillColor: opt.fill, opacity: opt.op }
+                                  : el
+                              );
+                              markDirty(`${selectedElement.id}-kind`);
+                            }}
+                            className={`py-1.5 px-2 rounded-lg border font-semibold cursor-pointer ${
+                              selectedElement.shapeKind === opt.id
+                                ? 'border-yellow-400 bg-yellow-400/15'
+                                : 'border-zinc-200 dark:border-zinc-800'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-zinc-600 dark:text-zinc-400">
                         {selectedElement.shapeKind === 'outline' ? 'Border Color' : 'Fill Color'}
                       </span>
-                      <input
-                        type="color"
-                        value={
-                          selectedElement.shapeKind === 'outline'
-                            ? selectedElement.strokeColor
-                            : selectedElement.fillColor === 'transparent'
-                            ? '#ffffff'
-                            : selectedElement.fillColor
-                        }
-                        onChange={(e) =>
-                          updateSelected((el) =>
-                            el.kind === 'shape'
-                              ? el.shapeKind === 'outline'
-                                ? { ...el, strokeColor: e.target.value }
-                                : { ...el, fillColor: e.target.value }
-                              : el
-                          )
-                        }
-                        className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-color`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
+                        />
+                        <input
+                          type="color"
+                          value={
+                            selectedElement.shapeKind === 'outline'
+                              ? selectedElement.strokeColor
+                              : selectedElement.fillColor === 'transparent'
+                              ? '#ffffff'
+                              : selectedElement.fillColor
+                          }
+                          onChange={(e) => {
+                            updateSelected((el) =>
+                              el.kind === 'shape'
+                                ? el.shapeKind === 'outline'
+                                  ? { ...el, strokeColor: e.target.value }
+                                  : { ...el, fillColor: e.target.value }
+                                : el
+                            );
+                            markDirty(`${selectedElement.id}-color`);
+                          }}
+                          className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
+                        />
+                      </div>
                     </div>
                     <div>
-                      <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                      <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                         <span>Opacity</span>
-                        <span className="font-mono font-bold tabular-nums">
-                          {Math.round(selectedElement.opacity * 100)}%
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields[`${selectedElement.id}-opacity`]) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            onClick={() => void handlePreviewCanvasEdits()}
+                          />
+                          <span className="font-mono font-bold tabular-nums">
+                            {Math.round(selectedElement.opacity * 100)}%
+                          </span>
+                        </div>
                       </div>
                       <input
                         type="range"
                         min="15"
                         max="100"
                         value={Math.round(selectedElement.opacity * 100)}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           updateSelected((el) =>
                             el.kind === 'shape'
                               ? { ...el, opacity: Number(e.target.value) / 100 }
                               : el
-                          )
-                        }
+                          );
+                          markDirty(`${selectedElement.id}-opacity`);
+                        }}
                         className="w-full accent-yellow-400 cursor-pointer"
                       />
                     </div>
@@ -1250,68 +1402,93 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                 ) : (
                   <div className="space-y-2.5 text-xs">
                     <div>
-                      <label className="text-[11px] font-semibold text-zinc-500 block mb-1">
-                        Stamp Text
-                      </label>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="text-[11px] font-semibold text-zinc-500">
+                          Stamp Text
+                        </label>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-text`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
+                        />
+                      </div>
                       <input
                         type="text"
                         value={selectedElement.text}
-                        onChange={(e) =>
-                          updateSelected((el) => (el.kind === 'stamp' ? { ...el, text: e.target.value } : el))
-                        }
+                        onChange={(e) => {
+                          updateSelected((el) => (el.kind === 'stamp' ? { ...el, text: e.target.value } : el));
+                          markDirty(`${selectedElement.id}-text`);
+                        }}
                         className="w-full px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono font-bold uppercase"
                       />
                     </div>
                     <div>
-                      <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center justify-between gap-2 mb-1">
                         <label className="text-[11px] font-semibold text-zinc-500">
                           Date / Subtext (Optional)
                         </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateSelected((el) =>
-                              el.kind === 'stamp'
-                                ? {
-                                    ...el,
-                                    subtext: new Date().toLocaleDateString('en-GB', {
-                                      day: '2-digit',
-                                      month: 'short',
-                                      year: 'numeric',
-                                    }),
-                                  }
-                                : el
-                            )
-                          }
-                          className="text-[10px] font-semibold text-amber-600 dark:text-yellow-400 hover:underline cursor-pointer"
-                        >
-                          Insert Today
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields[`${selectedElement.id}-subtext`]) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            onClick={() => void handlePreviewCanvasEdits()}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateSelected((el) =>
+                                el.kind === 'stamp'
+                                  ? {
+                                      ...el,
+                                      subtext: new Date().toLocaleDateString('en-GB', {
+                                        day: '2-digit',
+                                        month: 'short',
+                                        year: 'numeric',
+                                      }),
+                                    }
+                                  : el
+                              );
+                              markDirty(`${selectedElement.id}-subtext`);
+                            }}
+                            className="text-[10px] font-semibold text-amber-600 dark:text-yellow-400 hover:underline cursor-pointer"
+                          >
+                            Insert Today
+                          </button>
+                        </div>
                       </div>
                       <input
                         type="text"
                         value={selectedElement.subtext || ''}
                         placeholder="e.g. BY PAPERLINK · 28 NOV 2026"
-                        onChange={(e) =>
-                          updateSelected((el) => (el.kind === 'stamp' ? { ...el, subtext: e.target.value } : el))
-                        }
+                        onChange={(e) => {
+                          updateSelected((el) => (el.kind === 'stamp' ? { ...el, subtext: e.target.value } : el));
+                          markDirty(`${selectedElement.id}-subtext`);
+                        }}
                         className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-[11px] uppercase"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[11px] font-semibold text-zinc-500 block mb-1">
-                          Stamp Style
-                        </label>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <label className="text-[11px] font-semibold text-zinc-500">
+                            Stamp Style
+                          </label>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields[`${selectedElement.id}-shape`]) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            onClick={() => void handlePreviewCanvasEdits()}
+                          />
+                        </div>
                         <select
                           value={selectedElement.shape || 'double-rect'}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             updateSelected((el) =>
                               el.kind === 'stamp'
                                 ? { ...el, shape: e.target.value as PdfStampEditElement['shape'] }
                                 : el
-                            )
-                          }
+                            );
+                            markDirty(`${selectedElement.id}-shape`);
+                          }}
                           className="w-full px-2 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-[11px] cursor-pointer"
                         >
                           <option value="double-rect">Double Frame</option>
@@ -1321,66 +1498,94 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                         </select>
                       </div>
                       <div>
-                        <label className="text-[11px] font-semibold text-zinc-500 block mb-1">
-                          Angle ({selectedElement.rotationDeg ?? 0}°)
-                        </label>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <label className="text-[11px] font-semibold text-zinc-500">
+                            Angle ({selectedElement.rotationDeg ?? 0}°)
+                          </label>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields[`${selectedElement.id}-angle`]) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            onClick={() => void handlePreviewCanvasEdits()}
+                          />
+                        </div>
                         <input
                           type="range"
                           min={-35}
                           max={35}
                           step={1}
                           value={selectedElement.rotationDeg ?? 0}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             updateSelected((el) =>
                               el.kind === 'stamp' ? { ...el, rotationDeg: Number(e.target.value) } : el
-                            )
-                          }
+                            );
+                            markDirty(`${selectedElement.id}-angle`);
+                          }}
                           className="w-full accent-yellow-400 cursor-pointer mt-2"
                         />
                       </div>
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-zinc-500 block mb-1">
-                        Ink Opacity ({Math.round((selectedElement.opacity ?? 0.92) * 100)}%)
-                      </label>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="text-[11px] font-semibold text-zinc-500">
+                          Ink Opacity ({Math.round((selectedElement.opacity ?? 0.92) * 100)}%)
+                        </label>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-opacity`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
+                        />
+                      </div>
                       <input
                         type="range"
                         min={0.25}
                         max={1}
                         step={0.05}
                         value={selectedElement.opacity ?? 0.92}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           updateSelected((el) =>
                             el.kind === 'stamp' ? { ...el, opacity: Number(e.target.value) } : el
-                          )
-                        }
+                          );
+                          markDirty(`${selectedElement.id}-opacity`);
+                        }}
                         className="w-full accent-yellow-400 cursor-pointer"
                       />
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {STAMP_PRESETS.map((st) => (
-                        <button
-                          key={st.text}
-                          type="button"
-                          onClick={() =>
-                            updateSelected((el) =>
-                              el.kind === 'stamp' ? { ...el, text: st.text, color: st.color } : el
-                            )
-                          }
-                          className="w-5 h-5 rounded-full border border-zinc-400 cursor-pointer"
-                          style={{ backgroundColor: st.color }}
-                          title={st.text}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-zinc-500">Stamp Color &amp; Preset</span>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields[`${selectedElement.id}-color`]) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewCanvasEdits()}
                         />
-                      ))}
-                      <input
-                        type="color"
-                        value={selectedElement.color}
-                        onChange={(e) =>
-                          updateSelected((el) => (el.kind === 'stamp' ? { ...el, color: e.target.value } : el))
-                        }
-                        className="w-6 h-6 rounded border border-zinc-300 cursor-pointer bg-transparent"
-                        title="Custom ink color"
-                      />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {STAMP_PRESETS.map((st) => (
+                          <button
+                            key={st.text}
+                            type="button"
+                            onClick={() => {
+                              updateSelected((el) =>
+                                el.kind === 'stamp' ? { ...el, text: st.text, color: st.color } : el
+                              );
+                              markDirty(`${selectedElement.id}-color`);
+                            }}
+                            className="w-5 h-5 rounded-md border border-zinc-400 cursor-pointer"
+                            style={{ backgroundColor: st.color }}
+                            title={st.text}
+                          />
+                        ))}
+                        <input
+                          type="color"
+                          value={selectedElement.color}
+                          onChange={(e) => {
+                            updateSelected((el) => (el.kind === 'stamp' ? { ...el, color: e.target.value } : el));
+                            markDirty(`${selectedElement.id}-color`);
+                          }}
+                          className="w-6 h-6 rounded border border-zinc-300 cursor-pointer bg-transparent"
+                          title="Custom ink color"
+                        />
+                      </div>
                     </div>
                     {pagePreviews.length > 1 && (
                       <button
@@ -1398,6 +1603,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                           if (clones.length > 0) {
                             setElements((prev) => [...prev, ...clones]);
                             setLastSavedStatus(`Stamp copied to all ${pagePreviews.length} pages`);
+                            markDirty('canvas-stage');
                           }
                         }}
                         className="w-full py-1.5 px-2.5 rounded-lg border border-yellow-400/50 bg-yellow-400/10 text-amber-800 dark:text-yellow-300 font-bold text-[11px] cursor-pointer"
@@ -1556,9 +1762,16 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
 
               {/* Page Controls Bar */}
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-mono text-zinc-600 dark:text-zinc-400 truncate tabular-nums">
-                  {pageElements.length} pending overlay(s) on page {currentPage}
-                </span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-zinc-600 dark:text-zinc-400 truncate tabular-nums">
+                    {pageElements.length} pending overlay(s) on page {currentPage}
+                  </span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['canvas-stage']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewCanvasEdits()}
+                  />
+                </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"

@@ -24,6 +24,8 @@ import {
   removeImageWatermark,
 } from '../services/imageToolkit';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { PreviewTarget } from './DocumentPreviewModal';
+import { FieldPreviewButton } from './FieldPreviewButton';
 
 interface ImageRoutineToolsProps {
   mode: 'watermark-remove' | 'blur-redact' | 'grid-collage';
@@ -41,6 +43,7 @@ interface ImageRoutineToolsProps {
     res: ProcessedImageResult,
     target: 'bg-remove' | 'resize' | 'convert' | 'crop' | 'compress' | 'filters'
   ) => void;
+  onPreviewDocument?: (target: PreviewTarget) => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -68,7 +71,12 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
   setIsWorking,
   onTaskComplete,
   onSendResultToTool,
+  onPreviewDocument,
 }) => {
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
   // =========================================================
   // 1. IMAGE WATERMARK REMOVER
   // =========================================================
@@ -320,6 +328,117 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
     }
   };
 
+  const renderPreviewBtn = (key: string, fn: () => Promise<void>) => (
+    <FieldPreviewButton
+      visible={Boolean(dirtyFields[key]) && Boolean(onPreviewDocument)}
+      loading={isPreviewingField}
+      title="Preview result"
+      onClick={() => void fn()}
+    />
+  );
+
+  const handlePreviewWm = async () => {
+    if (!onPreviewDocument || isPreviewingField) return;
+    if (!wmFile) {
+      onError('Upload an image first to preview your changes.');
+      return;
+    }
+    onError(null);
+    setIsPreviewingField(true);
+    try {
+      if (hasMaskStrokes && maskCanvasRef.current) {
+        const res = await removeImageWatermark(wmFile, maskCanvasRef.current, {
+          mode: wmAlgo,
+          strength: wmStrength,
+          format: wmFormat,
+          quality: 0.92,
+        });
+        setWmResult(res);
+        onPreviewDocument({
+          title: res.fileName,
+          fileName: res.fileName,
+          blob: res.blob,
+          subtitle: `${res.width}×${res.height}px · ${formatBytes(res.sizeBytes)}`,
+        });
+      } else {
+        onPreviewDocument({
+          title: wmFile.name,
+          fileName: wmFile.name,
+          blob: wmFile,
+          subtitle: 'Brush or box over the watermark to preview removal.',
+        });
+      }
+    } catch (err: any) {
+      onError(err?.message || 'Preview failed.');
+    } finally {
+      setIsPreviewingField(false);
+    }
+  };
+
+  const handlePreviewBr = async () => {
+    if (!onPreviewDocument || isPreviewingField) return;
+    if (!brFile) {
+      onError('Upload a photo first to preview your changes.');
+      return;
+    }
+    onError(null);
+    setIsPreviewingField(true);
+    try {
+      const res = await blurAndRedactImage(brFile, brRegions, {
+        format: brFormat,
+        quality: 0.92,
+      });
+      setBrResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${brRegions.length} zone(s) · ${formatBytes(res.sizeBytes)}`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Preview failed.');
+    } finally {
+      setIsPreviewingField(false);
+    }
+  };
+
+  const handlePreviewGrid = async () => {
+    if (!onPreviewDocument || isPreviewingField) return;
+    if (gridFiles.length === 0) {
+      onError('Upload photos first to preview your grid.');
+      return;
+    }
+    onError(null);
+    setIsPreviewingField(true);
+    try {
+      const res = await createPhotoGridCollage(
+        gridFiles.map((g) => g.file),
+        {
+          layout: gridLayout,
+          canvasWidth: 1600,
+          gapPx: gridGap,
+          paddingPx: gridPad,
+          cornerRadiusPx: gridRadius,
+          bgColor: gridBg,
+          fit: gridFit,
+          format: gridFormat,
+          quality: 0.92,
+        }
+      );
+      setGridResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.width}×${res.height}px · ${formatBytes(res.sizeBytes)}`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Preview failed.');
+    } finally {
+      setIsPreviewingField(false);
+    }
+  };
+
   // =========================================================
   // RENDER MODE 1: WATERMARK REMOVER
   // =========================================================
@@ -381,10 +500,17 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
           )}
 
           <div className="space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-zinc-700 dark:text-zinc-300">Selection Tool</span>
+              {renderPreviewBtn('wmToolType', handlePreviewWm)}
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setWmToolType('brush')}
+                onClick={() => {
+                  markDirty('wmToolType');
+                  setWmToolType('brush');
+                }}
                 className={`py-2 rounded-lg border font-semibold cursor-pointer ${
                   wmToolType === 'brush'
                     ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
@@ -395,7 +521,10 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setWmToolType('box')}
+                onClick={() => {
+                  markDirty('wmToolType');
+                  setWmToolType('box');
+                }}
                 className={`py-2 rounded-lg border font-semibold cursor-pointer ${
                   wmToolType === 'box'
                     ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
@@ -408,25 +537,31 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
 
             {wmToolType === 'brush' && (
               <div>
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
-                  <span>Brush Size</span>
-                  <span className="font-mono font-bold tabular-nums">{wmBrushSize}px</span>
+                <div className="flex justify-between items-center gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Brush Size ({wmBrushSize}px)</span>
+                  {renderPreviewBtn('wmBrushSize', handlePreviewWm)}
                 </div>
                 <input
                   type="range"
                   min={6}
                   max={80}
                   value={wmBrushSize}
-                  onChange={(e) => setWmBrushSize(Number(e.target.value))}
+                  onChange={(e) => {
+                    markDirty('wmBrushSize');
+                    setWmBrushSize(Number(e.target.value));
+                  }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
               </div>
             )}
 
             <div className="space-y-1.5">
-              <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-                Removal Mode
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                  Removal Mode
+                </span>
+                {renderPreviewBtn('wmAlgo', handlePreviewWm)}
+              </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {[
                   { id: 'inpaint' as const, label: 'Photo Inpaint' },
@@ -436,7 +571,10 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setWmAlgo(opt.id)}
+                    onClick={() => {
+                      markDirty('wmAlgo');
+                      setWmAlgo(opt.id);
+                    }}
                     className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                       wmAlgo === opt.id
                         ? 'border-yellow-400 bg-yellow-400/18 text-zinc-950 dark:text-white font-bold'
@@ -450,16 +588,19 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
             </div>
 
             <div>
-              <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
-                <span>Blend Smoothness</span>
-                <span className="font-mono font-bold tabular-nums">{wmStrength}%</span>
+              <div className="flex justify-between items-center gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
+                <span>Blend Smoothness ({wmStrength}%)</span>
+                {renderPreviewBtn('wmStrength', handlePreviewWm)}
               </div>
               <input
                 type="range"
                 min={20}
                 max={100}
                 value={wmStrength}
-                onChange={(e) => setWmStrength(Number(e.target.value))}
+                onChange={(e) => {
+                  markDirty('wmStrength');
+                  setWmStrength(Number(e.target.value));
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
@@ -469,7 +610,10 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
                 <button
                   key={fmt}
                   type="button"
-                  onClick={() => setWmFormat(fmt)}
+                  onClick={() => {
+                    markDirty('wmFormat');
+                    setWmFormat(fmt);
+                  }}
                   className={`flex-1 py-1.5 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                     wmFormat === fmt
                       ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -479,6 +623,7 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
                   {fmt}
                 </button>
               ))}
+              {renderPreviewBtn('wmFormat', handlePreviewWm)}
             </div>
           </div>
 
@@ -728,6 +873,10 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
           )}
 
           <div className="space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-zinc-700 dark:text-zinc-300">Mask Style</span>
+              {renderPreviewBtn('brMode', handlePreviewBr)}
+            </div>
             <div className="grid grid-cols-3 gap-1.5">
               {[
                 { id: 'blur' as const, label: 'Blur' },
@@ -737,7 +886,10 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setBrMode(m.id)}
+                  onClick={() => {
+                    markDirty('brMode');
+                    setBrMode(m.id);
+                  }}
                   className={`py-2 rounded-lg border font-semibold cursor-pointer ${
                     brMode === m.id
                       ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
@@ -751,28 +903,37 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
 
             {brMode !== 'redact' ? (
               <div>
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
-                  <span>{brMode === 'blur' ? 'Blur Strength' : 'Pixel Block Size'}</span>
-                  <span className="font-mono font-bold tabular-nums">{brIntensity}px</span>
+                <div className="flex justify-between items-center gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>{brMode === 'blur' ? 'Blur Strength' : 'Pixel Block Size'} ({brIntensity}px)</span>
+                  {renderPreviewBtn('brIntensity', handlePreviewBr)}
                 </div>
                 <input
                   type="range"
                   min={6}
                   max={40}
                   value={brIntensity}
-                  onChange={(e) => setBrIntensity(Number(e.target.value))}
+                  onChange={(e) => {
+                    markDirty('brIntensity');
+                    setBrIntensity(Number(e.target.value));
+                  }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
               </div>
             ) : (
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-zinc-600 dark:text-zinc-400">Redaction Fill Color</span>
-                <input
-                  type="color"
-                  value={brRedactColor}
-                  onChange={(e) => setBrRedactColor(e.target.value)}
-                  className="w-8 h-8 rounded cursor-pointer border-0 bg-transparent"
-                />
+                <div className="flex items-center gap-2">
+                  {renderPreviewBtn('brRedactColor', handlePreviewBr)}
+                  <input
+                    type="color"
+                    value={brRedactColor}
+                    onChange={(e) => {
+                      markDirty('brRedactColor');
+                      setBrRedactColor(e.target.value);
+                    }}
+                    className="w-8 h-8 rounded cursor-pointer border-0 bg-transparent"
+                  />
+                </div>
               </div>
             )}
 
@@ -781,7 +942,10 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
                 <button
                   key={fmt}
                   type="button"
-                  onClick={() => setBrFormat(fmt)}
+                  onClick={() => {
+                    markDirty('brFormat');
+                    setBrFormat(fmt);
+                  }}
                   className={`flex-1 py-1.5 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                     brFormat === fmt
                       ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -791,6 +955,7 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
                   {fmt}
                 </button>
               ))}
+              {renderPreviewBtn('brFormat', handlePreviewBr)}
             </div>
           </div>
 
@@ -1042,9 +1207,12 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
 
         <div className="space-y-3 text-xs">
           <div>
-            <span className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-              Layout Preset
-            </span>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                Layout Preset
+              </span>
+              {renderPreviewBtn('gridLayout', handlePreviewGrid)}
+            </div>
             <div className="grid grid-cols-2 gap-1.5">
               {[
                 { id: 'id-sheet' as const, label: 'ID Front + Back' },
@@ -1057,6 +1225,7 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
                   key={lay.id}
                   type="button"
                   onClick={() => {
+                    markDirty('gridLayout');
                     setGridLayout(lay.id);
                     setGridResult(null);
                   }}
@@ -1074,31 +1243,37 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
-                <span>Gap Spacing</span>
-                <span className="font-mono font-bold tabular-nums">{gridGap}px</span>
+              <div className="flex justify-between items-center gap-1 text-zinc-600 dark:text-zinc-400 mb-1">
+                <span>Gap ({gridGap}px)</span>
+                {renderPreviewBtn('gridGap', handlePreviewGrid)}
               </div>
               <input
                 type="range"
                 min={0}
                 max={64}
                 value={gridGap}
-                onChange={(e) => setGridGap(Number(e.target.value))}
+                onChange={(e) => {
+                  markDirty('gridGap');
+                  setGridGap(Number(e.target.value));
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
-                <span>Corner Radius</span>
-                <span className="font-mono font-bold tabular-nums">{gridRadius}px</span>
+              <div className="flex justify-between items-center gap-1 text-zinc-600 dark:text-zinc-400 mb-1">
+                <span>Radius ({gridRadius}px)</span>
+                {renderPreviewBtn('gridRadius', handlePreviewGrid)}
               </div>
               <input
                 type="range"
                 min={0}
                 max={48}
                 value={gridRadius}
-                onChange={(e) => setGridRadius(Number(e.target.value))}
+                onChange={(e) => {
+                  markDirty('gridRadius');
+                  setGridRadius(Number(e.target.value));
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
@@ -1110,17 +1285,25 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
               <input
                 type="color"
                 value={gridBg}
-                onChange={(e) => setGridBg(e.target.value)}
+                onChange={(e) => {
+                  markDirty('gridBg');
+                  setGridBg(e.target.value);
+                }}
                 className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent"
               />
+              {renderPreviewBtn('gridBg', handlePreviewGrid)}
             </div>
 
             <div className="flex items-center gap-1">
+              {renderPreviewBtn('gridFit', handlePreviewGrid)}
               {(['contain', 'cover'] as const).map((fit) => (
                 <button
                   key={fit}
                   type="button"
-                  onClick={() => setGridFit(fit)}
+                  onClick={() => {
+                    markDirty('gridFit');
+                    setGridFit(fit);
+                  }}
                   className={`px-2.5 py-1 rounded-lg border capitalize font-semibold cursor-pointer ${
                     gridFit === fit
                       ? 'border-yellow-400 bg-yellow-400/20 text-zinc-950 dark:text-white'
@@ -1138,7 +1321,10 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
               <button
                 key={fmt}
                 type="button"
-                onClick={() => setGridFormat(fmt)}
+                onClick={() => {
+                  markDirty('gridFormat');
+                  setGridFormat(fmt);
+                }}
                 className={`flex-1 py-1.5 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                   gridFormat === fmt
                     ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -1148,6 +1334,7 @@ export const ImageRoutineTools: React.FC<ImageRoutineToolsProps> = ({
                 {fmt}
               </button>
             ))}
+            {renderPreviewBtn('gridFormat', handlePreviewGrid)}
           </div>
         </div>
 

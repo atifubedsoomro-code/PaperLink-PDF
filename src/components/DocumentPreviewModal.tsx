@@ -10,6 +10,7 @@ import {
   Eye,
   FileCode2,
   FileText,
+  Film,
   Grid,
   Image as ImageIcon,
   Loader2,
@@ -40,7 +41,7 @@ interface ZipEntryItem {
   blob: Blob;
 }
 
-type DetectedKind = 'pdf' | 'word' | 'text' | 'image' | 'zip' | 'drive' | 'unsupported';
+type DetectedKind = 'pdf' | 'word' | 'text' | 'image' | 'video' | 'zip' | 'drive' | 'unsupported';
 
 function getExt(name: string): string {
   const idx = name.lastIndexOf('.');
@@ -54,6 +55,12 @@ function detectPreviewKind(target: PreviewTarget): DetectedKind {
   if (target.blob) {
     if (ext === 'pdf' || mime === 'application/pdf') return 'pdf';
     if (ext === 'docx' || ext === 'doc' || mime.includes('wordprocessingml')) return 'word';
+    if (
+      ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ||
+      mime.startsWith('video/')
+    ) {
+      return 'video';
+    }
     if (
       ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'ico', 'svg'].includes(ext) ||
       mime.startsWith('image/')
@@ -119,8 +126,9 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   const [wordHtml, setWordHtml] = useState<string>('');
   const [textContent, setTextContent] = useState<string>('');
 
-  // Image state
+  // Image & Video state
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [checkerboardBg, setCheckerboardBg] = useState(true);
 
   // ZIP state
@@ -164,6 +172,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
     setWordHtml('');
     setTextContent('');
     setImageUrl(null);
+    setVideoUrl(null);
     setZipEntries([]);
     setZoom(1.1);
 
@@ -179,6 +188,9 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         if (detected === 'image') {
           createdObjUrl = URL.createObjectURL(currentTarget.blob);
           if (!cancelled) setImageUrl(createdObjUrl);
+        } else if (detected === 'video') {
+          createdObjUrl = URL.createObjectURL(currentTarget.blob);
+          if (!cancelled) setVideoUrl(createdObjUrl);
         } else if (detected === 'text') {
           const txt = await currentTarget.blob.text();
           if (!cancelled) setTextContent(txt);
@@ -384,6 +396,8 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
             <div className="w-8 h-8 rounded-lg bg-yellow-400/20 border border-yellow-400/40 text-amber-700 dark:text-yellow-400 flex items-center justify-center shrink-0">
               {kind === 'zip' ? (
                 <Archive className="w-4 h-4" />
+              ) : kind === 'video' ? (
+                <Film className="w-4 h-4" />
               ) : kind === 'image' ? (
                 <ImageIcon className="w-4 h-4" />
               ) : kind === 'text' ? (
@@ -595,6 +609,15 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
                 {textContent}
               </pre>
+            </div>
+          ) : kind === 'video' && videoUrl ? (
+            <div className="m-auto w-full max-w-4xl rounded-xl overflow-hidden border border-zinc-300 dark:border-zinc-700 bg-black shadow-2xl">
+              <video
+                src={videoUrl}
+                controls
+                playsInline
+                className="w-full max-h-[70vh] object-contain mx-auto"
+              />
             </div>
           ) : kind === 'image' && imageUrl ? (
             <div

@@ -174,6 +174,7 @@ function createDefaultCoverData(
     logoPosition: 'top-left',
     font: initialTheme.defaultFont,
     paperSize: defaultPaperSize,
+    autoLayout: true,
     qrPosition: defaultQrPosition,
     qrColor: '#000000',
     qrBgColor: '#ffffff',
@@ -463,14 +464,17 @@ export default function App() {
           }
         : null;
 
-      if (animationPace === 'off') {
-        if (enrichedDownload) {
-          setDownloadPopupPayload(enrichedDownload);
-        }
+      if (enrichedDownload) {
+        pendingDownloadRef.current = null;
+        setDownloadPopupPayload(enrichedDownload);
         return;
       }
 
-      pendingDownloadRef.current = enrichedDownload;
+      if (animationPace === 'off') {
+        return;
+      }
+
+      pendingDownloadRef.current = null;
       setTypewriterConfig({
         isOpen: true,
         mode: 'task-complete',
@@ -1573,6 +1577,7 @@ export default function App() {
       subtitleColor: undefined,
       textColor: undefined,
       bannerHeightPx: undefined,
+      elementOffsets: prev.autoLayout !== false ? undefined : prev.elementOffsets,
       font: theme.defaultFont,
       imageUrl: theme.defaultImage,
     }));
@@ -1613,26 +1618,20 @@ export default function App() {
 
       const safeBuffer = new Uint8Array(pdfBytes).slice().buffer;
       const blob = new Blob([safeBuffer as ArrayBuffer], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
       const safeFilename = (coverData.title || currentDoc?.name || 'Document').replace(/[^a-zA-Z0-9_-]/g, '_');
       const outFileName = includeQr ? `${safeFilename}_with_QR_Cover.pdf` : `${safeFilename}_with_Cover.pdf`;
-      a.download = outFileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
 
       confetti({ particleCount: 60, spread: 70, origin: { y: 0.7 } });
       setDownloadSuccessMsg(
-        includeQr ? 'Document with QR Cover downloaded successfully.' : 'Document with Clean Cover downloaded successfully.'
+        includeQr
+          ? 'PDF with QR Cover is prepared — click Download File Now to save.'
+          : 'PDF with Clean Cover is prepared — click Download File Now to save.'
       );
-      setTimeout(() => setDownloadSuccessMsg(null), 3500);
+      setTimeout(() => setDownloadSuccessMsg(null), 4000);
       triggerTaskTypewriter({
         headline: 'Cover + Document PDF Ready',
-        subtext: `${outFileName} (${totalPages} pages) downloaded successfully.`,
-        statusLabel: 'Cover Studio Export Complete',
+        subtext: `${outFileName} (${totalPages} pages) ready to save.`,
+        statusLabel: 'Cover Studio Export Ready',
         downloadFile: {
           blob,
           fileName: outFileName,
@@ -1795,7 +1794,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={animationPace === 'off' ? 'always' : 'user'}>
-      <div className="min-h-screen overflow-x-clip bg-zinc-50 text-zinc-900 dark:bg-[var(--pl-bg)] dark:text-white flex flex-col font-sans antialiased selection:bg-yellow-400 selection:text-black transition-colors duration-200">
+      <div className="min-h-screen overflow-x-clip bg-zinc-50 text-zinc-900 dark:bg-[var(--pl-bg)] dark:text-white flex flex-col font-sans antialiased selection:bg-[var(--pl-accent)] selection:text-[var(--pl-cta-text)] transition-colors duration-200">
         <RobotDownloadPopup
           payload={downloadPopupPayload}
           isPreviewOpen={Boolean(previewTarget)}
@@ -2022,7 +2021,7 @@ export default function App() {
                 ? 'max-w-[1660px] lg:px-6 py-2.5 pb-20 md:pb-3'
                 : 'max-w-[1660px] lg:px-6 py-4 pb-12'
               : activeView === 'tools' || activeView === 'image-tools'
-              ? 'max-w-[1600px] lg:px-6 py-3 pb-8'
+              ? 'max-w-[1600px] lg:px-6 py-3 pb-4'
               : 'max-w-7xl lg:px-8 py-5 pb-12'
           }`}
         >
@@ -2426,6 +2425,8 @@ export default function App() {
                                   <ThemeSelector
                                     selectedThemeId={coverData.themeId}
                                     onSelectTheme={handleSelectTheme}
+                                    onPreviewCover={handlePreviewMergedPdf}
+                                    isPreparingPreview={isPreparingPreview}
                                   />
                                 ) : (
                                   <CoverSuggestionsCard
@@ -2446,6 +2447,8 @@ export default function App() {
                                     onChangeOpacity={(opacity) =>
                                       setCoverData((prev) => ({ ...prev, backgroundImageOpacity: opacity }))
                                     }
+                                    onPreviewCover={handlePreviewMergedPdf}
+                                    isPreparingPreview={isPreparingPreview}
                                   />
                                 )}
                               </div>
@@ -2471,6 +2474,8 @@ export default function App() {
                                 onAutoAnalyzeFromFile={() =>
                                   currentDoc && void analyzeAndApplyDocToCover(currentDoc, true)
                                 }
+                                onPreviewCover={handlePreviewMergedPdf}
+                                isPreparingPreview={isPreparingPreview}
                               />
                             )}
 
@@ -2499,6 +2504,8 @@ export default function App() {
                                 onUploadModeChange={setUploadMode}
                                 tokenExpiry={tokenExpiry}
                                 qrDataUrl={qrDataUrl}
+                                onPreviewCover={handlePreviewMergedPdf}
+                                isPreparingPreview={isPreparingPreview}
                               />
                             )}
 

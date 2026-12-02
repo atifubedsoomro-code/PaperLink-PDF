@@ -29,6 +29,7 @@ import {
   Type,
   X,
 } from 'lucide-react';
+import { FieldPreviewButton } from './FieldPreviewButton';
 
 interface CustomStampSectionProps {
   appliedStamps: AppliedPdfStamp[];
@@ -37,6 +38,8 @@ interface CustomStampSectionProps {
   onSaveStampPreset: (preset: CustomStampPreset) => Promise<CustomStampPreset>;
   onDeleteStampPreset: (presetId: string) => Promise<void>;
   userEmail?: string;
+  onPreviewCover?: () => void;
+  isPreparingPreview?: boolean;
 }
 
 const POSITION_OPTIONS: { value: PdfStampPlacement; label: string }[] = [
@@ -70,6 +73,8 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
   onSaveStampPreset,
   onDeleteStampPreset,
   userEmail = '',
+  onPreviewCover,
+  isPreparingPreview = false,
 }) => {
   const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -97,6 +102,9 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
   const [isCompressingImage, setIsCompressingImage] = useState(false);
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   const showNotice = (type: 'ok' | 'err', msg: string) => {
     setNotice({ type, text: msg });
@@ -400,27 +408,43 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] text-zinc-600 dark:text-zinc-400 mb-1 font-semibold">
-                    Stamp Headline
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] text-zinc-600 dark:text-zinc-400 font-semibold">
+                      Stamp Headline
+                    </label>
+                    {onPreviewCover && (
+                      <FieldPreviewButton visible={Boolean(dirtyFields.text)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                    )}
+                  </div>
                   <input
                     type="text"
                     maxLength={48}
                     value={text}
-                    onChange={(e) => setText(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('text');
+                      setText(e.target.value);
+                    }}
                     placeholder="e.g. APPROVED"
                     className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white font-bold uppercase focus:border-yellow-400 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-zinc-600 dark:text-zinc-400 mb-1 font-semibold">
-                    Subtitle / Dept (Optional)
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] text-zinc-600 dark:text-zinc-400 font-semibold">
+                      Subtitle / Dept (Optional)
+                    </label>
+                    {onPreviewCover && (
+                      <FieldPreviewButton visible={Boolean(dirtyFields.subtext)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                    )}
+                  </div>
                   <input
                     type="text"
                     maxLength={48}
                     value={subtext}
-                    onChange={(e) => setSubtext(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('subtext');
+                      setSubtext(e.target.value);
+                    }}
                     placeholder="e.g. ACCOUNTS DEPT"
                     className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white uppercase font-mono focus:border-yellow-400 focus:outline-none"
                   />
@@ -433,7 +457,10 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setShape(opt.value)}
+                      onClick={() => {
+                        markDirty('shape');
+                        setShape(opt.value);
+                      }}
                       className={`px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
                         shape === opt.value
                           ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300 font-bold'
@@ -443,6 +470,9 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                       {opt.label}
                     </button>
                   ))}
+                  {onPreviewCover && (
+                    <FieldPreviewButton visible={Boolean(dirtyFields.shape)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -451,7 +481,10 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                       key={ink.value}
                       type="button"
                       title={ink.label}
-                      onClick={() => setColor(ink.value)}
+                      onClick={() => {
+                        markDirty('color');
+                        setColor(ink.value);
+                      }}
                       className={`w-5 h-5 rounded-full border cursor-pointer transition-transform ${
                         color.toLowerCase() === ink.value.toLowerCase()
                           ? 'ring-2 ring-yellow-400 scale-110 border-white'
@@ -463,10 +496,16 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                   <input
                     type="color"
                     value={color}
-                    onChange={(e) => setColor(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('color');
+                      setColor(e.target.value);
+                    }}
                     title="Custom stamp ink color"
                     className="w-6 h-6 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent cursor-pointer"
                   />
+                  {onPreviewCover && (
+                    <FieldPreviewButton visible={Boolean(dirtyFields.color)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                  )}
                 </div>
               </div>
             </>
@@ -499,10 +538,14 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                   accept="image/*"
                   className="hidden"
                   onChange={(e) => {
+                    markDirty('imageUrl');
                     void handleUploadStampImage(e.target.files?.[0]);
                     e.target.value = '';
                   }}
                 />
+                {onPreviewCover && (
+                  <FieldPreviewButton visible={Boolean(dirtyFields.imageUrl)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                )}
                 <button
                   type="button"
                   disabled={isCompressingImage}
@@ -523,12 +566,20 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
           {/* Target Pages, Position & Geometry Sliders */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                Apply To PDF Pages
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                  Apply To PDF Pages
+                </label>
+                {onPreviewCover && (
+                  <FieldPreviewButton visible={Boolean(dirtyFields.pageScope)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                )}
+              </div>
               <select
                 value={pageScope}
-                onChange={(e) => setPageScope(e.target.value as PdfStampPageScope)}
+                onChange={(e) => {
+                  markDirty('pageScope');
+                  setPageScope(e.target.value as PdfStampPageScope);
+                }}
                 className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white cursor-pointer"
               >
                 {SCOPE_OPTIONS.map((opt) => (
@@ -539,12 +590,20 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] text-zinc-600 dark:text-zinc-400 mb-1">
-                Placement on Page
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                  Placement on Page
+                </label>
+                {onPreviewCover && (
+                  <FieldPreviewButton visible={Boolean(dirtyFields.position)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                )}
+              </div>
               <select
                 value={position}
-                onChange={(e) => setPosition(e.target.value as PdfStampPlacement)}
+                onChange={(e) => {
+                  markDirty('position');
+                  setPosition(e.target.value as PdfStampPlacement);
+                }}
                 className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white cursor-pointer"
               >
                 {POSITION_OPTIONS.map((opt) => (
@@ -558,9 +617,11 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
 
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <div className="flex justify-between text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
-                <span>Size</span>
-                <span className="font-mono font-bold text-zinc-900 dark:text-white">{scale}%</span>
+              <div className="flex justify-between items-center gap-1 text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
+                <span>Size · <strong className="font-mono text-zinc-900 dark:text-white">{scale}%</strong></span>
+                {onPreviewCover && (
+                  <FieldPreviewButton visible={Boolean(dirtyFields.scale)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                )}
               </div>
               <input
                 type="range"
@@ -568,16 +629,19 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                 max={45}
                 step={1}
                 value={scale}
-                onChange={(e) => setScale(Number(e.target.value))}
+                onChange={(e) => {
+                  markDirty('scale');
+                  setScale(Number(e.target.value));
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
             <div>
-              <div className="flex justify-between text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
-                <span>Opacity</span>
-                <span className="font-mono font-bold text-zinc-900 dark:text-white">
-                  {Math.round(opacity * 100)}%
-                </span>
+              <div className="flex justify-between items-center gap-1 text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
+                <span>Opacity · <strong className="font-mono text-zinc-900 dark:text-white">{Math.round(opacity * 100)}%</strong></span>
+                {onPreviewCover && (
+                  <FieldPreviewButton visible={Boolean(dirtyFields.opacity)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                )}
               </div>
               <input
                 type="range"
@@ -585,14 +649,19 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                 max={1}
                 step={0.05}
                 value={opacity}
-                onChange={(e) => setOpacity(Number(e.target.value))}
+                onChange={(e) => {
+                  markDirty('opacity');
+                  setOpacity(Number(e.target.value));
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
             <div>
-              <div className="flex justify-between text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
-                <span>Tilt</span>
-                <span className="font-mono font-bold text-zinc-900 dark:text-white">{rotationDeg}°</span>
+              <div className="flex justify-between items-center gap-1 text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
+                <span>Tilt · <strong className="font-mono text-zinc-900 dark:text-white">{rotationDeg}°</strong></span>
+                {onPreviewCover && (
+                  <FieldPreviewButton visible={Boolean(dirtyFields.rotationDeg)} loading={isPreparingPreview} onClick={onPreviewCover} />
+                )}
               </div>
               <input
                 type="range"
@@ -600,7 +669,10 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                 max={45}
                 step={1}
                 value={rotationDeg}
-                onChange={(e) => setRotationDeg(Number(e.target.value))}
+                onChange={(e) => {
+                  markDirty('rotationDeg');
+                  setRotationDeg(Number(e.target.value));
+                }}
                 className="w-full accent-yellow-400 cursor-pointer"
               />
             </div>
@@ -843,13 +915,21 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                     {st.name}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {onPreviewCover && (
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields[`applied_${st.id}`])}
+                        loading={isPreparingPreview}
+                        onClick={onPreviewCover}
+                      />
+                    )}
                     <select
                       value={st.pageScope}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        markDirty(`applied_${st.id}`);
                         updateAppliedStamp(st.id, {
                           pageScope: e.target.value as PdfStampPageScope,
-                        })
-                      }
+                        });
+                      }}
                       className="px-2 py-0.5 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[10px] font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
                     >
                       {SCOPE_OPTIONS.map((opt) => (
@@ -860,11 +940,12 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                     </select>
                     <select
                       value={st.position}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        markDirty(`applied_${st.id}`);
                         updateAppliedStamp(st.id, {
                           position: e.target.value as PdfStampPlacement,
-                        })
-                      }
+                        });
+                      }}
                       className="px-2 py-0.5 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[10px] font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
                     >
                       {POSITION_OPTIONS.map((opt) => (
@@ -892,9 +973,10 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                       min={10}
                       max={45}
                       value={st.scale}
-                      onChange={(e) =>
-                        updateAppliedStamp(st.id, { scale: Number(e.target.value) })
-                      }
+                      onChange={(e) => {
+                        markDirty(`applied_${st.id}`);
+                        updateAppliedStamp(st.id, { scale: Number(e.target.value) });
+                      }}
                       className="flex-1 accent-yellow-400 cursor-pointer"
                     />
                   </label>
@@ -906,9 +988,10 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                       max={1}
                       step={0.05}
                       value={st.opacity}
-                      onChange={(e) =>
-                        updateAppliedStamp(st.id, { opacity: Number(e.target.value) })
-                      }
+                      onChange={(e) => {
+                        markDirty(`applied_${st.id}`);
+                        updateAppliedStamp(st.id, { opacity: Number(e.target.value) });
+                      }}
                       className="flex-1 accent-yellow-400 cursor-pointer"
                     />
                   </label>
@@ -919,9 +1002,10 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                       min={-45}
                       max={45}
                       value={st.rotationDeg}
-                      onChange={(e) =>
-                        updateAppliedStamp(st.id, { rotationDeg: Number(e.target.value) })
-                      }
+                      onChange={(e) => {
+                        markDirty(`applied_${st.id}`);
+                        updateAppliedStamp(st.id, { rotationDeg: Number(e.target.value) });
+                      }}
                       className="flex-1 accent-yellow-400 cursor-pointer"
                     />
                   </label>

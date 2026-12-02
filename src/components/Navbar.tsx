@@ -1,6 +1,44 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
-import { Menu, X, Settings, Bot, Search, User as UserIcon } from 'lucide-react';
+import {
+  Menu,
+  X,
+  Settings,
+  Bot,
+  Search,
+  User as UserIcon,
+  ChevronDown,
+  ArrowRight,
+  FileType2,
+  FileText,
+  Layers,
+  Minimize2,
+  Scissors,
+  Image as ImageIcon,
+  RotateCw,
+  PenTool,
+  Lock,
+  FileImage,
+  Presentation,
+  FileSpreadsheet,
+  Table2,
+  ImagePlus,
+  Droplets,
+  Stamp,
+  ScanLine,
+  Building2,
+  Edit3,
+  Eraser,
+  Maximize2,
+  RefreshCw,
+  Crop,
+  Sliders,
+  EyeOff,
+  LayoutGrid,
+  Images,
+  Wand2,
+  Film,
+} from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { MiniAiRobot, RobotExpression, RobotPromptItem } from './MiniAiRobot';
@@ -36,6 +74,100 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'studio', label: 'Cover Studio' },
   { id: 'tools', label: 'PDF & Office' },
   { id: 'image-tools', label: 'Image & Video Tools' },
+];
+
+interface NavToolCategory<T extends string> {
+  category: string;
+  items: {
+    id: T;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[];
+}
+
+const PDF_NAV_CATEGORIES: NavToolCategory<PdfToolTab>[] = [
+  {
+    category: 'Edit, Sign & Branding',
+    items: [
+      { id: 'pdf-edit', label: 'PDF Editor', icon: Edit3 },
+      { id: 'pdf-letterhead', label: 'Company Letterhead', icon: Building2 },
+      { id: 'pdf-sign', label: 'Sign & Stamp', icon: PenTool },
+      { id: 'pdf-add-images', label: 'Add Pictures', icon: ImagePlus },
+    ],
+  },
+  {
+    category: 'Organize & Security',
+    items: [
+      { id: 'pdf-merge', label: 'PDF Merge', icon: Layers },
+      { id: 'pdf-split', label: 'Split / Extract', icon: Scissors },
+      { id: 'pdf-organize', label: 'Rotate & Delete', icon: RotateCw },
+      { id: 'pdf-compress', label: 'Compress PDF', icon: Minimize2 },
+      { id: 'pdf-protect', label: 'Protect PDF', icon: Lock },
+    ],
+  },
+  {
+    category: 'Scan & Watermark',
+    items: [
+      { id: 'pdf-scan-crop', label: 'Crop & Auto-Scan', icon: ScanLine },
+      { id: 'pdf-watermark-remove', label: 'Watermark Remover', icon: Droplets },
+      { id: 'pdf-watermark-add', label: 'Watermark & Page #', icon: Stamp },
+    ],
+  },
+  {
+    category: 'Office & Image Convert',
+    items: [
+      { id: 'pdf-to-word', label: 'PDF to Word', icon: FileType2 },
+      { id: 'word-to-pdf', label: 'Word to PDF', icon: FileText },
+      { id: 'pdf-to-excel', label: 'PDF to Excel', icon: Table2 },
+      { id: 'excel-to-pdf', label: 'Excel to PDF', icon: FileSpreadsheet },
+      { id: 'excel-to-image', label: 'Excel to Image', icon: ImageIcon },
+      { id: 'pdf-to-ppt', label: 'PDF to PPT', icon: Presentation },
+      { id: 'ppt-to-pdf', label: 'PPT to PDF', icon: Presentation },
+      { id: 'ppt-to-image', label: 'PPT to Image', icon: ImageIcon },
+      { id: 'pdf-to-image', label: 'PDF to Image', icon: FileImage },
+      { id: 'image-to-pdf', label: 'Images to PDF', icon: ImageIcon },
+    ],
+  },
+];
+
+const IMAGE_NAV_CATEGORIES: NavToolCategory<ImageToolTab>[] = [
+  {
+    category: 'Video Studio',
+    items: [
+      { id: 'video-watermark', label: 'Video Watermark', icon: Stamp },
+      { id: 'video-enhance', label: 'Video HD Enhancer', icon: Film },
+      { id: 'video-trim', label: 'Trim, Crop & Speed', icon: Scissors },
+      { id: 'video-compress', label: 'Video Compress', icon: Minimize2 },
+    ],
+  },
+  {
+    category: 'AI Cutouts & Cleanup',
+    items: [
+      { id: 'bg-remove', label: 'BG Remover', icon: Eraser },
+      { id: 'bulk-bg-remove', label: 'Bulk BG Remover', icon: Layers },
+      { id: 'quality-enhance', label: 'Quality Enhancer', icon: Wand2 },
+      { id: 'watermark-remove', label: 'Watermark Remover', icon: Droplets },
+      { id: 'blur-redact', label: 'Blur & Redact', icon: EyeOff },
+    ],
+  },
+  {
+    category: 'Batch, Grids & PDF',
+    items: [
+      { id: 'photo-batch', label: 'Photo Batch Studio', icon: Images },
+      { id: 'grid-collage', label: 'Photo Grid / IDs', icon: LayoutGrid },
+      { id: 'pdf-to-image', label: 'PDF to Image', icon: FileImage },
+    ],
+  },
+  {
+    category: 'Resize, Convert & Adjust',
+    items: [
+      { id: 'resize', label: 'Resize', icon: Maximize2 },
+      { id: 'convert', label: 'Convert Format', icon: RefreshCw },
+      { id: 'crop', label: 'Crop & Rotate', icon: Crop },
+      { id: 'compress', label: 'Compress', icon: Minimize2 },
+      { id: 'filters', label: 'Filters & Palette', icon: Sliders },
+    ],
+  },
 ];
 
 type RobotPoseKind =
@@ -187,6 +319,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const prefersReducedMotion = useReducedMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<'tools' | 'image-tools' | null>(null);
+  const [expandedMobileNav, setExpandedMobileNav] = useState<'tools' | 'image-tools' | null>(null);
   const [googleBtnHovered, setGoogleBtnHovered] = useState(false);
   const [aiPillHovered, setAiPillHovered] = useState(false);
   const [roamingHovered, setRoamingHovered] = useState(false);
@@ -196,6 +330,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [robotCoords, setRobotCoords] = useState<{ x: number; y: number } | null>(null);
 
   const barRef = useRef<HTMLDivElement | null>(null);
+  const navDockRef = useRef<HTMLElement | null>(null);
   const googleLingerTimerRef = useRef<number | null>(null);
   const googleTypeTimerRef = useRef<number | null>(null);
   const [googleTypedLabel, setGoogleTypedLabel] = useState('Sign in with Google');
@@ -246,9 +381,50 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, []);
 
+  // Dismiss compact tool dropdown on outside click or Escape key
+  useEffect(() => {
+    if (!openDropdown) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (navDockRef.current && !navDockRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDropdown(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openDropdown]);
+
   const handleNavClick = (view: AppView | 'batch' | 'library') => {
     onNavigate(view);
+    setOpenDropdown(null);
     setMobileMenuOpen(false);
+    setExpandedMobileNav(null);
+  };
+
+  const handleSelectPdfMenuTool = (tool: PdfToolTab) => {
+    if (onSelectPdfTool) onSelectPdfTool(tool);
+    else onNavigate('tools');
+    setOpenDropdown(null);
+    setMobileMenuOpen(false);
+    setExpandedMobileNav(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectImageMenuTool = (tool: ImageToolTab) => {
+    if (onSelectImageTool) onSelectImageTool(tool);
+    else onNavigate('image-tools');
+    setOpenDropdown(null);
+    setMobileMenuOpen(false);
+    setExpandedMobileNav(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectSearchTool = (item: SearchableToolItem) => {
@@ -261,6 +437,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     } else {
       onNavigate(item.target.view);
     }
+    setOpenDropdown(null);
     setMobileMenuOpen(false);
     setMobileSearchOpen(false);
   };
@@ -546,7 +723,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               popupPlacement={currentStage.popupPlacement ?? 'below-center'}
               onPopupClick={handleRoamingPopupClick}
               onFeedbackClick={onOpenFeedback}
-              suppressPopup={rightControlsHovered}
+              suppressPopup={rightControlsHovered || Boolean(openDropdown)}
               title="Click to say hi (or poke 3x if you dare!)"
             />
           </motion.div>
@@ -619,21 +796,52 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Zone 2: Bounded Navigation Button Rail (Provides clean solid boundary for robot peeks & hangs) */}
         <nav
+          ref={navDockRef}
           data-robot-anchor="nav-dock"
           aria-label="Main navigation"
-          className="relative z-20 hidden md:flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/95 dark:border-zinc-700/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_14px_-4px_rgba(15,23,42,0.1)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_14px_-4px_rgba(0,0,0,0.45)]"
+          className={`relative ${openDropdown ? 'z-40' : 'z-20'} hidden md:flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/95 dark:border-zinc-700/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_14px_-4px_rgba(15,23,42,0.1)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_14px_-4px_rgba(0,0,0,0.45)]`}
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.id;
+            const hasExtendArrow = item.id === 'tools' || item.id === 'image-tools';
+            const isDropdownOpen = openDropdown === item.id;
+
+            if (!hasExtendArrow) {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-robot-anchor={item.id}
+                  onClick={() => handleNavClick(item.id)}
+                  className={`relative z-10 px-3 lg:px-3.5 py-1.5 rounded-xl border text-xs lg:text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+                    isActive
+                      ? 'text-[var(--pl-cta-text)] border-[var(--pl-cta-border)] font-bold'
+                      : 'text-slate-700 dark:text-zinc-300 border-transparent hover:text-slate-950 dark:hover:text-white hover:border-slate-300/85 dark:hover:border-zinc-700 hover:bg-white/85 dark:hover:bg-zinc-800/80'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="paperlinkNavPill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-[11px] bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
+                </button>
+              );
+            }
+
+            const dropdownKey = item.id as 'tools' | 'image-tools';
             return (
-              <button
+              <div
                 key={item.id}
-                type="button"
                 data-robot-anchor={item.id}
-                onClick={() => handleNavClick(item.id)}
-                className={`relative z-10 px-3 lg:px-3.5 py-1.5 rounded-xl border text-xs lg:text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+                className={`relative z-10 inline-flex items-center rounded-xl border transition-colors duration-150 shrink-0 ${
                   isActive
                     ? 'text-[var(--pl-cta-text)] border-[var(--pl-cta-border)] font-bold'
+                    : isDropdownOpen
+                    ? 'text-slate-950 dark:text-white border-slate-300/95 dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/85'
                     : 'text-slate-700 dark:text-zinc-300 border-transparent hover:text-slate-950 dark:hover:text-white hover:border-slate-300/85 dark:hover:border-zinc-700 hover:bg-white/85 dark:hover:bg-zinc-800/80'
                 }`}
               >
@@ -645,16 +853,171 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className="absolute inset-0 rounded-[11px] bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
                   />
                 )}
-                <span className="relative z-10">{item.label}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavClick(item.id)}
+                  className="relative z-10 pl-3 lg:pl-3.5 pr-1 py-1.5 text-xs lg:text-sm font-semibold whitespace-nowrap cursor-pointer rounded-l-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+                >
+                  {item.label}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpenDropdown((prev) => (prev === dropdownKey ? null : dropdownKey));
+                  }}
+                  aria-label={`Extend ${item.label} categorized tools list`}
+                  aria-expanded={isDropdownOpen}
+                  aria-haspopup="menu"
+                  title={`Browse categorized ${item.label}`}
+                  className={`relative z-10 pr-2 pl-1 py-1.5 inline-flex items-center justify-center rounded-r-xl cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+                    isActive
+                      ? 'hover:bg-black/10 dark:hover:bg-white/10'
+                      : 'hover:bg-slate-200/70 dark:hover:bg-zinc-700/70'
+                  }`}
+                >
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      isDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
             );
           })}
+
+          {/* Compact Non-Fullscreen Categorized Tool Dropdown anchored under Nav Rail */}
+          <AnimatePresence>
+            {openDropdown && (
+              <motion.div
+                key={`nav-dropdown-${openDropdown}`}
+                role="menu"
+                aria-label={openDropdown === 'tools' ? 'PDF & Office categorized tools' : 'Image & Video categorized tools'}
+                initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.98, transition: { duration: 0.12 } }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                className={`absolute top-[calc(100%+10px)] z-50 w-[min(92vw,540px)] max-h-[min(70vh,430px)] overflow-y-auto rounded-2xl border border-slate-200/95 dark:border-zinc-800 bg-white/98 dark:bg-zinc-950/98 backdrop-blur-xl shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.68)] p-3.5 ${
+                  openDropdown === 'tools' ? 'left-1/2 -translate-x-1/2 lg:left-6 lg:translate-x-0' : 'right-0'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3 pb-2.5 mb-2.5 border-b border-slate-200/80 dark:border-zinc-800/80">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white tracking-tight">
+                      {openDropdown === 'tools' ? 'PDF & Office Tools' : 'Image & Video Tools'}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      {openDropdown === 'tools'
+                        ? '22 document utilities organized by workflow'
+                        : '17 photo, batch & video tools organized by workflow'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick(openDropdown)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border border-slate-200/90 dark:border-zinc-700/80 transition-colors cursor-pointer shrink-0"
+                  >
+                    <span>Open Hub</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+
+                {openDropdown === 'tools' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="space-y-3">
+                      {PDF_NAV_CATEGORIES.slice(0, 3).map((cat) => (
+                        <div key={cat.category}>
+                          <h4 className="px-2 pb-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
+                            {cat.category}
+                          </h4>
+                          <div className="space-y-0.5">
+                            {cat.items.map((tool) => {
+                              const Icon = tool.icon;
+                              return (
+                                <button
+                                  key={tool.id}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => handleSelectPdfMenuTool(tool.id)}
+                                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/85 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                                >
+                                  <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                  <span className="truncate">{tool.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div>
+                      {(() => {
+                        const convCat = PDF_NAV_CATEGORIES[3];
+                        return (
+                          <div>
+                            <h4 className="px-2 pb-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
+                              {convCat.category}
+                            </h4>
+                            <div className="space-y-0.5">
+                              {convCat.items.map((tool) => {
+                                const Icon = tool.icon;
+                                return (
+                                  <button
+                                    key={tool.id}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => handleSelectPdfMenuTool(tool.id)}
+                                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/85 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                                  >
+                                    <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                    <span className="truncate">{tool.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {IMAGE_NAV_CATEGORIES.map((cat) => (
+                      <div key={cat.category}>
+                        <h4 className="px-2 pb-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
+                          {cat.category}
+                        </h4>
+                        <div className="space-y-0.5">
+                          {cat.items.map((tool) => {
+                            const Icon = tool.icon;
+                            return (
+                              <button
+                                key={tool.id}
+                                type="button"
+                                role="menuitem"
+                                onClick={() => handleSelectImageMenuTool(tool.id)}
+                                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/85 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                              >
+                                <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                <span className="truncate">{tool.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </nav>
 
         {/* Mini Circular Tool Search Button */}
         <div
           data-robot-anchor="search"
-          className="relative z-30 hidden md:flex items-center shrink-0"
+          className="relative z-45 hidden md:flex items-center shrink-0"
         >
           <TopToolSearch variant="mini" onSelectTool={handleSelectSearchTool} />
         </div>
@@ -826,22 +1189,113 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Collapsible Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface-soft)] px-4 py-3 space-y-1">
+        <div className="md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface-soft)] px-4 py-3 space-y-1 max-h-[75vh] overflow-y-auto">
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.id;
+            const hasExtendArrow = item.id === 'tools' || item.id === 'image-tools';
+
+            if (!hasExtendArrow) {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavClick(item.id)}
+                  className={`w-full text-left px-3 py-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)] font-bold'
+                      : 'border-transparent text-zinc-700 dark:text-zinc-300 hover:border-slate-200 dark:hover:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            }
+
+            const key = item.id as 'tools' | 'image-tools';
+            const isExpanded = expandedMobileNav === key;
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavClick(item.id)}
-                className={`w-full text-left px-3 py-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)] font-bold'
-                    : 'border-transparent text-zinc-700 dark:text-zinc-300 hover:border-slate-200 dark:hover:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white'
-                }`}
-              >
-                {item.label}
-              </button>
+              <div key={item.id} className="space-y-1">
+                <div
+                  className={`flex items-center rounded-xl border transition-colors ${
+                    isActive
+                      ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)] font-bold'
+                      : 'border-transparent text-zinc-700 dark:text-zinc-300 hover:border-slate-200 dark:hover:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick(item.id)}
+                    className="flex-1 text-left px-3 py-2.5 text-sm font-semibold cursor-pointer"
+                  >
+                    {item.label}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedMobileNav((prev) => (prev === key ? null : key))}
+                    aria-label={`Extend ${item.label} tools list`}
+                    aria-expanded={isExpanded}
+                    className="px-3 py-2.5 inline-flex items-center justify-center cursor-pointer rounded-r-xl hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        isExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {isExpanded && (
+                  <div className="ml-2 pl-2.5 border-l-2 border-slate-200 dark:border-zinc-800 py-1.5 space-y-2.5">
+                    {key === 'tools'
+                      ? PDF_NAV_CATEGORIES.map((cat) => (
+                          <div key={cat.category}>
+                            <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                              {cat.category}
+                            </p>
+                            <div className="grid grid-cols-2 gap-1">
+                              {cat.items.map((tool) => {
+                                const Icon = tool.icon;
+                                return (
+                                  <button
+                                    key={tool.id}
+                                    type="button"
+                                    onClick={() => handleSelectPdfMenuTool(tool.id)}
+                                    className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-left text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                  >
+                                    <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                    <span className="truncate">{tool.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))
+                      : IMAGE_NAV_CATEGORIES.map((cat) => (
+                          <div key={cat.category}>
+                            <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                              {cat.category}
+                            </p>
+                            <div className="grid grid-cols-2 gap-1">
+                              {cat.items.map((tool) => {
+                                const Icon = tool.icon;
+                                return (
+                                  <button
+                                    key={tool.id}
+                                    type="button"
+                                    onClick={() => handleSelectImageMenuTool(tool.id)}
+                                    className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-left text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                  >
+                                    <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                    <span className="truncate">{tool.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

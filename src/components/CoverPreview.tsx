@@ -11,8 +11,8 @@ import { COVER_THEMES } from '../constants/themes';
 import {
   computeCoverRenderSignature,
   getCoverFontCssFamily,
-  getTemplateGeometry,
   parseSummaryLines,
+  resolveAutoLayoutCoverMetrics,
   resolveEffectiveColors,
 } from '../utils/coverFormatting';
 import { renderCustomTextStampDataUrl } from '../utils/stampRenderer';
@@ -33,6 +33,7 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  Sparkles,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EdgeGrabRobot } from './EdgeGrabRobot';
@@ -159,7 +160,8 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
   const theme = COVER_THEMES.find((t) => t.id === coverData.themeId) || COVER_THEMES[0];
   const paperH = paperHeightFor(coverData.paperSize);
   const includeQr = coverData.includeQr !== false;
-  const geom = getTemplateGeometry(theme.layoutStyle, paperH, coverData);
+  const autoMetrics = resolveAutoLayoutCoverMetrics(coverData, theme, paperH);
+  const geom = autoMetrics.geom;
 
   const {
     isDarkModeTheme,
@@ -216,6 +218,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
         const ny = Math.max(-360, Math.min(360, ds.origY + dy));
         onUpdateCoverData((prev) => ({
           ...prev,
+          autoLayout: false,
           elementOffsets: {
             ...(prev.elementOffsets || {}),
             [ds.key]: { x: nx, y: ny },
@@ -239,22 +242,22 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
 
         onUpdateCoverData((prev) => {
           if (ds.key === 'logo') {
-            return { ...prev, logoScalePx: Math.max(20, Math.min(120, ds.origVal + Math.round(dy))) };
+            return { ...prev, autoLayout: false, logoScalePx: Math.max(20, Math.min(120, ds.origVal + Math.round(dy))) };
           }
           if (ds.key === 'bannerImage') {
-            return { ...prev, bannerHeightPx: Math.max(90, Math.min(340, ds.origVal + Math.round(dy))) };
+            return { ...prev, autoLayout: false, bannerHeightPx: Math.max(90, Math.min(340, ds.origVal + Math.round(dy))) };
           }
           if (ds.key === 'qrBlock') {
-            return { ...prev, qrSizePx: Math.max(64, Math.min(168, ds.origVal + delta)) };
+            return { ...prev, autoLayout: false, qrSizePx: Math.max(64, Math.min(168, ds.origVal + delta)) };
           }
           if (ds.key === 'signature') {
-            return { ...prev, signatureScalePx: Math.max(20, Math.min(96, ds.origVal + Math.round(dy))) };
+            return { ...prev, autoLayout: false, signatureScalePx: Math.max(20, Math.min(96, ds.origVal + Math.round(dy))) };
           }
           if (ds.key === 'titleBlock') {
-            return { ...prev, titleFontSize: Math.max(16, Math.min(54, ds.origVal + Math.round(dy * 0.25))) };
+            return { ...prev, autoLayout: false, titleFontSize: Math.max(16, Math.min(54, ds.origVal + Math.round(dy * 0.25))) };
           }
           if (ds.key === 'summary') {
-            return { ...prev, summaryAreaWidthPct: Math.max(40, Math.min(100, ds.origVal + Math.round(dx * 0.25))) };
+            return { ...prev, autoLayout: false, summaryAreaWidthPct: Math.max(40, Math.min(100, ds.origVal + Math.round(dx * 0.25))) };
           }
           if (ds.key.startsWith('stamp:')) {
             const sid = ds.key.slice(6);
@@ -289,16 +292,15 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
     };
   }, [onUpdateCoverData]);
 
-  const resolvedLogoHeight =
-    coverData.logoScalePx ??
-    (coverData.logoSize === 'large' ? 56 : coverData.logoSize === 'small' ? 32 : 40);
+  const resolvedLogoHeight = autoMetrics.logoScalePx;
   const resolvedLogoMaxW = Math.round(resolvedLogoHeight * 3.8);
-  const resolvedQrSize = coverData.qrSizePx ?? 108;
-  const resolvedSigHeight = coverData.signatureScalePx ?? 36;
-  const resolvedMetaFont = coverData.metaFontSize ?? 12;
-  const resolvedHeaderFont = coverData.headerMetaFontSize ?? 11;
+  const resolvedQrSize = autoMetrics.qrSizePx;
+  const resolvedSigHeight = autoMetrics.signatureScalePx;
+  const resolvedMetaFont = autoMetrics.metaFontSize;
+  const resolvedHeaderFont = autoMetrics.headerMetaFontSize;
 
   const getOffsetTransform = (key: CoverDraggableKey): React.CSSProperties => {
+    if (!autoMetrics.allowOffsets) return {};
     const off = coverData.elementOffsets?.[key];
     if (!off || (off.x === 0 && off.y === 0)) return {};
     return { transform: `translate(${off.x}px, ${off.y}px)` };
@@ -449,7 +451,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
         data-cover-slot="qrCta"
         className="text-center mt-[6px] opacity-75 leading-[1.25]"
         style={{
-          fontSize: `${coverData.qrCtaFontSize ?? 9}px`,
+          fontSize: `${autoMetrics.qrCtaFontSize}px`,
           maxWidth: Math.max(110, resolvedQrSize + 24),
         }}
       >
@@ -470,8 +472,8 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
         {
           color: effectiveTextColor,
           fontSize: `${resolvedMetaFont}px`,
-          width: coverData.metaAreaWidthPct && coverData.metaAreaWidthPct < 100
-            ? `${coverData.metaAreaWidthPct}%`
+          width: autoMetrics.metaAreaWidthPct < 100
+            ? `${autoMetrics.metaAreaWidthPct}%`
             : undefined,
         },
         'space-y-[7px] p-1'
@@ -759,7 +761,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
   }
 
   const summaryParsedLines = parseSummaryLines(coverData.summary || '');
-  const summaryLineHeightVal = coverData.summaryLineHeight ?? 1.45;
+  const summaryLineHeightVal = autoMetrics.summaryLineHeight;
 
   const renderSignatureKey = computeCoverRenderSignature(coverData, theme);
 
@@ -819,7 +821,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
         accentColor={coverData.accentColor}
         backgroundColor={theme.backgroundColor}
         isDark={theme.isDark}
-        bannerHeightPx={coverData.bannerHeightPx}
+        bannerHeightPx={autoMetrics.bannerHeightPx}
         markForExport={withId}
       />
 
@@ -952,9 +954,9 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
                 'logo',
                 undefined,
                 `mb-[16px] flex p-1 ${
-                  coverData.logoPosition === 'top-center'
+                  autoMetrics.logoPosition === 'top-center'
                     ? 'justify-center'
-                    : coverData.logoPosition === 'top-right'
+                    : autoMetrics.logoPosition === 'top-right'
                     ? 'justify-end'
                     : 'justify-start'
                 }`
@@ -1025,8 +1027,8 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
               'titleBlock',
               {
                 width:
-                  coverData.titleAreaWidthPct && coverData.titleAreaWidthPct < 100
-                    ? `${coverData.titleAreaWidthPct}%`
+                  autoMetrics.titleAreaWidthPct < 100
+                    ? `${autoMetrics.titleAreaWidthPct}%`
                     : '100%',
                 marginLeft: isCentered ? 'auto' : undefined,
                 marginRight: isCentered ? 'auto' : undefined,
@@ -1038,7 +1040,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
               data-cover-slot="title"
               className="leading-[1.2] tracking-tight break-words w-full"
               style={{
-                fontSize: `${coverData.titleFontSize ?? 30}px`,
+                fontSize: `${autoMetrics.titleFontSize}px`,
                 color: effectiveTitleColor,
                 fontWeight: coverData.titleBold === false ? 500 : 800,
                 fontStyle: coverData.titleItalic ? 'italic' : 'normal',
@@ -1054,7 +1056,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
                 data-cover-slot="subtitle"
                 className="leading-[1.35] opacity-90 break-words w-full"
                 style={{
-                  fontSize: `${coverData.subtitleFontSize ?? 14}px`,
+                  fontSize: `${autoMetrics.subtitleFontSize}px`,
                   color: effectiveSubtitleColor,
                   fontWeight: coverData.subtitleBold ? 700 : 500,
                   fontStyle: coverData.subtitleItalic ? 'italic' : 'normal',
@@ -1074,7 +1076,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
 
             <SelectionFrameChrome
               isSelected={selectedKey === 'titleBlock' && !!onUpdateCoverData}
-              onResizeDown={(e) => startResizeDrag(e, 'titleBlock', coverData.titleFontSize ?? 30)}
+              onResizeDown={(e) => startResizeDrag(e, 'titleBlock', autoMetrics.titleFontSize)}
             />
           </div>
 
@@ -1084,7 +1086,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
               {...getDragProps(
                 'summary',
                 {
-                  fontSize: `${coverData.summaryFontSize ?? 12}px`,
+                  fontSize: `${autoMetrics.summaryFontSize}px`,
                   lineHeight: summaryLineHeightVal,
                   color: effectiveTextColor,
                   fontWeight: coverData.summaryBold ? 700 : 400,
@@ -1092,12 +1094,12 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
                   textDecoration: coverData.summaryUnderline ? 'underline' : 'none',
                   textUnderlineOffset: '2px',
                   width:
-                    coverData.summaryAreaWidthPct && coverData.summaryAreaWidthPct < 100
-                      ? `${coverData.summaryAreaWidthPct}%`
+                    autoMetrics.summaryAreaWidthPct < 100
+                      ? `${autoMetrics.summaryAreaWidthPct}%`
                       : '100%',
                   marginLeft: isCentered ? 'auto' : undefined,
                   marginRight: isCentered ? 'auto' : undefined,
-                  marginTop: isDuplexHorizon ? 36 : 12,
+                  marginTop: isDuplexHorizon ? autoMetrics.duplexSummaryTopMargin : 12,
                 },
                 `space-y-[3px] p-1 ${isCentered ? 'text-center' : ''}`
               )}
@@ -1859,11 +1861,38 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
         </div>
       )}
 
-      {/* Compact Top Controls Bar: Only < P1 > and Expand/Preview */}
+      {/* Compact Top Controls Bar: Auto-Layout + < P1 > + Expand */}
       <div className="flex-shrink-0 flex items-center justify-between pb-1.5 px-0.5 gap-2">
-        <span className="text-xs font-bold text-zinc-900 dark:text-white tracking-tight">
-          Preview
-        </span>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-xs font-bold text-zinc-900 dark:text-white tracking-tight">
+            Preview
+          </span>
+          {onUpdateCoverData && activePageIndex === 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateCoverData((prev) => {
+                  const nextAuto = prev.autoLayout === false;
+                  return {
+                    ...prev,
+                    autoLayout: nextAuto,
+                    elementOffsets: nextAuto ? undefined : prev.elementOffsets,
+                  };
+                })
+              }
+              aria-pressed={autoMetrics.isAutoLayout}
+              className={`px-2 py-0.5 text-[10px] font-bold rounded-md border inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                autoMetrics.isAutoLayout
+                  ? 'border-emerald-500/50 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                  : 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:border-yellow-400'
+              }`}
+              title="Automatically balance text sizes and logo placement for the chosen theme and paper size to prevent overlap"
+            >
+              <Sparkles className="w-2.5 h-2.5 shrink-0" />
+              <span>{autoMetrics.isAutoLayout ? 'Auto-Layout' : 'Manual'}</span>
+            </button>
+          )}
+        </div>
 
         <div className="flex items-center gap-1.5">
           {/* 1. Compact < P1 > Page Stepper */}

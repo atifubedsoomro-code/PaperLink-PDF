@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 import {
   PdfCropRect,
   PdfScanCropResult,
@@ -95,6 +96,11 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
   const [showScannedPreview, setShowScannedPreview] = useState(false);
   const [scannedPageUrl, setScannedPageUrl] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<PdfScanCropResult | null>(null);
+
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   const dragRef = useRef<{
     handle: DragHandle;
@@ -225,6 +231,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
         },
       }));
       setScanResult(null);
+      markDirty('scan-crop');
     };
 
     const onUp = () => {
@@ -304,6 +311,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
     const detected = await autoDetectForDataUrl(url);
     setCropRects((prev) => ({ ...prev, [currentPage]: detected }));
     setScanResult(null);
+    markDirty('scan-crop');
   };
 
   const handleApplyCropToAllPages = () => {
@@ -314,6 +322,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
     }
     setCropRects(next);
     setScanResult(null);
+    markDirty('scan-crop');
   };
 
   const handleBuildScannedPdf = async () => {
@@ -352,6 +361,44 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
       onError(err?.message || 'Failed to crop and auto-scan PDF.');
     } finally {
       setIsWorking(false);
+      onProgress(null);
+    }
+  };
+
+  const handlePreviewScannedPdf = async () => {
+    if (!onPreviewDocument) return;
+    if (!sourceFile) {
+      onError('Upload a PDF or photo first to preview your scan settings.');
+      return;
+    }
+    onError(null);
+    setIsPreviewingField(true);
+    try {
+      const res = await scanCropAndCleanPdf(
+        sourceFile,
+        {
+          cropRects,
+          autoDetectEdges,
+          autoRemoveWatermark,
+          flattenShadows,
+          enhanceMode,
+          fitPage,
+          watermarkCutoff,
+          pageRangeExpr,
+        },
+        (percent, status) => onProgress({ percent, status })
+      );
+      setScanResult(res);
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `Auto-Scan Preview · ${res.processedPages} page(s)`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Could not preview scanned PDF.');
+    } finally {
+      setIsPreviewingField(false);
       onProgress(null);
     }
   };
@@ -416,9 +463,16 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
             <div className="space-y-3 text-xs">
               {/* Scan Style */}
               <div className="space-y-1.5">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">
-                  Scanner Enhance Mode
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                    Scanner Enhance Mode
+                  </span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['scan-mode']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewScannedPdf()}
+                  />
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
                     { id: 'magic-color' as const, label: 'Magic Color Scan' },
@@ -432,6 +486,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                       onClick={() => {
                         setEnhanceMode(mode.id);
                         setScanResult(null);
+                        markDirty('scan-mode');
                       }}
                       className={`py-2 px-2.5 rounded-xl border font-semibold cursor-pointer text-left ${
                         enhanceMode === mode.id
@@ -447,53 +502,87 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
 
               {/* Automatic Phone Cleanup Toggles */}
               <div className="space-y-2 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
-                <label className="flex items-center justify-between gap-2 cursor-pointer">
-                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                    Auto-Remove Watermarks &amp; Scanner Logos
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={autoRemoveWatermark}
-                    onChange={(e) => {
-                      setAutoRemoveWatermark(e.target.checked);
-                      setScanResult(null);
-                    }}
-                    className="accent-yellow-400 w-4 h-4 cursor-pointer"
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={autoRemoveWatermark}
+                      onChange={(e) => {
+                        setAutoRemoveWatermark(e.target.checked);
+                        setScanResult(null);
+                        markDirty('scan-wm');
+                      }}
+                      className="accent-yellow-400 w-4 h-4 cursor-pointer shrink-0"
+                    />
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                      Auto-Remove Watermarks &amp; Scanner Logos
+                    </span>
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['scan-wm']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewScannedPdf()}
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between gap-2 cursor-pointer">
-                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                    Flatten Phone Shadows &amp; Uneven Lighting
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={flattenShadows}
-                    onChange={(e) => {
-                      setFlattenShadows(e.target.checked);
-                      setScanResult(null);
-                    }}
-                    className="accent-yellow-400 w-4 h-4 cursor-pointer"
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={flattenShadows}
+                      onChange={(e) => {
+                        setFlattenShadows(e.target.checked);
+                        setScanResult(null);
+                        markDirty('scan-shadows');
+                      }}
+                      className="accent-yellow-400 w-4 h-4 cursor-pointer shrink-0"
+                    />
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                      Flatten Phone Shadows &amp; Uneven Lighting
+                    </span>
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['scan-shadows']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewScannedPdf()}
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between gap-2 cursor-pointer">
-                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                    Auto-Detect Paper Edges on Load
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={autoDetectEdges}
-                    onChange={(e) => setAutoDetectEdges(e.target.checked)}
-                    className="accent-yellow-400 w-4 h-4 cursor-pointer"
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={autoDetectEdges}
+                      onChange={(e) => {
+                        setAutoDetectEdges(e.target.checked);
+                        setScanResult(null);
+                        markDirty('scan-edges');
+                      }}
+                      className="accent-yellow-400 w-4 h-4 cursor-pointer shrink-0"
+                    />
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                      Auto-Detect Paper Edges on Load
+                    </span>
+                  </label>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['scan-edges']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewScannedPdf()}
                   />
-                </label>
+                </div>
 
                 {autoRemoveWatermark && (
                   <div className="pt-1.5 border-t border-zinc-200 dark:border-zinc-800">
-                    <div className="flex justify-between text-zinc-600 dark:text-zinc-400 mb-1">
+                    <div className="flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400 mb-1">
                       <span>Watermark Clean Cutoff</span>
-                      <span className="font-mono font-bold tabular-nums">{watermarkCutoff}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold tabular-nums">{watermarkCutoff}</span>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields['scan-cutoff']) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          onClick={() => void handlePreviewScannedPdf()}
+                        />
+                      </div>
                     </div>
                     <input
                       type="range"
@@ -503,6 +592,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                       onChange={(e) => {
                         setWatermarkCutoff(Number(e.target.value));
                         setScanResult(null);
+                        markDirty('scan-cutoff');
                       }}
                       className="w-full accent-yellow-400 cursor-pointer"
                     />
@@ -512,9 +602,16 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
 
               {/* Page Fitting Options */}
               <div className="space-y-1.5">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">
-                  Whole-Page Fit Output
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                    Whole-Page Fit Output
+                  </span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['scan-fit']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewScannedPdf()}
+                  />
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
                     { id: 'a4-fit' as const, label: 'A4 Full-Page Fit' },
@@ -528,6 +625,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                       onClick={() => {
                         setFitPage(opt.id);
                         setScanResult(null);
+                        markDirty('scan-fit');
                       }}
                       className={`py-1.5 px-2.5 rounded-lg border font-semibold cursor-pointer text-left ${
                         fitPage === opt.id
@@ -543,13 +641,24 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
 
               {pagePreviews.length > 1 && (
                 <div>
-                  <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block mb-1">
-                    Page Range (leave blank for all {pagePreviews.length} pages)
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 block">
+                      Page Range (leave blank for all {pagePreviews.length} pages)
+                    </label>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['scan-range']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewScannedPdf()}
+                    />
+                  </div>
                   <input
                     type="text"
                     value={pageRangeExpr}
-                    onChange={(e) => setPageRangeExpr(e.target.value)}
+                    onChange={(e) => {
+                      setPageRangeExpr(e.target.value);
+                      setScanResult(null);
+                      markDirty('scan-range');
+                    }}
                     placeholder={`1-${pagePreviews.length}`}
                     className="w-full px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-xs"
                   />
@@ -664,12 +773,14 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
 
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
                           setCropRects((prev) => ({
                             ...prev,
                             [currentPage]: { left: 0, top: 0, right: 1, bottom: 1 },
-                          }))
-                        }
+                          }));
+                          setScanResult(null);
+                          markDirty('scan-crop');
+                        }}
                         className="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:border-yellow-400 font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
@@ -845,12 +956,19 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
                 <span>
                   Crop Area: {Math.round((activeCrop.right - activeCrop.left) * 100)}% ×{' '}
                   {Math.round((activeCrop.bottom - activeCrop.top) * 100)}%
                 </span>
-                <span>Drag corners or edges to adjust paper fit</span>
+                <div className="flex items-center gap-2 font-sans">
+                  <span>Drag corners or edges to adjust paper fit</span>
+                  <FieldPreviewButton
+                    visible={Boolean(dirtyFields['scan-crop']) && Boolean(onPreviewDocument)}
+                    loading={isPreviewingField}
+                    onClick={() => void handlePreviewScannedPdf()}
+                  />
+                </div>
               </div>
             </>
           )}

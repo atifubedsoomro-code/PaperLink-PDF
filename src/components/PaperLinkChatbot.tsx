@@ -23,8 +23,13 @@ import {
   Eye,
   Volume2,
   VolumeX,
+  Globe,
+  Square,
 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import mammoth from 'mammoth';
+import * as XLSX from 'xlsx';
+import JSZip from 'jszip';
 import { AppView } from './Navbar';
 import { PdfToolTab } from './PdfToolsPanel';
 import { ImageToolTab } from './ImageToolsPanel';
@@ -40,6 +45,7 @@ import {
   PdfToWordMode,
   SplitMode,
   applyPdfEdits,
+  applyPdfWatermarkAndNumbers,
   compressPdfFile,
   convertImagesToPdf,
   convertPdfToWord,
@@ -48,6 +54,8 @@ import {
   inspectPdfSource,
   mergeMultiplePdfs,
   parsePageRange,
+  removePdfWatermark,
+  scanCropAndCleanPdf,
   splitPdfFile,
   transformPdfPages,
 } from '../services/pdfToolkit';
@@ -59,11 +67,13 @@ import {
   ImageResizeFit,
   PdfToImageFormat,
   PdfToImageScale,
+  PhotoGridLayout,
   applyImageFilters,
   compressImageFile,
   convertImageFormat,
   convertPdfToImages,
   createImagesZip,
+  createPhotoGridCollage,
   cropRotateFlipImage,
   enhanceImageQuality,
   extractDominantPalette,
@@ -116,12 +126,18 @@ interface ChatArtifact {
   isEncrypted?: boolean;
 }
 
+interface GroundedSourceLink {
+  title: string;
+  uri: string;
+}
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'model';
   text: string;
   attachedNames?: string[];
   artifacts?: ChatArtifact[];
+  sources?: GroundedSourceLink[];
   actionBadge?: string;
   modelUsed?: string;
   isError?: boolean;
@@ -239,6 +255,151 @@ async function createInlinePreviewBase64(file: File): Promise<{
   } catch {
     return null;
   }
+}
+
+interface ExtractedDocContext {
+  excerpts: Array<{ name: string; info: string; excerpt: string }>;
+  fallbackScanImages: Array<{ name: string; mimeType: string; base64Data: string }>;
+}
+
+async function extractAttachedFileContext(files: File[]): Promise<ExtractedDocContext> {
+  const excerpts: Array<{ name: string; info: string; excerpt: string }> = [];
+  const fallbackScanImages: Array<{ name: string; mimeType: string; base64Data: string }> = [];
+
+  for (const file of files.slice(0, 4)) {
+    try {
+      if (isPdfFile(file) && typeof window !== 'undefined' && window.pdfjsLib) {
+        if (window.pdfjsLib.GlobalWorkerOptions) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        const buf = new Uint8Array(await file.arrayBuffer()).slice().buffer;
+        const pdf = await window.pdfjsLib.getDocument({ data: buf, useSystemFonts: true }).promise;
+        const maxPages = Math.min(pdf.numPages, 12);
+        const pageChunks: string[] = [];
+        let totalChars = 0;
+
+        for (let p = 1; p <= maxPages; p++) {
+          const page = await pdf.getPage(p);
+          const tc = await page.getTextContent();
+          const pageText = (tc.items || [])
+            .map((it: any) => (typeof it?.str === 'string' ? it.str : ''))
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (pageText) {
+            pageChunks.push(`[Page ${p}] ${pageText}`);
+            totalChars += pageText.length;
+          }
+          if (totalChars >= 7000) break;
+        }
+
+        const joined = pageChunks.join('\n').slice(0, 7200);
+        excerpts.push({
+          name: file.name,
+          info: `PDF · ${pdf.numPages} page(s)`,
+          excerpt:
+            joined ||
+            '(No selectable text layer found — scanned/image PDF; visual page preview attached if available.)',
+        });
+
+        // If scanned PDF with very little selectable text, attach page 1–2 as images so AI can read them visually
+        if (totalChars < 120 && fallbackScanImages.length < 2) {
+          const previewPages = Math.min(pdf.numPages, 2 - fallbackScanImages.length);
+          for (let p = 1; p <= previewPages; p++) {
+            const page = await pdf.getPage(p);
+            const vp = page.getViewport({ scale: 1.25 });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(vp.width));
+            canvas.height = Math.max(1, Math.round(vp.height));
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              await page.render({ canvasContext: ctx, viewport: vp }).promise;
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+              const base64Data = dataUrl.split(',')[1] || '';
+              if (base64Data) {
+                fallbackScanImages.push({
+                  name: `${file.name} (Page ${p})`,
+                  mimeType: 'image/jpeg',
+                  base64Data,
+                });
+              }
+            }
+          }
+        }
+      } else if (isWordFile(file)) {
+        const ab = await file.arrayBuffer();
+        const res = await mammoth.extractRawText({ arrayBuffer: ab });
+        const clean = (res.value || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 7200);
+        if (clean) {
+          excerpts.push({
+            name: file.name,
+            info: 'Word Document (.docx)',
+            excerpt: clean,
+          });
+        }
+      } else if (isExcelFile(file)) {
+        const ab = await file.arrayBuffer();
+        const wb = XLSX.read(ab, { type: 'array' });
+        const sheetBlocks: string[] = [];
+        for (const sName of wb.SheetNames.slice(0, 4)) {
+          const sheet = wb.Sheets[sName];
+          const csv = XLSX.utils.sheet_to_csv(sheet);
+          const lines = csv.split('\n').slice(0, 55).join('\n');
+          sheetBlocks.push(`[Sheet: ${sName}]\n${lines}`);
+        }
+        const combined = sheetBlocks.join('\n\n').slice(0, 7200);
+        if (combined.trim()) {
+          excerpts.push({
+            name: file.name,
+            info: `Spreadsheet · ${wb.SheetNames.length} sheet(s)`,
+            excerpt: combined,
+          });
+        }
+      } else if (isPptFile(file)) {
+        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const slidePaths = Object.keys(zip.files)
+          .filter((k) => /^ppt\/slides\/slide\d+\.xml$/i.test(k))
+          .sort((a, b) => {
+            const na = Number(a.match(/slide(\d+)/i)?.[1] || 0);
+            const nb = Number(b.match(/slide(\d+)/i)?.[1] || 0);
+            return na - nb;
+          });
+        const slideTexts: string[] = [];
+        for (const sp of slidePaths.slice(0, 20)) {
+          const xml = await zip.files[sp].async('text');
+          const matches = Array.from(xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g)).map((m) =>
+            m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()
+          );
+          const slideNum = sp.match(/slide(\d+)/i)?.[1] || '?';
+          const text = matches.filter(Boolean).join(' ').trim();
+          if (text) slideTexts.push(`[Slide ${slideNum}] ${text}`);
+        }
+        if (slideTexts.length > 0) {
+          excerpts.push({
+            name: file.name,
+            info: `PowerPoint · ${slidePaths.length} slide(s)`,
+            excerpt: slideTexts.join('\n').slice(0, 7200),
+          });
+        }
+      } else if (isTextFile(file)) {
+        const txt = (await file.text()).trim().slice(0, 7200);
+        if (txt) {
+          excerpts.push({
+            name: file.name,
+            info: 'Text / Markdown Document',
+            excerpt: txt,
+          });
+        }
+      }
+    } catch {
+      // Non-fatal: continue if an encrypted/binary file cannot be text-extracted locally
+    }
+  }
+
+  return { excerpts, fallbackScanImages };
 }
 
 let sharedChatAudioCtx: AudioContext | null = null;
@@ -444,6 +605,18 @@ function buildLocalChatbotBackup(
       },
     });
   }
+  if (hasPdfInPipeline && /\b(remove\s+watermark|clean\s+watermark)\b/i.test(low)) {
+    calls.push({ name: 'remove_pdf_watermark', args: { engine: 'pixel-clean' } });
+  }
+  if (hasPdfInPipeline && /\b(watermark|page\s+numbers?)\b/i.test(low) && !/\bremove\b/i.test(low)) {
+    calls.push({
+      name: 'watermark_pdf',
+      args: { watermarkText: /page\s+numbers?/i.test(low) ? '' : 'CONFIDENTIAL', showPageNumbers: /page\s+numbers?/i.test(low) },
+    });
+  }
+  if (hasPdfInPipeline && /\b(auto[-\s]?scan|scan\s+clean|clean\s+scan)\b/i.test(low)) {
+    calls.push({ name: 'scan_clean_pdf', args: { enhanceMode: 'clean-color', cleanWatermarks: true } });
+  }
   if (hasPdfInPipeline && /\b(stamp|confidential|approved|draft|urgent|verified|copy)\b/i.test(low)) {
     const m = low.match(/\b(confidential|approved|draft|urgent|verified|final|copy|paid)\b/i);
     calls.push({
@@ -463,6 +636,12 @@ function buildLocalChatbotBackup(
   }
 
   // Image actions
+  if (images.length >= 2 && /\b(grid|collage|id\s*sheet|front\s*(?:and|&)\s*back|side\s*by\s*side)\b/i.test(low)) {
+    calls.push({
+      name: 'create_image_grid',
+      args: { layout: /\bid\b/i.test(low) ? 'id-sheet' : 'side-by-side', format: 'png' },
+    });
+  }
   if (hasImgInPipeline && /\b(remove\s*bg|remove\s*background|transparent|cutout)\b/i.test(low)) {
     calls.push({ name: 'remove_image_background', args: { engine: 'ai', outputFormat: 'png' } });
   }
@@ -798,14 +977,25 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
     },
   ]);
 
+  const abortControllerRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const compactPromptInputRef = useRef<HTMLInputElement>(null);
+  const expandedComposerRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const lastProducedFilesRef = useRef<File[]>([]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isBusy, execStatus, isOpen]);
+
+  const handleStopRequest = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsBusy(false);
+    setExecStatus(null);
+  };
 
   const handleSkipTyping = (hasArtifacts: boolean) => {
     setTypingMsgId(null);
@@ -819,7 +1009,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
     }
   };
 
-  // 2x faster typewriter text reveal while keeping the slower 1x mechanical keystroke sound cadence
+  // Adaptive typewriter reveal: crisp on short replies, fast & smooth on deep multi-section answers
   useEffect(() => {
     if (!typingMsgId) return;
     const targetMsg = messages.find((m) => m.id === typingMsgId);
@@ -829,11 +1019,18 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
     }
 
     const fullText = targetMsg.text;
-    const step = fullText.length > 650 ? 2 : 1;
+    const step =
+      fullText.length > 2200
+        ? 9
+        : fullText.length > 1200
+        ? 5
+        : fullText.length > 650
+        ? 3
+        : 1;
     const baseTickMs =
-      fullText.length <= 280 ? 27 : fullText.length <= 650 ? 20 : 24;
+      fullText.length <= 280 ? 22 : fullText.length <= 650 ? 18 : 16;
     const minSoundIntervalMs =
-      fullText.length <= 280 ? 54 : fullText.length <= 650 ? 44 : 48;
+      fullText.length <= 280 ? 52 : fullText.length <= 650 ? 46 : 48;
 
     let cursor = 0;
     let lastSoundAt = 0;
@@ -2372,6 +2569,219 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
         };
       }
 
+      case 'watermark_pdf': {
+        if (pdfs.length === 0) {
+          throw new Error('Attach or create a PDF first to add watermarks or page numbers.');
+        }
+        const watermarkText = typeof args.watermarkText === 'string' ? args.watermarkText.trim() : '';
+        const showPageNumbers = args.showPageNumbers === true || !watermarkText;
+        const layoutRaw = String(args.layout || 'diagonal').toLowerCase();
+        const layout: 'diagonal' | 'tiled' | 'center' =
+          layoutRaw === 'tiled' || layoutRaw === 'center' ? layoutRaw : 'diagonal';
+        const opacity =
+          typeof args.opacity === 'number' ? Math.max(0.08, Math.min(0.65, args.opacity)) : 0.22;
+        const fmtRaw = String(args.pageNumberFormat || 'Page X of Y');
+        const pageNumberFormat: 'Page X of Y' | 'X / Y' | 'X' =
+          fmtRaw === 'X / Y' ? 'X / Y' : fmtRaw === '1' || fmtRaw === 'X' ? 'X' : 'Page X of Y';
+        const posRaw = String(args.pageNumberPosition || 'bottom-right');
+        const pageNumberPosition: 'bottom-right' | 'bottom-center' | 'bottom-left' | 'top-right' =
+          posRaw === 'bottom-center' || posRaw === 'bottom-left' || posRaw === 'top-right'
+            ? posRaw
+            : 'bottom-right';
+        const pageRangeExpr = typeof args.pageRangeExpr === 'string' ? args.pageRangeExpr : '';
+
+        for (const pdf of pdfs) {
+          setExecStatus(`${prefix}Applying watermark/numbers to ${pdf.name}...`);
+          const res = await applyPdfWatermarkAndNumbers(
+            pdf,
+            {
+              watermarkText,
+              layout,
+              opacity,
+              rotationDeg: 40,
+              fontSize: 44,
+              colorHex: '#64748b',
+              showPageNumbers,
+              pageNumberFormat,
+              pageNumberPosition,
+              pageRangeExpr,
+            },
+            (_p, st) => setExecStatus(`${prefix}${st}`)
+          );
+          const outFile = new File([res.blob], res.fileName, { type: 'application/pdf' });
+          producedFiles.push(outFile);
+          artifacts.push({
+            id: `wm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            fileName: res.fileName,
+            summary: `${res.processedPages} page(s) · ${formatBytes(res.blob.size)}`,
+            blob: res.blob,
+            kind: 'pdf',
+            fileObj: outFile,
+          });
+          notes.push(
+            `Updated **${pdf.name}** → **${res.fileName}** (${
+              watermarkText ? `watermark "${watermarkText}"` : ''
+            }${watermarkText && showPageNumbers ? ' + ' : ''}${
+              showPageNumbers ? `page numbers (${pageNumberFormat})` : ''
+            }).`
+          );
+        }
+
+        return {
+          summaryText: notes.join('\n'),
+          artifacts,
+          badge: watermarkText && showPageNumbers ? 'Watermark + Page #' : showPageNumbers ? 'Page Numbers Added' : 'PDF Watermarked',
+          producedFiles,
+          consumedKind: 'pdf',
+          producedKind: 'pdf',
+        };
+      }
+
+      case 'remove_pdf_watermark': {
+        if (pdfs.length === 0) {
+          throw new Error('Attach or create a PDF first to remove watermarks.');
+        }
+        const engine = args.engine === 'vector-layer' ? 'vector-layer' : 'pixel-clean';
+        const watermarkKeywords = typeof args.watermarkKeywords === 'string' ? args.watermarkKeywords : '';
+        const pageRangeExpr = typeof args.pageRangeExpr === 'string' ? args.pageRangeExpr : '';
+
+        for (const pdf of pdfs) {
+          setExecStatus(`${prefix}Removing watermark from ${pdf.name}...`);
+          const res = await removePdfWatermark(
+            pdf,
+            {
+              engine,
+              luminanceCutoff: 176,
+              textDarkenBoost: 48,
+              tintSensitivity: 26,
+              removeLightGreyWatermarks: true,
+              watermarkKeywords,
+              pageRangeExpr,
+            },
+            (_p, st) => setExecStatus(`${prefix}${st}`)
+          );
+          const outFile = new File([res.blob], res.fileName, { type: 'application/pdf' });
+          producedFiles.push(outFile);
+          artifacts.push({
+            id: `wmrm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            fileName: res.fileName,
+            summary: `${res.cleanedPages} page(s) cleaned · ${formatBytes(res.blob.size)}`,
+            blob: res.blob,
+            kind: 'pdf',
+            fileObj: outFile,
+          });
+          notes.push(`Cleaned watermarks from **${pdf.name}** → **${res.fileName}** (${res.cleanedPages} page(s)).`);
+        }
+
+        return {
+          summaryText: notes.join('\n'),
+          artifacts,
+          badge: 'Watermark Removed',
+          producedFiles,
+          consumedKind: 'pdf',
+          producedKind: 'pdf',
+        };
+      }
+
+      case 'scan_clean_pdf': {
+        if (pdfs.length === 0) {
+          throw new Error('Attach or create a PDF first to auto-scan and clean it.');
+        }
+        const rawMode = String(args.enhanceMode || 'magic-color');
+        const enhanceMode: 'magic-color' | 'bw-document' | 'clean-only' | 'none' =
+          rawMode === 'bw-document' || rawMode === 'clean-only' || rawMode === 'none'
+            ? rawMode
+            : rawMode === 'original'
+            ? 'none'
+            : 'magic-color';
+        const cleanWatermarks = args.cleanWatermarks !== false;
+        const pageRangeExpr = typeof args.pageRangeExpr === 'string' ? args.pageRangeExpr : '';
+
+        for (const pdf of pdfs) {
+          setExecStatus(`${prefix}Auto-scanning & cleaning ${pdf.name}...`);
+          const res = await scanCropAndCleanPdf(
+            pdf,
+            {
+              autoDetectEdges: true,
+              autoRemoveWatermark: cleanWatermarks,
+              flattenShadows: true,
+              enhanceMode,
+              fitPage: 'a4-fit',
+              watermarkCutoff: 176,
+              pageRangeExpr,
+            },
+            (_p, st) => setExecStatus(`${prefix}${st}`)
+          );
+          const outFile = new File([res.blob], res.fileName, { type: 'application/pdf' });
+          producedFiles.push(outFile);
+          artifacts.push({
+            id: `scan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            fileName: res.fileName,
+            summary: `${res.processedPages} scanned page(s) · ${formatBytes(res.blob.size)}`,
+            blob: res.blob,
+            kind: 'pdf',
+            fileObj: outFile,
+          });
+          notes.push(`Auto-scanned and cleaned **${pdf.name}** → **${res.fileName}**.`);
+        }
+
+        return {
+          summaryText: notes.join('\n'),
+          artifacts,
+          badge: 'Auto-Scanned PDF',
+          producedFiles,
+          consumedKind: 'pdf',
+          producedKind: 'pdf',
+        };
+      }
+
+      case 'create_image_grid': {
+        if (images.length < 2) {
+          throw new Error('Attach at least 2 images to combine into a Photo Grid or ID Front/Back sheet.');
+        }
+        const rawLayout = String(args.layout || 'side-by-side');
+        const layout: PhotoGridLayout =
+          ['side-by-side', 'stacked', 'grid-2x2', 'grid-3x2', 'id-sheet'].includes(rawLayout)
+            ? (rawLayout as PhotoGridLayout)
+            : 'side-by-side';
+        const fmtRaw = String(args.format || 'png').toLowerCase();
+        const format: 'png' | 'jpg' | 'webp' =
+          fmtRaw === 'jpg' || fmtRaw === 'jpeg' ? 'jpg' : fmtRaw === 'webp' ? 'webp' : 'png';
+
+        setExecStatus(`${prefix}Combining ${images.length} images into ${layout}...`);
+        const res = await createPhotoGridCollage(images, {
+          layout,
+          canvasWidth: 1600,
+          gapPx: 24,
+          paddingPx: 32,
+          cornerRadiusPx: 14,
+          bgColor: '#FFFFFF',
+          fit: layout === 'id-sheet' ? 'contain' : 'cover',
+          format,
+          quality: 0.92,
+        });
+        const outFile = new File([res.blob], res.fileName, { type: res.blob.type || `image/${format}` });
+        producedFiles.push(outFile);
+        artifacts.push({
+          id: `grid_${Date.now()}`,
+          fileName: res.fileName,
+          summary: `${layout} · ${res.width}×${res.height}px (${formatBytes(res.sizeBytes)})`,
+          blob: res.blob,
+          kind: 'image',
+          fileObj: outFile,
+          dataUrl: res.dataUrl,
+        });
+
+        return {
+          summaryText: `Combined **${images.length}** image(s) into **${res.fileName}** (${layout}).`,
+          artifacts,
+          badge: layout === 'id-sheet' ? 'ID Front/Back Sheet' : 'Photo Grid',
+          producedFiles,
+          consumedKind: 'image',
+          producedKind: 'image',
+        };
+      }
+
       default:
         return {
           summaryText: `Recognized action \`${fc.name}\`.`,
@@ -2458,15 +2868,37 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
           ],
         };
       } else {
-        const encodedResults = await Promise.all(
-          currentFiles.filter(isImageFile).slice(0, 3).map(createInlinePreviewBase64)
-        );
-        const inlineImages = encodedResults.filter(
-          (item): item is { name: string; mimeType: string; base64Data: string } => item !== null
-        );
+        const filesForInspection =
+          currentFiles.length > 0 ? currentFiles : lastProducedFilesRef.current;
+
+        if (filesForInspection.length > 0) {
+          setExecStatus('Reading attached file contents & structure...');
+        } else {
+          setExecStatus(
+            speedMode === 'balanced'
+              ? 'Reasoning deeply on your request...'
+              : 'Thinking fast...'
+          );
+        }
+
+        const [encodedResults, extractedContext] = await Promise.all([
+          Promise.all(
+            currentFiles.filter(isImageFile).slice(0, 3).map(createInlinePreviewBase64)
+          ),
+          filesForInspection.length > 0
+            ? extractAttachedFileContext(filesForInspection)
+            : Promise.resolve({ excerpts: [], fallbackScanImages: [] }),
+        ]);
+
+        const inlineImages = [
+          ...encodedResults.filter(
+            (item): item is { name: string; mimeType: string; base64Data: string } => item !== null
+          ),
+          ...extractedContext.fallbackScanImages,
+        ].slice(0, 4);
 
         const chatPayloadStr = JSON.stringify({
-          history: historySnapshot,
+          history: historySnapshot.slice(-24),
           message: trimmed,
           attachedFilesSummary: currentFiles.map((f) => ({
             name: f.name,
@@ -2479,6 +2911,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
             sizeBytes: f.size,
             extension: getFileExt(f.name),
           })),
+          documentExcerpts: extractedContext.excerpts,
           inlineImages,
           activeView,
           speedMode,
@@ -2491,7 +2924,8 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
         try {
           for (let chatAttempt = 0; chatAttempt < 2; chatAttempt++) {
             const controller = new AbortController();
-            const timeoutId = window.setTimeout(() => controller.abort(), 16000);
+            abortControllerRef.current = controller;
+            const timeoutId = window.setTimeout(() => controller.abort(), 52000);
             try {
               resp = await fetch('/api/chat', {
                 method: 'POST',
@@ -2501,6 +2935,9 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
               });
             } finally {
               window.clearTimeout(timeoutId);
+              if (abortControllerRef.current === controller) {
+                abortControllerRef.current = null;
+              }
             }
 
             rawText = await resp.text();
@@ -2519,7 +2956,10 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
               break;
             }
           }
-        } catch {
+        } catch (fetchErr: any) {
+          if (fetchErr?.name === 'AbortError') {
+            return;
+          }
           fetchedOk = false;
         }
 
@@ -2614,6 +3054,9 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
         modelTextParts.join('\n\n') ||
         'Completed cleanly! Download your output file below.';
 
+      const sources: GroundedSourceLink[] | undefined =
+        Array.isArray(data.sources) && data.sources.length > 0 ? data.sources : undefined;
+
       const replyMsgId = `m_${Date.now()}`;
       setMessages((prev) => [
         ...prev,
@@ -2622,6 +3065,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
           role: 'model',
           text: finalReply,
           artifacts: terminalArtifacts,
+          sources,
           actionBadge: badges.join(' → ') || undefined,
           modelUsed: data.modelUsed,
         },
@@ -2629,6 +3073,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
       setTypedCharCount(0);
       setTypingMsgId(replyMsgId);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       const backup = buildLocalChatbotBackup(
         trimmed,
         currentFiles.length > 0 ? currentFiles : lastProducedFilesRef.current,
@@ -2652,6 +3097,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
       setTypedCharCount(0);
       setTypingMsgId(infoMsgId);
     } finally {
+      abortControllerRef.current = null;
       setIsBusy(false);
       setExecStatus(null);
     }
@@ -2667,32 +3113,36 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
 
   const quickChips: string[] =
     attachedFiles.length > 1
-      ? ['Solve & fill all attached sheets', 'Convert all to PDF & merge them', 'Compress all files']
+      ? [
+          'Summarize & compare attached files',
+          'Solve & fill all attached sheets',
+          'Convert all to PDF & merge them',
+        ]
       : hasAttachedPpt
-      ? ['Convert PPT to PDF', 'Export PPT slides as PNG']
+      ? ['Summarize key slides & takeaways', 'Convert PPT to PDF', 'Export PPT slides as PNG']
       : hasAttachedExcel
-      ? ['Convert Excel to PDF', 'Export Excel as PNG images']
+      ? ['Analyze trends & find spreadsheet errors', 'Convert Excel to PDF', 'Export Excel as PNG images']
       : hasAttachedText
-      ? ['Convert text to PDF + add basic cover', 'Convert to PDF & stamp APPROVED']
+      ? ['Improve & proofread this draft', 'Convert text to PDF + add basic cover', 'Convert to PDF & stamp APPROVED']
       : hasAttachedPdf
       ? [
+          'Summarize & extract action items',
           'AI Solve (Fill blanks / Answer sheet)',
-          'Solve with diagrams & blue ink',
-          'Compress + add basic cover',
+          'Remove watermark & compress PDF',
           'Convert to Word (.docx)',
         ]
       : hasAttachedWord
-      ? ['AI Solve Word worksheet', 'Convert Word to PDF & compress', 'Open in Cover Studio']
+      ? ['Review & summarize Word document', 'AI Solve Word worksheet', 'Convert Word to PDF & compress']
       : hasAttachedImg
       ? [
+          'Explain what is in this image',
           'AI Solve Paper / Worksheet',
-          'Convert to PDF + basic cover (no QR)',
-          'Remove BG & resize 1080×1080',
+          'Remove BG & enhance 2x',
         ]
       : [
-          'How does AI Lab Manual Solver work?',
-          'What multiwork chains can you do?',
-          'Take me to Image Studio',
+          'Explain complex concept step-by-step',
+          'Draft a professional executive memo',
+          'What multiwork pipelines can you run?',
         ];
 
   const dockPositionClass =
@@ -2812,7 +3262,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                     {isBusy ? (
                       <ClipingPapersLogo size="xs" showWordmark={false} />
                     ) : (
-                      <div className="w-6 h-6 rounded-full bg-yellow-400/90 dark:bg-yellow-400/22 border border-yellow-300 dark:border-yellow-400/45 text-zinc-950 dark:text-yellow-300 flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(var(--pl-accent-rgb),0.28),inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
+                      <div className="w-6 h-6 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] dark:bg-none dark:bg-yellow-400/22 border border-[var(--pl-cta-border)] dark:border-yellow-400/45 text-[var(--pl-cta-text)] dark:text-yellow-300 flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(var(--pl-accent-rgb),0.28),inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
                         <Bot className="w-3.5 h-3.5 stroke-[2.25]" />
                       </div>
                     )}
@@ -3111,7 +3561,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                 className="relative px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.10] bg-white/35 dark:bg-white/[0.04] flex items-center justify-between gap-2 shrink-0 cursor-grab active:cursor-grabbing select-none"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-yellow-400/90 dark:bg-yellow-400/22 border border-yellow-300 dark:border-yellow-400/45 text-zinc-950 dark:text-yellow-300 flex items-center justify-center shrink-0 shadow-[0_3px_12px_rgba(var(--pl-accent-rgb),0.30),inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
+                  <div className="w-8 h-8 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] dark:bg-none dark:bg-yellow-400/22 border border-[var(--pl-cta-border)] dark:border-yellow-400/45 text-[var(--pl-cta-text)] dark:text-yellow-300 flex items-center justify-center shrink-0 shadow-[0_3px_12px_rgba(var(--pl-accent-rgb),0.30),inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
                     <Bot className="w-4 h-4 stroke-[2.25]" />
                   </div>
                   <div className="min-w-0">
@@ -3266,12 +3716,22 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                       {!isUser && (
                         <div className="flex items-center justify-between w-full max-w-[92%] mb-1 px-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="w-4 h-4 rounded-full bg-yellow-400/85 dark:bg-yellow-400/22 border border-yellow-300 dark:border-yellow-400/40 text-zinc-950 dark:text-yellow-300 flex items-center justify-center shadow-xs">
+                            <span className="w-4 h-4 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] dark:bg-none dark:bg-yellow-400/22 border border-[var(--pl-cta-border)] dark:border-yellow-400/40 text-[var(--pl-cta-text)] dark:text-yellow-300 flex items-center justify-center shadow-xs">
                               <Bot className="w-2.5 h-2.5 stroke-[2.25]" />
                             </span>
                             <span className="text-[10px] font-semibold tracking-tight text-zinc-700 dark:text-zinc-300">
                               PaperLink <span className="text-amber-600 dark:text-yellow-400">AI</span>
                             </span>
+                            {msg.modelUsed === 'gemini-4-hydrogen' && (
+                              <span className="text-[9px] font-mono font-semibold text-zinc-500 dark:text-zinc-400">
+                                · Deep Reasoning
+                              </span>
+                            )}
+                            {msg.sources && msg.sources.length > 0 && (
+                              <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                                · <Globe className="w-2.5 h-2.5" /> Web Verified
+                              </span>
+                            )}
                           </div>
                           {!msg.isError && msg.text && (
                             <button
@@ -3300,7 +3760,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                       <div
                         className={`max-w-[92%] rounded-[20px] px-3.5 py-2.5 text-xs leading-relaxed ${
                           isUser
-                            ? 'bg-yellow-400/88 dark:bg-yellow-400/24 backdrop-blur-md border border-yellow-300/90 dark:border-yellow-300/35 text-zinc-950 dark:text-yellow-50 font-medium rounded-br-md shadow-[0_8px_22px_-6px_rgba(var(--pl-accent-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.68)] dark:shadow-[0_8px_22px_-6px_rgba(var(--pl-accent-rgb),0.18),inset_0_1px_0_rgba(255,255,255,0.22)]'
+                            ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] dark:bg-none dark:bg-yellow-400/24 backdrop-blur-md border border-[var(--pl-cta-border)] dark:border-yellow-300/35 text-[var(--pl-cta-text)] dark:text-yellow-50 font-medium rounded-br-md shadow-[0_8px_22px_-6px_rgba(var(--pl-accent-rgb),0.38),inset_0_1px_0_rgba(255,255,255,0.35)] dark:shadow-[0_8px_22px_-6px_rgba(var(--pl-accent-rgb),0.18),inset_0_1px_0_rgba(255,255,255,0.22)]'
                             : msg.isError
                             ? 'bg-rose-500/15 dark:bg-rose-500/20 backdrop-blur-md border border-rose-300/70 dark:border-rose-400/35 text-rose-800 dark:text-rose-200 rounded-bl-md'
                             : 'bg-white/65 dark:bg-white/[0.08] backdrop-blur-md border border-white/85 dark:border-white/[0.15] text-zinc-900 dark:text-zinc-100 rounded-bl-md shadow-[0_4px_16px_-6px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
@@ -3318,7 +3778,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                             {msg.attachedNames.map((n) => (
                               <span
                                 key={n}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/10 dark:bg-yellow-300/15 border border-black/15 dark:border-yellow-300/30 text-[10px] font-mono font-semibold text-zinc-950 dark:text-yellow-50"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/15 dark:bg-yellow-300/15 border border-current/25 dark:border-yellow-300/30 text-[10px] font-mono font-semibold text-current dark:text-yellow-50"
                               >
                                 <Paperclip className="w-2.5 h-2.5 shrink-0" />
                                 <span className="truncate max-w-[200px]">{n}</span>
@@ -3328,6 +3788,31 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                         )}
 
                         <ChatMarkdown content={visibleText} isUser={isUser} />
+
+                        {/* Verified Google Search Citation Sources */}
+                        {msg.sources && msg.sources.length > 0 && !isActivelyTyping && (
+                          <div className="mt-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.10] space-y-1">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
+                              <Globe className="w-2.5 h-2.5" />
+                              <span>Verified Sources</span>
+                            </p>
+                            <div className="flex flex-wrap gap-1">
+                              {msg.sources.map((src, sIdx) => (
+                                <a
+                                  key={`${src.uri}_${sIdx}`}
+                                  href={src.uri}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={src.title}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 dark:bg-white/[0.08] hover:bg-yellow-400/20 border border-zinc-200 dark:border-white/[0.14] text-[10px] font-medium text-zinc-700 dark:text-zinc-200 max-w-[200px] transition-colors"
+                                >
+                                  <ExternalLink className="w-2.5 h-2.5 shrink-0 text-amber-600 dark:text-yellow-300" />
+                                  <span className="truncate">{src.title}</span>
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
 
                         {isActivelyTyping && (
                           <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -3528,14 +4013,15 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                 </div>
               )}
 
-              {/* Frosted Glass Input Composer + Subtle Developer Credit Line */}
+              {/* Frosted Glass Multiline Input Composer + Stop/Send + Developer Credit Line */}
               <div className="relative p-3 border-t border-black/[0.06] dark:border-white/[0.10] bg-white/30 dark:bg-white/[0.03] space-y-2 shrink-0">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (isBusy) return;
                     void handleSend();
                   }}
-                  className="flex items-center gap-2"
+                  className="flex items-end gap-2"
                 >
                   <button
                     type="button"
@@ -3547,26 +4033,53 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                     <Paperclip className="w-4 h-4" />
                   </button>
 
-                  <input
-                    type="text"
+                  <textarea
+                    ref={expandedComposerRef}
+                    rows={1}
                     value={input}
-                    onChange={(e) => setInput(e.target.value)}
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      const el = e.currentTarget;
+                      el.style.height = 'auto';
+                      el.style.height = `${Math.min(el.scrollHeight, 108)}px`;
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        if (!isBusy && (input.trim() || attachedFiles.length > 0)) {
+                          void handleSend();
+                          e.currentTarget.style.height = 'auto';
+                        }
+                      }
+                    }}
                     placeholder={
                       attachedFiles.length > 0
-                        ? 'Run single or multi-step workflow...'
-                        : 'Ask anything or paste multi-step tasks...'
+                        ? 'Ask about this file or run multi-step workflow...'
+                        : 'Ask any complex question or paste multi-step tasks... (Shift+Enter for new line)'
                     }
-                    className="flex-1 min-w-0 px-3.5 py-2 text-xs rounded-full bg-white/55 dark:bg-white/[0.08] border border-white/80 dark:border-white/[0.16] focus:border-yellow-400/85 focus:bg-white/82 dark:focus:bg-white/[0.14] focus:outline-none text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 transition-all shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)]"
+                    className="flex-1 min-w-0 px-3.5 py-2 text-xs rounded-2xl bg-white/55 dark:bg-white/[0.08] border border-white/80 dark:border-white/[0.16] focus:border-yellow-400/85 focus:bg-white/82 dark:focus:bg-white/[0.14] focus:outline-none text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 transition-all shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] resize-none leading-relaxed max-h-[108px] overflow-y-auto"
                   />
 
-                  <button
-                    type="submit"
-                    disabled={isBusy || (!input.trim() && attachedFiles.length === 0)}
-                    aria-label="Send message"
-                    className="w-9 h-9 rounded-full bg-[var(--pl-cta-via)] hover:bg-[var(--pl-cta-from)] disabled:opacity-40 text-[var(--pl-cta-text)] border border-[var(--pl-cta-border)] font-bold flex items-center justify-center cursor-pointer shrink-0 shadow-[0_4px_14px_rgba(var(--pl-accent-rgb),0.38)] transition-all active:scale-95"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
+                  {isBusy ? (
+                    <button
+                      type="button"
+                      onClick={handleStopRequest}
+                      aria-label="Stop generation"
+                      title="Stop current request"
+                      className="w-9 h-9 rounded-full bg-rose-500 hover:bg-rose-600 text-white border border-rose-400 font-bold flex items-center justify-center cursor-pointer shrink-0 shadow-md transition-all active:scale-95"
+                    >
+                      <Square className="w-3.5 h-3.5 fill-current" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={!input.trim() && attachedFiles.length === 0}
+                      aria-label="Send message"
+                      className="w-9 h-9 rounded-full bg-[var(--pl-cta-via)] hover:bg-[var(--pl-cta-from)] disabled:opacity-40 text-[var(--pl-cta-text)] border border-[var(--pl-cta-border)] font-bold flex items-center justify-center cursor-pointer shrink-0 shadow-[0_4px_14px_rgba(var(--pl-accent-rgb),0.38)] transition-all active:scale-95"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  )}
                 </form>
 
                 <p className="text-[10px] text-center text-zinc-600 dark:text-zinc-400 truncate">

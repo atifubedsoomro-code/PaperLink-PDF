@@ -44,6 +44,7 @@ import {
 import { LetterheadPresetRecord, UserProfileData } from '../types';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
+import { FieldPreviewButton } from './FieldPreviewButton';
 
 interface PdfLetterheadToolProps {
   userProfile?: UserProfileData | null;
@@ -158,6 +159,12 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
   const [presetNameInput, setPresetNameInput] = useState<string>('');
   const [savingPreset, setSavingPreset] = useState<boolean>(false);
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [isPreviewingField, setIsPreviewingField] = useState<boolean>(false);
+
+  const markDirty = (key: string) => {
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
 
   // Sync saved user profile fields cleanly once profile arrives without overriding user edits
   const profileSyncedRef = useRef(false);
@@ -428,6 +435,26 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
     }
   };
 
+  const handlePreviewLetterheadPdf = async () => {
+    if (!onPreviewDocument) return;
+    onError(null);
+    setIsPreviewingField(true);
+    try {
+      const res = resultPdf ? resultPdf : await generateLetterheadPdf(config);
+      if (!resultPdf) setResultPdf({ blob: res.blob, fileName: res.fileName });
+      onPreviewDocument({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `Letterhead Preview (${config.paperSize.toUpperCase()})`,
+      });
+    } catch (err: any) {
+      onError(err?.message || 'Failed to render letterhead PDF preview.');
+    } finally {
+      setIsPreviewingField(false);
+    }
+  };
+
   const handleExportWord = async () => {
     onError(null);
     setIsWorking(true);
@@ -436,18 +463,21 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
       const res = await generateLetterheadDocx(config);
       onProgress({ percent: 95, status: 'Finalizing Word document...' });
       setResultDocx(res);
-      triggerDownload(res.blob, res.fileName);
-      onTaskComplete?.({
-        headline: 'Word Letterhead Ready (.docx)',
-        subtext: `${res.fileName} downloaded for editing in Microsoft Word or Google Docs.`,
-        statusLabel: 'Letterhead Word Export',
-        downloadFile: {
-          blob: res.blob,
-          fileName: res.fileName,
-          fileSizeBytes: res.blob.size,
-          toolLabel: 'Word Letterhead',
-        },
-      });
+      if (onTaskComplete) {
+        onTaskComplete({
+          headline: 'Word Letterhead Ready (.docx)',
+          subtext: `${res.fileName} is ready to save for Microsoft Word or Google Docs.`,
+          statusLabel: 'Letterhead Word Export',
+          downloadFile: {
+            blob: res.blob,
+            fileName: res.fileName,
+            fileSizeBytes: res.blob.size,
+            toolLabel: 'Word Letterhead',
+          },
+        });
+      } else {
+        triggerDownload(res.blob, res.fileName);
+      }
     } catch (err: any) {
       onError(err?.message || 'Failed to generate Word (.docx) letterhead.');
     } finally {
@@ -724,7 +754,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                     <span
                       className={`w-4.5 h-4.5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 tabular-nums ${
                         isActive
-                          ? 'bg-black/20 dark:bg-black text-white dark:text-yellow-400'
+                          ? 'bg-black/75 dark:bg-black text-white dark:text-yellow-400'
                           : isCompleted
                           ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                           : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500'
@@ -848,9 +878,17 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                    Choose Letterhead Style
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                      Choose Letterhead Style
+                    </span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields.lh_template) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      title="Preview template PDF"
+                      onClick={() => void handlePreviewLetterheadPdf()}
+                    />
+                  </div>
                   <div className="flex flex-wrap items-center gap-1">
                     {['All', 'Corporate', 'Executive', 'Minimalist', 'Creative', 'Official'].map((cat) => (
                       <button
@@ -876,7 +914,10 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                       <button
                         key={tpl.id}
                         type="button"
-                        onClick={() => selectTemplate(tpl.id)}
+                        onClick={() => {
+                          markDirty('lh_template');
+                          selectTemplate(tpl.id);
+                        }}
                         className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                           active
                             ? 'border-[var(--pl-accent)] bg-[var(--pl-accent)]/10 shadow-xs'
@@ -910,14 +951,23 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                 {/* Colors, Paper & Logo Controls */}
                 <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div>
-                    <label className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 block mb-1">
-                      Primary Ink
-                    </label>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 block">
+                        Primary Ink
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_primary) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview color change"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <input
                         type="color"
                         value={config.primaryColor}
                         onChange={(e) => {
+                          markDirty('lh_primary');
                           setConfig((p) => ({ ...p, primaryColor: e.target.value }));
                           setResultPdf(null);
                         }}
@@ -930,14 +980,23 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 block mb-1">
-                      Accent Rule
-                    </label>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 block">
+                        Accent Rule
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_accent) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview accent color"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <input
                         type="color"
                         value={config.accentColor}
                         onChange={(e) => {
+                          markDirty('lh_accent');
                           setConfig((p) => ({ ...p, accentColor: e.target.value }));
                           setResultPdf(null);
                         }}
@@ -950,12 +1009,21 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 block mb-1">
-                      Paper Size
-                    </label>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 block">
+                        Paper Size
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_paper) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview paper format"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <select
                       value={config.paperSize}
                       onChange={(e) => {
+                        markDirty('lh_paper');
                         setConfig((p) => ({ ...p, paperSize: e.target.value as 'a4' | 'letter' }));
                         setResultPdf(null);
                       }}
@@ -967,15 +1035,24 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 block mb-1">
-                      Company Logo
-                    </label>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 block">
+                        Company Logo
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_logo) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview logo change"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <input
                       ref={logoInputRef}
                       type="file"
                       accept="image/*"
                       className="hidden"
                       onChange={(e) => {
+                        if (e.target.files?.[0]) markDirty('lh_logo');
                         handleUploadImage(e.target.files?.[0], 'logoUrl');
                         e.target.value = '';
                       }}
@@ -993,6 +1070,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            markDirty('lh_logo');
                             setConfig((p) => ({ ...p, logoUrl: undefined }));
                             setResultPdf(null);
                           }}
@@ -1008,31 +1086,49 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
 
                 {/* Watermark & Outer Frame Options */}
                 <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
-                  <label className="inline-flex items-center gap-2 cursor-pointer text-zinc-800 dark:text-zinc-200 font-semibold">
-                    <input
-                      type="checkbox"
-                      checked={config.showWatermark}
-                      onChange={(e) => {
-                        setConfig((p) => ({ ...p, showWatermark: e.target.checked }));
-                        setResultPdf(null);
-                      }}
-                      className="accent-[var(--pl-accent)]"
+                  <div className="inline-flex items-center gap-2">
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-zinc-800 dark:text-zinc-200 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={config.showWatermark}
+                        onChange={(e) => {
+                          markDirty('lh_watermark');
+                          setConfig((p) => ({ ...p, showWatermark: e.target.checked }));
+                          setResultPdf(null);
+                        }}
+                        className="accent-[var(--pl-accent)]"
+                      />
+                      <span>Subtle Center Watermark</span>
+                    </label>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields.lh_watermark) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      title="Preview watermark setting"
+                      onClick={() => void handlePreviewLetterheadPdf()}
                     />
-                    <span>Subtle Center Watermark</span>
-                  </label>
+                  </div>
 
-                  <label className="inline-flex items-center gap-2 cursor-pointer text-zinc-800 dark:text-zinc-200 font-semibold">
-                    <input
-                      type="checkbox"
-                      checked={config.showPageBorder}
-                      onChange={(e) => {
-                        setConfig((p) => ({ ...p, showPageBorder: e.target.checked }));
-                        setResultPdf(null);
-                      }}
-                      className="accent-[var(--pl-accent)]"
+                  <div className="inline-flex items-center gap-2">
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-zinc-800 dark:text-zinc-200 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={config.showPageBorder}
+                        onChange={(e) => {
+                          markDirty('lh_border');
+                          setConfig((p) => ({ ...p, showPageBorder: e.target.checked }));
+                          setResultPdf(null);
+                        }}
+                        className="accent-[var(--pl-accent)]"
+                      />
+                      <span>Outer Stationery Border</span>
+                    </label>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields.lh_border) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      title="Preview border setting"
+                      onClick={() => void handlePreviewLetterheadPdf()}
                     />
-                    <span>Outer Stationery Border</span>
-                  </label>
+                  </div>
                 </div>
               </div>
             )}
@@ -1053,13 +1149,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Company / Organization Name
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                        Company / Organization Name
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_companyName) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview company name"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={config.companyName}
                       onChange={(e) => {
+                        markDirty('lh_companyName');
                         setConfig((p) => ({ ...p, companyName: e.target.value }));
                         setResultPdf(null);
                       }}
@@ -1069,13 +1174,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Tagline / Department (Optional)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                        Tagline / Department (Optional)
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_tagline) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview tagline"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={config.tagline}
                       onChange={(e) => {
+                        markDirty('lh_tagline');
                         setConfig((p) => ({ ...p, tagline: e.target.value }));
                         setResultPdf(null);
                       }}
@@ -1085,13 +1199,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Phone / Contact Number
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                        Phone / Contact Number
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_phone) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview phone contact"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={config.phone}
                       onChange={(e) => {
+                        markDirty('lh_phone');
                         setConfig((p) => ({ ...p, phone: e.target.value }));
                         setResultPdf(null);
                       }}
@@ -1101,13 +1224,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Official Email Address
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                        Official Email Address
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_email) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview email contact"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <input
                       type="email"
                       value={config.email}
                       onChange={(e) => {
+                        markDirty('lh_email');
                         setConfig((p) => ({ ...p, email: e.target.value }));
                         setResultPdf(null);
                       }}
@@ -1117,13 +1249,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Website (Optional)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                        Website (Optional)
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_website) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview website"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={config.website}
                       onChange={(e) => {
+                        markDirty('lh_website');
                         setConfig((p) => ({ ...p, website: e.target.value }));
                         setResultPdf(null);
                       }}
@@ -1133,13 +1274,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Registration / NTN / Tax ID (Optional)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                        Registration / NTN / Tax ID (Optional)
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_registrationNo) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview registration code"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={config.registrationNo}
                       onChange={(e) => {
+                        markDirty('lh_registrationNo');
                         setConfig((p) => ({ ...p, registrationNo: e.target.value }));
                         setResultPdf(null);
                       }}
@@ -1149,13 +1299,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      Office Address (Footer Strip)
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                        Office Address (Footer Strip)
+                      </label>
+                      <FieldPreviewButton
+                        visible={Boolean(dirtyFields.lh_address) && Boolean(onPreviewDocument)}
+                        loading={isPreviewingField}
+                        title="Preview footer address"
+                        onClick={() => void handlePreviewLetterheadPdf()}
+                      />
+                    </div>
                     <input
                       type="text"
                       value={config.address}
                       onChange={(e) => {
+                        markDirty('lh_address');
                         setConfig((p) => ({ ...p, address: e.target.value }));
                         setResultPdf(null);
                       }}
@@ -1171,35 +1330,50 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
             {step === 3 && (
               <div className="space-y-3.5 text-xs">
                 {/* Clean Mode Switcher */}
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfig((p) => ({ ...p, includeSampleContent: false }));
-                      setResultPdf(null);
-                    }}
-                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                      !config.includeSampleContent
-                        ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] shadow-xs'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                    }`}
-                  >
-                    Blank Letterhead Pad
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfig((p) => ({ ...p, includeSampleContent: true }));
-                      setResultPdf(null);
-                    }}
-                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                      config.includeSampleContent
-                        ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] shadow-xs'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                    }`}
-                  >
-                    Compose Signed Letter
-                  </button>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                      Letterhead Content Mode
+                    </span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields.lh_mode) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      title="Preview letterhead mode"
+                      onClick={() => void handlePreviewLetterheadPdf()}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markDirty('lh_mode');
+                        setConfig((p) => ({ ...p, includeSampleContent: false }));
+                        setResultPdf(null);
+                      }}
+                      className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        !config.includeSampleContent
+                          ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] shadow-xs'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                      }`}
+                    >
+                      Blank Letterhead Pad
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markDirty('lh_mode');
+                        setConfig((p) => ({ ...p, includeSampleContent: true }));
+                        setResultPdf(null);
+                      }}
+                      className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        config.includeSampleContent
+                          ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] shadow-xs'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                      }`}
+                    >
+                      Compose Signed Letter
+                    </button>
+                  </div>
                 </div>
 
                 {!config.includeSampleContent ? (
@@ -1216,13 +1390,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                   <div className="space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                          Reference Number (Optional)
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                            Reference Number (Optional)
+                          </label>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.lh_refNumber) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview reference number"
+                            onClick={() => void handlePreviewLetterheadPdf()}
+                          />
+                        </div>
                         <input
                           type="text"
                           value={config.refNumber}
                           onChange={(e) => {
+                            markDirty('lh_refNumber');
                             setConfig((p) => ({ ...p, refNumber: e.target.value }));
                             setResultPdf(null);
                           }}
@@ -1231,13 +1414,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                          Letter Date
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                            Letter Date
+                          </label>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.lh_dateText) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview letter date"
+                            onClick={() => void handlePreviewLetterheadPdf()}
+                          />
+                        </div>
                         <input
                           type="text"
                           value={config.dateText}
                           onChange={(e) => {
+                            markDirty('lh_dateText');
                             setConfig((p) => ({ ...p, dateText: e.target.value }));
                             setResultPdf(null);
                           }}
@@ -1248,13 +1440,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                          Recipient Block
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                            Recipient Block
+                          </label>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.lh_recipientBlock) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview recipient block"
+                            onClick={() => void handlePreviewLetterheadPdf()}
+                          />
+                        </div>
                         <textarea
                           rows={2}
                           value={config.recipientBlock}
                           onChange={(e) => {
+                            markDirty('lh_recipientBlock');
                             setConfig((p) => ({ ...p, recipientBlock: e.target.value }));
                             setResultPdf(null);
                           }}
@@ -1263,13 +1464,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                          Subject Line
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                            Subject Line
+                          </label>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.lh_subjectLine) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview subject line"
+                            onClick={() => void handlePreviewLetterheadPdf()}
+                          />
+                        </div>
                         <textarea
                           rows={2}
                           value={config.subjectLine}
                           onChange={(e) => {
+                            markDirty('lh_subjectLine');
                             setConfig((p) => ({ ...p, subjectLine: e.target.value }));
                             setResultPdf(null);
                           }}
@@ -1280,13 +1490,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                        Letter Body
-                      </label>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                          Letter Body
+                        </label>
+                        <FieldPreviewButton
+                          visible={Boolean(dirtyFields.lh_bodyText) && Boolean(onPreviewDocument)}
+                          loading={isPreviewingField}
+                          title="Preview letter body"
+                          onClick={() => void handlePreviewLetterheadPdf()}
+                        />
+                      </div>
                       <textarea
                         rows={4}
                         value={config.bodyText}
                         onChange={(e) => {
+                          markDirty('lh_bodyText');
                           setConfig((p) => ({ ...p, bodyText: e.target.value }));
                           setResultPdf(null);
                         }}
@@ -1297,13 +1516,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end pt-1">
                       <div>
-                        <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                          Signatory Name
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                            Signatory Name
+                          </label>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.lh_signerName) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview signatory name"
+                            onClick={() => void handlePreviewLetterheadPdf()}
+                          />
+                        </div>
                         <input
                           type="text"
                           value={config.signerName}
                           onChange={(e) => {
+                            markDirty('lh_signerName');
                             setConfig((p) => ({ ...p, signerName: e.target.value }));
                             setResultPdf(null);
                           }}
@@ -1312,13 +1540,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                          Title / Designation
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                            Title / Designation
+                          </label>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.lh_signerTitle) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview designation"
+                            onClick={() => void handlePreviewLetterheadPdf()}
+                          />
+                        </div>
                         <input
                           type="text"
                           value={config.signerTitle}
                           onChange={(e) => {
+                            markDirty('lh_signerTitle');
                             setConfig((p) => ({ ...p, signerTitle: e.target.value }));
                             setResultPdf(null);
                           }}
@@ -1333,10 +1570,22 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                           accept="image/*"
                           className="hidden"
                           onChange={(e) => {
+                            if (e.target.files?.[0]) markDirty('lh_signatureUrl');
                             handleUploadImage(e.target.files?.[0], 'signatureUrl');
                             e.target.value = '';
                           }}
                         />
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                            Signature
+                          </span>
+                          <FieldPreviewButton
+                            visible={Boolean(dirtyFields.lh_signatureUrl) && Boolean(onPreviewDocument)}
+                            loading={isPreviewingField}
+                            title="Preview signature"
+                            onClick={() => void handlePreviewLetterheadPdf()}
+                          />
+                        </div>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
@@ -1350,6 +1599,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                             <button
                               type="button"
                               onClick={() => {
+                                markDirty('lh_signatureUrl');
                                 setConfig((p) => ({ ...p, signatureUrl: undefined }));
                                 setResultPdf(null);
                               }}
@@ -1367,6 +1617,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          markDirty('lh_signatureUrl');
                           setConfig((p) => ({
                             ...p,
                             signatureUrl: userProfile.signatureUrl,

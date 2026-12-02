@@ -8,6 +8,7 @@ import {
   FileImage,
   FileSpreadsheet,
   FileText,
+  Film,
   Layout,
   Sparkles,
   X,
@@ -44,24 +45,47 @@ function formatFileSize(bytes?: number): string {
 function getFileVisualMeta(fileName: string) {
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.zip')) {
-    return { ext: 'ZIP', Icon: FileArchive, badgeTone: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-400/40' };
+    return {
+      ext: 'ZIP',
+      Icon: FileArchive,
+      badgeTone:
+        'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border-indigo-400/35',
+    };
+  }
+  if (/\.(mp4|webm|mov|m4v)$/i.test(lower)) {
+    return {
+      ext: lower.split('.').pop()?.toUpperCase() || 'MP4',
+      Icon: Film,
+      badgeTone:
+        'bg-violet-500/12 text-violet-700 dark:text-violet-300 border-violet-400/35',
+    };
   }
   if (/\.(png|jpe?g|webp|bmp|ico|gif)$/i.test(lower)) {
-    return { ext: lower.split('.').pop()?.toUpperCase() || 'IMG', Icon: FileImage, badgeTone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-400/40' };
+    return {
+      ext: lower.split('.').pop()?.toUpperCase() || 'IMG',
+      Icon: FileImage,
+      badgeTone: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-400/35',
+    };
   }
   if (/\.(xlsx|xls|csv)$/i.test(lower)) {
-    return { ext: lower.split('.').pop()?.toUpperCase() || 'XLSX', Icon: FileSpreadsheet, badgeTone: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/40' };
+    return {
+      ext: lower.split('.').pop()?.toUpperCase() || 'XLSX',
+      Icon: FileSpreadsheet,
+      badgeTone:
+        'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-400/35',
+    };
   }
   return {
     ext: lower.split('.').pop()?.toUpperCase() || 'PDF',
     Icon: FileText,
-    badgeTone: 'bg-blue-500/15 text-blue-700 dark:text-yellow-300 border-blue-400/40 dark:border-yellow-400/40',
+    badgeTone:
+      'bg-blue-500/12 text-blue-700 dark:text-yellow-300 border-blue-400/35 dark:border-yellow-400/35',
   };
 }
 
 /**
- * Creative center-screen popup featuring PaperLink's 3D companion robot presenting
- * processed files immediately after the 3-4s typewriter animation completes.
+ * Clean center-screen save & preview popup featuring PaperLink's companion robot.
+ * Never downloads files prematurely — files save strictly when the user clicks Download.
  */
 export const RobotDownloadPopup: React.FC<RobotDownloadPopupProps> = ({
   payload,
@@ -75,7 +99,7 @@ export const RobotDownloadPopup: React.FC<RobotDownloadPopupProps> = ({
 
   useEffect(() => {
     setHasDownloaded(false);
-  }, [payload?.fileName, payload?.fileSizeBytes]);
+  }, [payload?.fileName, payload?.fileSizeBytes, payload?.blob]);
 
   useEffect(() => {
     if (!payload || isPreviewOpen) return;
@@ -103,7 +127,9 @@ export const RobotDownloadPopup: React.FC<RobotDownloadPopupProps> = ({
 
   const isPdf = payload ? /\.pdf$/i.test(payload.fileName) : false;
   const isPreviewable = payload
-    ? /\.(pdf|png|jpe?g|webp|bmp|gif)$/i.test(payload.fileName)
+    ? /\.(pdf|png|jpe?g|webp|bmp|gif|docx|doc|txt|md|csv|json|zip|mp4|webm|mov|m4v)$/i.test(
+        payload.fileName
+      )
     : false;
   const meta = getFileVisualMeta(payload?.fileName || 'document.pdf');
   const FileIcon = meta.Icon;
@@ -124,86 +150,83 @@ export const RobotDownloadPopup: React.FC<RobotDownloadPopupProps> = ({
           }}
         >
           <motion.div
-            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 18 }}
+            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 16 }}
             animate={prefersReduced ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 12 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-            className="relative w-full max-w-md rounded-[26px] border border-slate-200/95 dark:border-zinc-700/90 bg-white/95 dark:bg-[var(--pl-surface)]/95 backdrop-blur-2xl shadow-[0_28px_72px_-12px_rgba(15,23,42,0.38),0_0_32px_-8px_rgba(var(--pl-accent-rgb),0.28)] overflow-visible"
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 10 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 26 }}
+            className="relative w-full max-w-[430px] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface)] shadow-2xl overflow-hidden"
           >
-            {/* Close Button */}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close download popup"
-              className="absolute top-3.5 right-3.5 z-20 w-8 h-8 rounded-full border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            {/* Top Creative Robot Stage */}
-            <div className="relative pt-5 pb-3 px-6 flex flex-col items-center text-center border-b border-slate-200/80 dark:border-zinc-800 bg-[radial-gradient(ellipse_85%_70%_at_50%_0%,rgba(var(--pl-accent-rgb),0.12),transparent_72%)] rounded-t-[26px]">
-              {/* Speech Bubble */}
-              <motion.div
-                initial={prefersReduced ? undefined : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 dark:bg-yellow-400 text-white dark:text-zinc-950 text-[11px] font-bold shadow-md"
+            {/* Header Zone */}
+            <div className="relative px-6 pt-5 pb-4 border-b border-slate-200/80 dark:border-zinc-800 bg-slate-50/75 dark:bg-zinc-950/60 flex flex-col items-center text-center">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close download popup"
+                className="absolute top-3.5 right-3.5 z-20 w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
               >
+                <X className="w-4 h-4" />
+              </button>
+
+              {/* Clean unboxed typographic kicker (no floating pill) */}
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-blue-700 dark:text-yellow-400 mb-1">
                 {hasDownloaded ? (
                   <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 dark:text-emerald-700 shrink-0" />
-                    <span>Saved to your device!</span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span className="text-emerald-700 dark:text-emerald-400">Saved to Device</span>
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-3.5 h-3.5 text-sky-300 dark:text-zinc-900 shrink-0" />
-                    <span>All done! Grab your file below</span>
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>Ready to Download</span>
                   </>
                 )}
-              </motion.div>
+              </div>
 
-              {/* Animated 3D Robot Presenting the File */}
+              {/* Companion Robot */}
               <motion.div
                 animate={
                   prefersReduced
                     ? undefined
                     : hasDownloaded
-                    ? { y: [0, -6, 0], rotate: [0, -3, 3, 0] }
-                    : { y: [0, -4, 0] }
+                    ? { y: [0, -5, 0] }
+                    : { y: [0, -3, 0] }
                 }
-                transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                className="relative z-10"
+                transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                className="my-0.5"
               >
                 <MiniAiRobot
                   variant="hero"
                   expressionOverride={hasDownloaded ? 'happy' : 'thumbs-up'}
-                  sizeClassName="w-24 h-24 overflow-visible drop-shadow-[0_12px_20px_rgba(15,23,42,0.22)]"
+                  sizeClassName="w-20 h-20 overflow-visible"
                 />
               </motion.div>
 
               <h3
                 id="robot-download-popup-title"
-                className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight mt-1"
+                className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5 text-balance"
               >
-                {payload.headline || 'Your File Is Ready!'}
+                {payload.headline || 'Your File Is Ready'}
               </h3>
               {payload.subtext && (
-                <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5 max-w-sm">
+                <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1 max-w-xs leading-relaxed">
                   {payload.subtext}
                 </p>
               )}
             </div>
 
-            {/* File Card & Direct One-Click Download CTA */}
-            <div className="p-5 space-y-4">
-              <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/90 dark:bg-zinc-950/80 flex items-center gap-3">
-                <div className={`w-11 h-11 rounded-xl border flex flex-col items-center justify-center shrink-0 ${meta.badgeTone}`}>
+            {/* File Metadata & Explicit Download Action */}
+            <div className="p-5 space-y-4 bg-white dark:bg-[var(--pl-surface)]">
+              <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/75 dark:bg-zinc-950/75 flex items-center gap-3">
+                <div
+                  className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${meta.badgeTone}`}
+                >
                   <FileIcon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                     {payload.fileName}
                   </p>
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                  <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
                     <span>{meta.ext}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatFileSize(payload.fileSizeBytes ?? payload.blob.size)}</span>
@@ -217,11 +240,18 @@ export const RobotDownloadPopup: React.FC<RobotDownloadPopupProps> = ({
                 </div>
               </div>
 
+              {hasDownloaded && (
+                <div className="px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/35 flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Saved to your downloads folder.</span>
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 <LiquidCrystalButton
                   variant="primary"
                   onClick={handleDownloadNow}
-                  className="w-full py-3.5 px-5 rounded-xl text-sm font-extrabold"
+                  className="w-full py-3 px-5 rounded-xl text-sm font-extrabold whitespace-nowrap"
                 >
                   {hasDownloaded ? (
                     <>
@@ -240,12 +270,10 @@ export const RobotDownloadPopup: React.FC<RobotDownloadPopupProps> = ({
                   {isPreviewable && onPreview && (
                     <button
                       type="button"
-                      onClick={() => {
-                        onPreview(payload);
-                      }}
-                      className="flex-1 min-w-[110px] py-2 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-blue-500 dark:hover:border-yellow-400 text-xs font-bold text-slate-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      onClick={() => onPreview(payload)}
+                      className="flex-1 min-w-[100px] py-2 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-blue-500 dark:hover:border-yellow-400 text-xs font-bold text-slate-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                     >
-                      <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-yellow-400" />
+                      <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-yellow-400 shrink-0" />
                       <span>Preview</span>
                     </button>
                   )}
@@ -257,9 +285,9 @@ export const RobotDownloadPopup: React.FC<RobotDownloadPopupProps> = ({
                         onSendToCoverStudio(payload);
                         onClose();
                       }}
-                      className="flex-1 min-w-[140px] py-2 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-blue-500 dark:hover:border-yellow-400 text-xs font-bold text-slate-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      className="flex-1 min-w-[130px] py-2 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-blue-500 dark:hover:border-yellow-400 text-xs font-bold text-slate-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                     >
-                      <Layout className="w-3.5 h-3.5 text-blue-600 dark:text-yellow-400" />
+                      <Layout className="w-3.5 h-3.5 text-blue-600 dark:text-yellow-400 shrink-0" />
                       <span>Add Cover Page</span>
                     </button>
                   )}
@@ -267,7 +295,7 @@ export const RobotDownloadPopup: React.FC<RobotDownloadPopupProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="py-2 px-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-900 text-xs font-semibold text-slate-600 dark:text-zinc-400 cursor-pointer transition-colors"
+                    className="py-2 px-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-900 text-xs font-semibold text-slate-600 dark:text-zinc-300 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                   >
                     Done
                   </button>

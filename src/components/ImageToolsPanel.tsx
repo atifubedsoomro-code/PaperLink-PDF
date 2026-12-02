@@ -66,6 +66,7 @@ import { ImageRoutineTools } from './ImageRoutineTools';
 import { PhotoBatchStudio } from './PhotoBatchStudio';
 import { VideoStudioTools, VideoSubTool } from './VideoStudioTools';
 import { PreviewTarget } from './DocumentPreviewModal';
+import { FieldPreviewButton } from './FieldPreviewButton';
 
 export type ImageToolTab =
   | 'quality-enhance'
@@ -183,13 +184,18 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
   onPreviewDocument,
 }) => {
   const [isWorking, setIsWorking] = useState(false);
+  const [isPreviewingField, setIsPreviewingField] = useState(false);
   const [progress, setProgress] = useState<{ percent: number; status: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
 
   const resetFeedback = () => {
     setErrorMsg(null);
     setProgress(null);
   };
+
+  const markDirty = (key: string) =>
+    setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   // =========================================================
   // 1. SINGLE BACKGROUND REMOVER
@@ -919,6 +925,210 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
     }
   };
 
+  // Preview helpers (generate/open live output without auto-download)
+  const renderPreviewBtn = (
+    key: string,
+    onPreview: () => void | Promise<void>,
+    title = 'Preview updated image'
+  ) => (
+    <FieldPreviewButton
+      visible={Boolean(dirtyFields[key]) && Boolean(onPreviewDocument)}
+      loading={isPreviewingField}
+      title={title}
+      onClick={() => void onPreview()}
+    />
+  );
+
+  const runPreviewAction = async (fn: () => Promise<void>) => {
+    if (!onPreviewDocument || isPreviewingField) return;
+    setErrorMsg(null);
+    setIsPreviewingField(true);
+    try {
+      await fn();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Preview generation failed.');
+    } finally {
+      setIsPreviewingField(false);
+    }
+  };
+
+  const handlePreviewBgRemove = () =>
+    runPreviewAction(async () => {
+      if (!bgFile) {
+        setErrorMsg('Upload an image first to preview your changes.');
+        return;
+      }
+      const res = await removeImageBackground(bgFile, {
+        engine: bgEngine,
+        targetColorHex: bgUseCustomKey ? bgKeyHex : undefined,
+        tolerance: bgTolerance,
+        feather: bgFeather,
+        despill: bgDespill,
+        fillMode: bgFillMode,
+        fillColor: bgFillColor,
+        fillGradientEnd: bgFillGradEnd,
+        dropShadow: bgDropShadow,
+        outputFormat: bgOutFmt,
+      });
+      setBgResult(res);
+      onPreviewDocument?.({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.width}×${res.height}px · ${formatBytes(res.sizeBytes)}`,
+      });
+    });
+
+  const handlePreviewBulkBg = () =>
+    runPreviewAction(async () => {
+      if (bulkItems.length === 0) {
+        setErrorMsg('Add at least one image to preview.');
+        return;
+      }
+      const target = bulkItems[0];
+      const res = await removeImageBackground(target.file, {
+        engine: bulkEngine,
+        tolerance: bulkTolerance,
+        feather: bulkFeather,
+        despill: true,
+        fillMode: bulkFillMode,
+        fillColor: bulkFillColor,
+        outputFormat: bulkOutFmt,
+      });
+      onPreviewDocument?.({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `Sample 1 of ${bulkItems.length} · ${res.width}×${res.height}px`,
+      });
+    });
+
+  const handlePreviewEnhanceQuality = () =>
+    runPreviewAction(async () => {
+      if (!enhFile) {
+        setErrorMsg('Upload an image first to preview your changes.');
+        return;
+      }
+      const res = await enhanceImageQuality(enhFile, {
+        mode: enhMode,
+        scale: enhScale,
+        sharpness: enhSharpness,
+        clarity: enhClarity,
+        denoise: enhDenoise,
+        format: enhFormat,
+        quality: 0.94,
+      });
+      setEnhResult(res);
+      onPreviewDocument?.({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.width}×${res.height}px · ${formatBytes(res.sizeBytes)}`,
+      });
+    });
+
+  const handlePreviewResize = () =>
+    runPreviewAction(async () => {
+      if (resizeFiles.length === 0) {
+        setErrorMsg('Upload an image first to preview your changes.');
+        return;
+      }
+      const res = await resizeImageFile(resizeFiles[0], {
+        width: resizeW,
+        height: resizeH,
+        fit: resizeFit,
+        format: resizeFormat,
+        quality: resizeQuality,
+        padColor: resizePadColor,
+      });
+      onPreviewDocument?.({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.width}×${res.height}px · ${formatBytes(res.sizeBytes)}`,
+      });
+    });
+
+  const handlePreviewConvert = () =>
+    runPreviewAction(async () => {
+      if (convertFiles.length === 0) {
+        setErrorMsg('Upload an image first to preview your changes.');
+        return;
+      }
+      const res = await convertImageFormat(convertFiles[0], {
+        targetFormat: convertFormat,
+        quality: convertQuality,
+        backgroundColor: convertMatte,
+      });
+      onPreviewDocument?.({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.width}×${res.height}px · ${formatBytes(res.sizeBytes)}`,
+      });
+    });
+
+  const handlePreviewCrop = () =>
+    runPreviewAction(async () => {
+      if (!cropFile) {
+        setErrorMsg('Upload an image first to preview your changes.');
+        return;
+      }
+      const res = await cropRotateFlipImage(cropFile, {
+        cropX,
+        cropY,
+        cropW,
+        cropH,
+        rotateDeg: cropRotate,
+        flipH: cropFlipH,
+        flipV: cropFlipV,
+        format: cropFmt,
+        quality: 0.94,
+      });
+      setCropResult(res);
+      onPreviewDocument?.({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.width}×${res.height}px · ${formatBytes(res.sizeBytes)}`,
+      });
+    });
+
+  const handlePreviewCompress = () =>
+    runPreviewAction(async () => {
+      if (compFiles.length === 0) {
+        setErrorMsg('Upload an image first to preview your changes.');
+        return;
+      }
+      const res = await compressImageFile(compFiles[0], {
+        format: compFormat,
+        quality: compQuality,
+        maxWidth: compMaxWidth,
+      });
+      onPreviewDocument?.({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${formatBytes(res.originalSizeBytes)} → ${formatBytes(res.sizeBytes)}`,
+      });
+    });
+
+  const handlePreviewFilters = () =>
+    runPreviewAction(async () => {
+      if (!filterFile) {
+        setErrorMsg('Upload an image first to preview your changes.');
+        return;
+      }
+      const res = await applyImageFilters(filterFile, filters, filterFormat, 0.94);
+      setFilterResult(res);
+      onPreviewDocument?.({
+        title: res.fileName,
+        fileName: res.fileName,
+        blob: res.blob,
+        subtitle: `${res.width}×${res.height}px · ${formatBytes(res.sizeBytes)}`,
+      });
+    });
+
   // Cross-tool handoff helper (keeps designers flowing smoothly!)
   const sendFileToImageTool = (
     file: File,
@@ -1128,6 +1338,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             activeTool={activeTool as VideoSubTool}
             onToolChange={(t) => onToolChange(t)}
             onTaskComplete={onTaskComplete}
+            onPreviewDocument={onPreviewDocument}
           />
         )}
 
@@ -1203,9 +1414,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
 
             {/* Cutout Engine Selector */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                Cutout Engine
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  Cutout Engine
+                </label>
+                {renderPreviewBtn('bgEngine', handlePreviewBgRemove)}
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 {([
                   { id: 'ai', title: 'AI Subject', desc: 'People & objects' },
@@ -1215,7 +1429,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   <button
                     key={eng.id}
                     type="button"
-                    onClick={() => setBgEngine(eng.id)}
+                    onClick={() => {
+                      markDirty('bgEngine');
+                      setBgEngine(eng.id);
+                    }}
                     className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                       bgEngine === eng.id
                         ? 'border-yellow-400 bg-yellow-400/10'
@@ -1238,6 +1455,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                       type="color"
                       value={bgKeyHex}
                       onChange={(e) => {
+                        markDirty('bgKeyColor');
                         setBgKeyHex(e.target.value.toUpperCase());
                         setBgUseCustomKey(true);
                       }}
@@ -1249,7 +1467,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                       </p>
                       <button
                         type="button"
-                        onClick={() => setBgUseCustomKey((v) => !v)}
+                        onClick={() => {
+                          markDirty('bgKeyColor');
+                          setBgUseCustomKey((v) => !v);
+                        }}
                         className="text-[10px] text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
                       >
                         {bgUseCustomKey ? 'Switch to corner auto-detect' : 'Use custom target color'}
@@ -1257,69 +1478,87 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     </div>
                   </div>
 
-                  {bgOrigUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setEyedropperActive((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
-                        eyedropperActive
-                          ? 'bg-yellow-400 text-black border-yellow-400'
-                          : 'border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-yellow-400'
-                      }`}
-                    >
-                      <Pipette className="w-3.5 h-3.5" />
-                      <span>{eyedropperActive ? 'Click image...' : 'Eyedropper'}</span>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {renderPreviewBtn('bgKeyColor', handlePreviewBgRemove)}
+                    {bgOrigUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setEyedropperActive((v) => !v)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+                          eyedropperActive
+                            ? 'bg-yellow-400 text-black border-yellow-400'
+                            : 'border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-yellow-400'
+                        }`}
+                      >
+                        <Pipette className="w-3.5 h-3.5" />
+                        <span>{eyedropperActive ? 'Click image...' : 'Eyedropper'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                    <span>Color Tolerance</span>
-                    <span className="font-mono tabular-nums">{bgTolerance}%</span>
+                  <div className="flex justify-between items-center gap-2 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    <span>Color Tolerance ({bgTolerance}%)</span>
+                    {renderPreviewBtn('bgTolerance', handlePreviewBgRemove)}
                   </div>
                   <input
                     type="range"
                     min={4}
                     max={85}
                     value={bgTolerance}
-                    onChange={(e) => setBgTolerance(parseInt(e.target.value, 10))}
+                    onChange={(e) => {
+                      markDirty('bgTolerance');
+                      setBgTolerance(parseInt(e.target.value, 10));
+                    }}
                     className="w-full accent-yellow-400 cursor-pointer"
                   />
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                    <span>Edge Feather</span>
-                    <span className="font-mono tabular-nums">{bgFeather}px</span>
+                  <div className="flex justify-between items-center gap-2 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    <span>Edge Feather ({bgFeather}px)</span>
+                    {renderPreviewBtn('bgFeather', handlePreviewBgRemove)}
                   </div>
                   <input
                     type="range"
                     min={0}
                     max={8}
                     value={bgFeather}
-                    onChange={(e) => setBgFeather(parseInt(e.target.value, 10))}
+                    onChange={(e) => {
+                      markDirty('bgFeather');
+                      setBgFeather(parseInt(e.target.value, 10));
+                    }}
                     className="w-full accent-yellow-400 cursor-pointer"
                   />
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={bgDespill}
-                    onChange={(e) => setBgDespill(e.target.checked)}
-                    className="accent-yellow-400"
-                  />
-                  <span>Decontaminate edge fringe halo</span>
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={bgDespill}
+                      onChange={(e) => {
+                        markDirty('bgDespill');
+                        setBgDespill(e.target.checked);
+                      }}
+                      className="accent-yellow-400"
+                    />
+                    <span>Decontaminate edge fringe halo</span>
+                  </label>
+                  {renderPreviewBtn('bgDespill', handlePreviewBgRemove)}
+                </div>
               </div>
             )}
 
             {/* Replacement Fill & Export Options */}
             <div className="space-y-3">
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                New Backdrop &amp; Finish
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  New Backdrop &amp; Finish
+                </label>
+                {renderPreviewBtn('bgFillMode', handlePreviewBgRemove)}
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 {([
                   { id: 'transparent', label: 'Transparent' },
@@ -1329,7 +1568,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   <button
                     key={fm.id}
                     type="button"
-                    onClick={() => setBgFillMode(fm.id)}
+                    onClick={() => {
+                      markDirty('bgFillMode');
+                      setBgFillMode(fm.id);
+                    }}
                     className={`py-2 px-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                       bgFillMode === fm.id
                         ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
@@ -1342,56 +1584,77 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               </div>
 
               {bgFillMode !== 'transparent' && (
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-                    <span>{bgFillMode === 'gradient' ? 'Start:' : 'Fill:'}</span>
-                    <input
-                      type="color"
-                      value={bgFillColor}
-                      onChange={(e) => setBgFillColor(e.target.value)}
-                      className="w-8 h-7 rounded cursor-pointer"
-                    />
-                  </label>
-                  {bgFillMode === 'gradient' && (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
                     <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-                      <span>End:</span>
+                      <span>{bgFillMode === 'gradient' ? 'Start:' : 'Fill:'}</span>
                       <input
                         type="color"
-                        value={bgFillGradEnd}
-                        onChange={(e) => setBgFillGradEnd(e.target.value)}
+                        value={bgFillColor}
+                        onChange={(e) => {
+                          markDirty('bgFillColor');
+                          setBgFillColor(e.target.value);
+                        }}
                         className="w-8 h-7 rounded cursor-pointer"
                       />
                     </label>
-                  )}
+                    {bgFillMode === 'gradient' && (
+                      <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                        <span>End:</span>
+                        <input
+                          type="color"
+                          value={bgFillGradEnd}
+                          onChange={(e) => {
+                            markDirty('bgFillColor');
+                            setBgFillGradEnd(e.target.value);
+                          }}
+                          className="w-8 h-7 rounded cursor-pointer"
+                        />
+                      </label>
+                    )}
+                  </div>
+                  {renderPreviewBtn('bgFillColor', handlePreviewBgRemove)}
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={bgDropShadow}
-                    onChange={(e) => setBgDropShadow(e.target.checked)}
-                    className="accent-yellow-400"
-                  />
-                  <span>Add soft subject shadow</span>
-                </label>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={bgDropShadow}
+                      onChange={(e) => {
+                        markDirty('bgDropShadow');
+                        setBgDropShadow(e.target.checked);
+                      }}
+                      className="accent-yellow-400"
+                    />
+                    <span>Add soft subject shadow</span>
+                  </label>
+                  {renderPreviewBtn('bgDropShadow', handlePreviewBgRemove)}
+                </div>
 
-                <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-950 p-1 rounded-lg border border-zinc-200 dark:border-zinc-800">
-                  {(['png', 'webp'] as const).map((fmt) => (
-                    <button
-                      key={fmt}
-                      type="button"
-                      onClick={() => setBgOutFmt(fmt)}
-                      className={`px-2.5 py-1 rounded text-[11px] font-bold uppercase cursor-pointer ${
-                        bgOutFmt === fmt
-                          ? 'bg-yellow-400 text-black'
-                          : 'text-zinc-500 dark:text-zinc-400'
-                      }`}
-                    >
-                      {fmt}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-1.5">
+                  {renderPreviewBtn('bgOutFmt', handlePreviewBgRemove)}
+                  <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-950 p-1 rounded-lg border border-zinc-200 dark:border-zinc-800">
+                    {(['png', 'webp'] as const).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => {
+                          markDirty('bgOutFmt');
+                          setBgOutFmt(fmt);
+                        }}
+                        className={`px-2.5 py-1 rounded text-[11px] font-bold uppercase cursor-pointer ${
+                          bgOutFmt === fmt
+                            ? 'bg-yellow-400 text-black'
+                            : 'text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1629,9 +1892,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             </button>
 
             <div className="space-y-3">
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                Batch Cutout Engine
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  Batch Cutout Engine
+                </label>
+                {renderPreviewBtn('bulkEngine', handlePreviewBulkBg)}
+              </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {([
                   { id: 'ai', label: 'AI Auto' },
@@ -1641,7 +1907,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   <button
                     key={eng.id}
                     type="button"
-                    onClick={() => setBulkEngine(eng.id)}
+                    onClick={() => {
+                      markDirty('bulkEngine');
+                      setBulkEngine(eng.id);
+                    }}
                     className={`py-2 px-2 rounded-lg border text-xs font-semibold cursor-pointer ${
                       bulkEngine === eng.id
                         ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
@@ -1657,30 +1926,36 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             {bulkEngine !== 'ai' && (
               <div className="space-y-2.5 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
                 <div>
-                  <div className="flex justify-between text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
-                    <span>Tolerance</span>
-                    <span className="font-mono tabular-nums">{bulkTolerance}%</span>
+                  <div className="flex justify-between items-center gap-2 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    <span>Tolerance ({bulkTolerance}%)</span>
+                    {renderPreviewBtn('bulkTolerance', handlePreviewBulkBg)}
                   </div>
                   <input
                     type="range"
                     min={5}
                     max={80}
                     value={bulkTolerance}
-                    onChange={(e) => setBulkTolerance(parseInt(e.target.value, 10))}
+                    onChange={(e) => {
+                      markDirty('bulkTolerance');
+                      setBulkTolerance(parseInt(e.target.value, 10));
+                    }}
                     className="w-full accent-yellow-400 cursor-pointer"
                   />
                 </div>
                 <div>
-                  <div className="flex justify-between text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
-                    <span>Feather</span>
-                    <span className="font-mono tabular-nums">{bulkFeather}px</span>
+                  <div className="flex justify-between items-center gap-2 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    <span>Feather ({bulkFeather}px)</span>
+                    {renderPreviewBtn('bulkFeather', handlePreviewBulkBg)}
                   </div>
                   <input
                     type="range"
                     min={0}
                     max={6}
                     value={bulkFeather}
-                    onChange={(e) => setBulkFeather(parseInt(e.target.value, 10))}
+                    onChange={(e) => {
+                      markDirty('bulkFeather');
+                      setBulkFeather(parseInt(e.target.value, 10));
+                    }}
                     className="w-full accent-yellow-400 cursor-pointer"
                   />
                 </div>
@@ -1688,13 +1963,19 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             )}
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                Backdrop Fill &amp; Output Format
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  Backdrop Fill &amp; Output Format
+                </label>
+                {renderPreviewBtn('bulkFill', handlePreviewBulkBg)}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setBulkFillMode('transparent')}
+                  onClick={() => {
+                    markDirty('bulkFill');
+                    setBulkFillMode('transparent');
+                  }}
                   className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
                     bulkFillMode === 'transparent'
                       ? 'border-yellow-400 bg-yellow-400/15 text-amber-800 dark:text-yellow-300'
@@ -1706,7 +1987,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
                   <button
                     type="button"
-                    onClick={() => setBulkFillMode('solid')}
+                    onClick={() => {
+                      markDirty('bulkFill');
+                      setBulkFillMode('solid');
+                    }}
                     className={`text-xs font-semibold cursor-pointer ${
                       bulkFillMode === 'solid'
                         ? 'text-amber-700 dark:text-yellow-400 font-bold'
@@ -1719,6 +2003,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     type="color"
                     value={bulkFillColor}
                     onChange={(e) => {
+                      markDirty('bulkFill');
                       setBulkFillColor(e.target.value);
                       setBulkFillMode('solid');
                     }}
@@ -1732,7 +2017,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   <button
                     key={fmt}
                     type="button"
-                    onClick={() => setBulkOutFmt(fmt)}
+                    onClick={() => {
+                      markDirty('bulkOutFmt');
+                      setBulkOutFmt(fmt);
+                    }}
                     className={`flex-1 py-1.5 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                       bulkOutFmt === fmt
                         ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -1742,6 +2030,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     {fmt}
                   </button>
                 ))}
+                {renderPreviewBtn('bulkOutFmt', handlePreviewBulkBg)}
               </div>
             </div>
 
@@ -1943,9 +2232,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
 
             {/* Graphic Design Presets */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                Quick Designer Canvas Presets
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  Quick Designer Canvas Presets
+                </label>
+                {renderPreviewBtn('resizePreset', handlePreviewResize)}
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {[
                   { label: 'IG Square', w: 1080, h: 1080 },
@@ -1959,6 +2251,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     key={preset.label}
                     type="button"
                     onClick={() => {
+                      markDirty('resizePreset');
                       setLockAspect(false);
                       setResizeW(preset.w);
                       setResizeH(preset.h);
@@ -1979,22 +2272,31 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             {/* Width / Height Inputs + Lock */}
             <div className="grid grid-cols-11 gap-2 items-end">
               <div className="col-span-5">
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Width (px)
-                </label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Width (px)
+                  </label>
+                  {renderPreviewBtn('resizeW', handlePreviewResize)}
+                </div>
                 <input
                   type="number"
                   min={1}
                   max={10000}
                   value={resizeW}
-                  onChange={(e) => handleWidthChange(parseInt(e.target.value, 10) || 1)}
+                  onChange={(e) => {
+                    markDirty('resizeW');
+                    handleWidthChange(parseInt(e.target.value, 10) || 1);
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-mono text-zinc-900 dark:text-white tabular-nums"
                 />
               </div>
               <div className="col-span-1 flex justify-center pb-1">
                 <button
                   type="button"
-                  onClick={() => setLockAspect((v) => !v)}
+                  onClick={() => {
+                    markDirty('resizeLock');
+                    setLockAspect((v) => !v);
+                  }}
                   title={lockAspect ? 'Aspect ratio locked' : 'Aspect ratio unlocked'}
                   className={`p-2 rounded-lg border cursor-pointer ${
                     lockAspect
@@ -2006,47 +2308,63 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 </button>
               </div>
               <div className="col-span-5">
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Height (px)
-                </label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Height (px)
+                  </label>
+                  {renderPreviewBtn('resizeH', handlePreviewResize)}
+                </div>
                 <input
                   type="number"
                   min={1}
                   max={10000}
                   value={resizeH}
-                  onChange={(e) => handleHeightChange(parseInt(e.target.value, 10) || 1)}
+                  onChange={(e) => {
+                    markDirty('resizeH');
+                    handleHeightChange(parseInt(e.target.value, 10) || 1);
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-mono text-zinc-900 dark:text-white tabular-nums"
                 />
               </div>
             </div>
 
             {resizeOrigDims && (
-              <div className="flex gap-2">
-                {[0.25, 0.5, 0.75, 1, 1.5, 2].map((mult) => (
-                  <button
-                    key={mult}
-                    type="button"
-                    onClick={() => {
-                      setLockAspect(true);
-                      setResizeW(Math.max(1, Math.round(resizeOrigDims.w * mult)));
-                      setResizeH(Math.max(1, Math.round(resizeOrigDims.h * mult)));
-                    }}
-                    className="flex-1 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:border-yellow-400 text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer tabular-nums"
-                  >
-                    {Math.round(mult * 100)}%
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <div className="flex-1 flex gap-1.5">
+                  {[0.25, 0.5, 0.75, 1, 1.5, 2].map((mult) => (
+                    <button
+                      key={mult}
+                      type="button"
+                      onClick={() => {
+                        markDirty('resizeScale');
+                        setLockAspect(true);
+                        setResizeW(Math.max(1, Math.round(resizeOrigDims.w * mult)));
+                        setResizeH(Math.max(1, Math.round(resizeOrigDims.h * mult)));
+                      }}
+                      className="flex-1 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:border-yellow-400 text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer tabular-nums"
+                    >
+                      {Math.round(mult * 100)}%
+                    </button>
+                  ))}
+                </div>
+                {renderPreviewBtn('resizeScale', handlePreviewResize)}
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Scaling Fit Mode
-                </label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Scaling Fit Mode
+                  </label>
+                  {renderPreviewBtn('resizeFit', handlePreviewResize)}
+                </div>
                 <select
                   value={resizeFit}
-                  onChange={(e) => setResizeFit(e.target.value as ImageResizeFit)}
+                  onChange={(e) => {
+                    markDirty('resizeFit');
+                    setResizeFit(e.target.value as ImageResizeFit);
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs text-zinc-900 dark:text-white"
                 >
                   <option value="contain">Contain (No Crop)</option>
@@ -2055,12 +2373,18 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Output Format
-                </label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Output Format
+                  </label>
+                  {renderPreviewBtn('resizeFormat', handlePreviewResize)}
+                </div>
                 <select
                   value={resizeFormat}
-                  onChange={(e) => setResizeFormat(e.target.value as any)}
+                  onChange={(e) => {
+                    markDirty('resizeFormat');
+                    setResizeFormat(e.target.value as any);
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs text-zinc-900 dark:text-white"
                 >
                   <option value="original">Keep Original</option>
@@ -2072,12 +2396,16 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             </div>
 
             {resizeFit === 'contain' && (
-              <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
+              <div className="flex items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400">
                 <span>Contain Padding Matte Color</span>
                 <div className="flex items-center gap-2">
+                  {renderPreviewBtn('resizePadColor', handlePreviewResize)}
                   <button
                     type="button"
-                    onClick={() => setResizePadColor('transparent')}
+                    onClick={() => {
+                      markDirty('resizePadColor');
+                      setResizePadColor('transparent');
+                    }}
                     className={`px-2 py-1 rounded text-[11px] border cursor-pointer ${
                       resizePadColor === 'transparent'
                         ? 'border-yellow-400 bg-yellow-400/15 font-bold text-amber-700 dark:text-yellow-400'
@@ -2089,7 +2417,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   <input
                     type="color"
                     value={resizePadColor === 'transparent' ? '#FFFFFF' : resizePadColor}
-                    onChange={(e) => setResizePadColor(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('resizePadColor');
+                      setResizePadColor(e.target.value);
+                    }}
                     className="w-7 h-7 rounded cursor-pointer"
                   />
                 </div>
@@ -2210,9 +2541,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                Target Format
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  Target Format
+                </label>
+                {renderPreviewBtn('convertFormat', handlePreviewConvert)}
+              </div>
               <div className="grid grid-cols-5 gap-1.5">
                 {([
                   { id: 'png', label: 'PNG' },
@@ -2224,7 +2558,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   <button
                     key={fmt.id}
                     type="button"
-                    onClick={() => setConvertFormat(fmt.id)}
+                    onClick={() => {
+                      markDirty('convertFormat');
+                      setConvertFormat(fmt.id);
+                    }}
                     className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                       convertFormat === fmt.id
                         ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -2250,9 +2587,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
 
             {(convertFormat === 'jpg' || convertFormat === 'webp') && (
               <div>
-                <div className="flex justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  <span>Encoding Quality</span>
-                  <span className="font-mono tabular-nums">{Math.round(convertQuality * 100)}%</span>
+                <div className="flex justify-between items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Encoding Quality ({Math.round(convertQuality * 100)}%)</span>
+                  {renderPreviewBtn('convertQuality', handlePreviewConvert)}
                 </div>
                 <input
                   type="range"
@@ -2260,21 +2597,30 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   max={1}
                   step={0.05}
                   value={convertQuality}
-                  onChange={(e) => setConvertQuality(parseFloat(e.target.value))}
+                  onChange={(e) => {
+                    markDirty('convertQuality');
+                    setConvertQuality(parseFloat(e.target.value));
+                  }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
               </div>
             )}
 
             {(convertFormat === 'jpg' || convertFormat === 'bmp') && (
-              <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
+              <div className="flex items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400">
                 <span>Transparent Area Matte Fill</span>
-                <input
-                  type="color"
-                  value={convertMatte}
-                  onChange={(e) => setConvertMatte(e.target.value)}
-                  className="w-8 h-7 rounded cursor-pointer"
-                />
+                <div className="flex items-center gap-2">
+                  {renderPreviewBtn('convertMatte', handlePreviewConvert)}
+                  <input
+                    type="color"
+                    value={convertMatte}
+                    onChange={(e) => {
+                      markDirty('convertMatte');
+                      setConvertMatte(e.target.value);
+                    }}
+                    className="w-8 h-7 rounded cursor-pointer"
+                  />
+                </div>
               </div>
             )}
 
@@ -2410,13 +2756,19 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             )}
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                Orientation &amp; Mirror
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  Orientation &amp; Mirror
+                </label>
+                {renderPreviewBtn('cropOrient', handlePreviewCrop)}
+              </div>
               <div className="grid grid-cols-4 gap-2">
                 <button
                   type="button"
-                  onClick={() => setCropRotate((r) => (((r + 270) % 360) as 0 | 90 | 180 | 270))}
+                  onClick={() => {
+                    markDirty('cropOrient');
+                    setCropRotate((r) => (((r + 270) % 360) as 0 | 90 | 180 | 270));
+                  }}
                   className="py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer hover:border-yellow-400"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -2424,7 +2776,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCropRotate((r) => (((r + 90) % 360) as 0 | 90 | 180 | 270))}
+                  onClick={() => {
+                    markDirty('cropOrient');
+                    setCropRotate((r) => (((r + 90) % 360) as 0 | 90 | 180 | 270));
+                  }}
                   className="py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer hover:border-yellow-400"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
@@ -2432,7 +2787,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCropFlipH((v) => !v)}
+                  onClick={() => {
+                    markDirty('cropOrient');
+                    setCropFlipH((v) => !v);
+                  }}
                   className={`py-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer ${
                     cropFlipH
                       ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -2444,7 +2802,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCropFlipV((v) => !v)}
+                  onClick={() => {
+                    markDirty('cropOrient');
+                    setCropFlipV((v) => !v);
+                  }}
                   className={`py-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer ${
                     cropFlipV
                       ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -2458,9 +2819,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                Aspect Ratio Crop Presets
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                  Aspect Ratio Crop Presets
+                </label>
+                {renderPreviewBtn('cropAspect', handlePreviewCrop)}
+              </div>
               <div className="grid grid-cols-4 gap-1.5">
                 {[
                   { label: 'Full', rw: null, rh: null },
@@ -2475,7 +2839,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   <button
                     key={p.label}
                     type="button"
-                    onClick={() => applyCropAspectPreset(p.rw, p.rh)}
+                    onClick={() => {
+                      markDirty('cropAspect');
+                      applyCropAspectPreset(p.rw, p.rh);
+                    }}
                     className="py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:border-yellow-400 text-xs font-semibold cursor-pointer"
                   >
                     {p.label}
@@ -2487,9 +2854,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             {/* Sliders for Crop Frame */}
             <div className="grid grid-cols-2 gap-3 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
               <div>
-                <div className="flex justify-between mb-1">
-                  <span>Left Inset</span>
-                  <span className="font-mono tabular-nums">{Math.round(cropX * 100)}%</span>
+                <div className="flex justify-between items-center gap-1 mb-1">
+                  <span>Left ({Math.round(cropX * 100)}%)</span>
+                  {renderPreviewBtn('cropX', handlePreviewCrop)}
                 </div>
                 <input
                   type="range"
@@ -2498,6 +2865,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   step={0.01}
                   value={cropX}
                   onChange={(e) => {
+                    markDirty('cropX');
                     const v = parseFloat(e.target.value);
                     setCropX(v);
                     if (v + cropW > 1) setCropW(Math.max(0.05, Number((1 - v).toFixed(2))));
@@ -2506,9 +2874,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 />
               </div>
               <div>
-                <div className="flex justify-between mb-1">
-                  <span>Top Inset</span>
-                  <span className="font-mono tabular-nums">{Math.round(cropY * 100)}%</span>
+                <div className="flex justify-between items-center gap-1 mb-1">
+                  <span>Top ({Math.round(cropY * 100)}%)</span>
+                  {renderPreviewBtn('cropY', handlePreviewCrop)}
                 </div>
                 <input
                   type="range"
@@ -2517,6 +2885,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   step={0.01}
                   value={cropY}
                   onChange={(e) => {
+                    markDirty('cropY');
                     const v = parseFloat(e.target.value);
                     setCropY(v);
                     if (v + cropH > 1) setCropH(Math.max(0.05, Number((1 - v).toFixed(2))));
@@ -2525,9 +2894,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 />
               </div>
               <div>
-                <div className="flex justify-between mb-1">
-                  <span>Crop Width</span>
-                  <span className="font-mono tabular-nums">{Math.round(cropW * 100)}%</span>
+                <div className="flex justify-between items-center gap-1 mb-1">
+                  <span>Width ({Math.round(cropW * 100)}%)</span>
+                  {renderPreviewBtn('cropW', handlePreviewCrop)}
                 </div>
                 <input
                   type="range"
@@ -2535,14 +2904,17 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   max={1 - cropX}
                   step={0.01}
                   value={cropW}
-                  onChange={(e) => setCropW(parseFloat(e.target.value))}
+                  onChange={(e) => {
+                    markDirty('cropW');
+                    setCropW(parseFloat(e.target.value));
+                  }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
               </div>
               <div>
-                <div className="flex justify-between mb-1">
-                  <span>Crop Height</span>
-                  <span className="font-mono tabular-nums">{Math.round(cropH * 100)}%</span>
+                <div className="flex justify-between items-center gap-1 mb-1">
+                  <span>Height ({Math.round(cropH * 100)}%)</span>
+                  {renderPreviewBtn('cropH', handlePreviewCrop)}
                 </div>
                 <input
                   type="range"
@@ -2550,7 +2922,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   max={1 - cropY}
                   step={0.01}
                   value={cropH}
-                  onChange={(e) => setCropH(parseFloat(e.target.value))}
+                  onChange={(e) => {
+                    markDirty('cropH');
+                    setCropH(parseFloat(e.target.value));
+                  }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
               </div>
@@ -2561,7 +2936,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 <button
                   key={fmt}
                   type="button"
-                  onClick={() => setCropFmt(fmt)}
+                  onClick={() => {
+                    markDirty('cropFmt');
+                    setCropFmt(fmt);
+                  }}
                   className={`flex-1 py-1.5 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                     cropFmt === fmt
                       ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -2571,6 +2949,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   {fmt}
                 </button>
               ))}
+              {renderPreviewBtn('cropFmt', handlePreviewCrop)}
             </div>
 
             <button
@@ -2684,15 +3063,21 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Target Encoding
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Target Encoding
+                  </label>
+                  {renderPreviewBtn('compFormat', handlePreviewCompress)}
+                </div>
                 <div className="grid grid-cols-3 gap-2">
                   {(['webp', 'jpg', 'png'] as const).map((fmt) => (
                     <button
                       key={fmt}
                       type="button"
-                      onClick={() => setCompFormat(fmt)}
+                      onClick={() => {
+                        markDirty('compFormat');
+                        setCompFormat(fmt);
+                      }}
                       className={`py-2 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                         compFormat === fmt
                           ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -2706,9 +3091,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  <span>Compression Quality</span>
-                  <span className="font-mono tabular-nums">{Math.round(compQuality * 100)}%</span>
+                <div className="flex justify-between items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                  <span>Compression Quality ({Math.round(compQuality * 100)}%)</span>
+                  {renderPreviewBtn('compQuality', handlePreviewCompress)}
                 </div>
                 <input
                   type="range"
@@ -2716,7 +3101,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   max={0.95}
                   step={0.02}
                   value={compQuality}
-                  onChange={(e) => setCompQuality(parseFloat(e.target.value))}
+                  onChange={(e) => {
+                    markDirty('compQuality');
+                    setCompQuality(parseFloat(e.target.value));
+                  }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
                 <div className="flex justify-between text-[10px] text-zinc-400 mt-1">
@@ -2727,9 +3115,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Optional Max Width Cap
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Optional Max Width Cap
+                  </label>
+                  {renderPreviewBtn('compMaxWidth', handlePreviewCompress)}
+                </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   {([
                     { label: 'Original', val: undefined },
@@ -2740,7 +3131,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     <button
                       key={cap.label}
                       type="button"
-                      onClick={() => setCompMaxWidth(cap.val)}
+                      onClick={() => {
+                        markDirty('compMaxWidth');
+                        setCompMaxWidth(cap.val);
+                      }}
                       className={`py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                         compMaxWidth === cap.val
                           ? 'border-yellow-400 bg-yellow-400/15 text-amber-700 dark:text-yellow-400 font-bold'
@@ -2926,9 +3320,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             {/* Categorized Quick Presets (Professional / Minimalist / Creative) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                  Image Presets
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
+                    Image Presets
+                  </span>
+                  {renderPreviewBtn('filterPreset', handlePreviewFilters)}
+                </div>
                 <div
                   role="tablist"
                   aria-label="Filter image presets by style"
@@ -3003,6 +3400,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                       key={preset.label}
                       type="button"
                       onClick={() => {
+                        markDirty('filterPreset');
                         setFilters(preset.val);
                         setActiveQuickPreset(preset.label);
                       }}
@@ -3030,38 +3428,44 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 { key: 'blur', label: 'Soft Blur', min: 0, max: 10, unit: 'px' },
               ] as const).map((ctrl) => (
                 <div key={ctrl.key}>
-                  <div className="flex justify-between mb-0.5">
-                    <span>{ctrl.label}</span>
-                    <span className="font-mono tabular-nums">
-                      {filters[ctrl.key]}
-                      {ctrl.unit}
+                  <div className="flex justify-between items-center gap-2 mb-0.5">
+                    <span>
+                      {ctrl.label} ({filters[ctrl.key]}{ctrl.unit})
                     </span>
+                    {renderPreviewBtn(`filter_${ctrl.key}`, handlePreviewFilters)}
                   </div>
                   <input
                     type="range"
                     min={ctrl.min}
                     max={ctrl.max}
                     value={filters[ctrl.key]}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      markDirty(`filter_${ctrl.key}`);
                       setFilters((prev) => ({
                         ...prev,
                         [ctrl.key]: parseInt(e.target.value, 10),
-                      }))
-                    }
+                      }));
+                    }}
                     className="w-full accent-yellow-400 cursor-pointer"
                   />
                 </div>
               ))}
 
-              <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 pt-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={filters.sharpen}
-                  onChange={(e) => setFilters((p) => ({ ...p, sharpen: e.target.checked }))}
-                  className="accent-yellow-400"
-                />
-                <span>Apply Crisp Unsharp Convolution</span>
-              </label>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={filters.sharpen}
+                    onChange={(e) => {
+                      markDirty('filterSharpen');
+                      setFilters((p) => ({ ...p, sharpen: e.target.checked }));
+                    }}
+                    className="accent-yellow-400"
+                  />
+                  <span>Apply Crisp Unsharp Convolution</span>
+                </label>
+                {renderPreviewBtn('filterSharpen', handlePreviewFilters)}
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
@@ -3069,7 +3473,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 <button
                   key={fmt}
                   type="button"
-                  onClick={() => setFilterFormat(fmt)}
+                  onClick={() => {
+                    markDirty('filterFormat');
+                    setFilterFormat(fmt);
+                  }}
                   className={`flex-1 py-1.5 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                     filterFormat === fmt
                       ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -3079,6 +3486,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   {fmt}
                 </button>
               ))}
+              {renderPreviewBtn('filterFormat', handlePreviewFilters)}
             </div>
 
             <button
@@ -3194,6 +3602,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
           setIsWorking={setIsWorking}
           onTaskComplete={onTaskComplete}
           onSendResultToTool={sendResultToTool}
+          onPreviewDocument={onPreviewDocument}
         />
       )}
 
@@ -3270,9 +3679,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Enhancement Profile
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="font-semibold text-zinc-700 dark:text-zinc-300">
+                    Enhancement Profile
+                  </label>
+                  {renderPreviewBtn('enhMode', handlePreviewEnhanceQuality)}
+                </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {[
                     { id: 'vector-sharp' as ImageEnhanceMode, label: 'Vector & Logo', hint: 'Crisp lines & curves' },
@@ -3282,7 +3694,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => setEnhMode(m.id)}
+                      onClick={() => {
+                        markDirty('enhMode');
+                        setEnhMode(m.id);
+                      }}
                       className={`p-2 rounded-xl border text-left cursor-pointer transition-colors ${
                         enhMode === m.id
                           ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-yellow-300 font-bold'
@@ -3297,9 +3712,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  HD Upscale Resolution
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="font-semibold text-zinc-700 dark:text-zinc-300">
+                    HD Upscale Resolution
+                  </label>
+                  {renderPreviewBtn('enhScale', handlePreviewEnhanceQuality)}
+                </div>
                 <div className="grid grid-cols-3 gap-2">
                   {([
                     { val: 1, label: '1× Crisp Polish' },
@@ -3309,7 +3727,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     <button
                       key={sc.val}
                       type="button"
-                      onClick={() => setEnhScale(sc.val)}
+                      onClick={() => {
+                        markDirty('enhScale');
+                        setEnhScale(sc.val);
+                      }}
                       className={`py-2 px-2 rounded-lg border text-[11px] font-bold cursor-pointer ${
                         enhScale === sc.val
                           ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -3324,46 +3745,55 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
 
               <div className="space-y-2.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
                 <div>
-                  <div className="flex justify-between mb-0.5">
-                    <span>Edge Crispness / Sharpen</span>
-                    <span className="font-mono tabular-nums">{enhSharpness}%</span>
+                  <div className="flex justify-between items-center gap-2 mb-0.5">
+                    <span>Edge Crispness / Sharpen ({enhSharpness}%)</span>
+                    {renderPreviewBtn('enhSharpness', handlePreviewEnhanceQuality)}
                   </div>
                   <input
                     type="range"
                     min={0}
                     max={100}
                     value={enhSharpness}
-                    onChange={(e) => setEnhSharpness(Number(e.target.value))}
+                    onChange={(e) => {
+                      markDirty('enhSharpness');
+                      setEnhSharpness(Number(e.target.value));
+                    }}
                     className="w-full accent-yellow-400 cursor-pointer"
                   />
                 </div>
 
                 <div>
-                  <div className="flex justify-between mb-0.5">
-                    <span>Midtone Clarity &amp; Contrast</span>
-                    <span className="font-mono tabular-nums">{enhClarity}%</span>
+                  <div className="flex justify-between items-center gap-2 mb-0.5">
+                    <span>Midtone Clarity &amp; Contrast ({enhClarity}%)</span>
+                    {renderPreviewBtn('enhClarity', handlePreviewEnhanceQuality)}
                   </div>
                   <input
                     type="range"
                     min={0}
                     max={100}
                     value={enhClarity}
-                    onChange={(e) => setEnhClarity(Number(e.target.value))}
+                    onChange={(e) => {
+                      markDirty('enhClarity');
+                      setEnhClarity(Number(e.target.value));
+                    }}
                     className="w-full accent-yellow-400 cursor-pointer"
                   />
                 </div>
 
                 <div>
-                  <div className="flex justify-between mb-0.5">
-                    <span>JPEG Artifact &amp; Grain Clean</span>
-                    <span className="font-mono tabular-nums">{enhDenoise}%</span>
+                  <div className="flex justify-between items-center gap-2 mb-0.5">
+                    <span>JPEG Artifact &amp; Grain Clean ({enhDenoise}%)</span>
+                    {renderPreviewBtn('enhDenoise', handlePreviewEnhanceQuality)}
                   </div>
                   <input
                     type="range"
                     min={0}
                     max={100}
                     value={enhDenoise}
-                    onChange={(e) => setEnhDenoise(Number(e.target.value))}
+                    onChange={(e) => {
+                      markDirty('enhDenoise');
+                      setEnhDenoise(Number(e.target.value));
+                    }}
                     className="w-full accent-yellow-400 cursor-pointer"
                   />
                 </div>
@@ -3374,7 +3804,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   <button
                     key={fmt}
                     type="button"
-                    onClick={() => setEnhFormat(fmt)}
+                    onClick={() => {
+                      markDirty('enhFormat');
+                      setEnhFormat(fmt);
+                    }}
                     className={`flex-1 py-1.5 rounded-lg border text-xs font-bold uppercase cursor-pointer ${
                       enhFormat === fmt
                         ? 'border-yellow-400 bg-yellow-400 text-black'
@@ -3384,6 +3817,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     {fmt}
                   </button>
                 ))}
+                {renderPreviewBtn('enhFormat', handlePreviewEnhanceQuality)}
               </div>
             </div>
 
