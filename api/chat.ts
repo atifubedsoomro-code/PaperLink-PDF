@@ -31,7 +31,6 @@ export interface ChatRequestBody {
   }>;
   activeView?: string;
   speedMode?: 'balanced' | 'fast';
-  debug?: boolean;
 }
 
 export interface GroundedSourceLink {
@@ -76,7 +75,8 @@ Whenever anyone asks who built, developed, created, or leads PaperLink, state cl
      - Step 05: Download Combined Updated PDF, Preview, Print, Email Share via Gmail, or Export.
    - **Batch Queue**: Process multiple PDF/Word files simultaneously using the active Cover Studio design.
    - **Document Library**: Browse previously synced covers & Drive links, copy URLs, share via email, or reload into Step 5.
-2. **PDF & Office Utility Tools** (22 100% browser-private tools):
+2. **PDF & Office Utility Tools** (23 100% browser-private tools):
+   - CV & Resume Designer (\`pdf-cv\` — 20 professionally structured templates across Executive, Modern, Minimal, Creative, Technical & Academic styles with live preview, custom colors/fonts, photo upload, section ordering, and high-res A4/Letter PDF export)
    - PDF to Word (\`pdf-to-word\`), Word to PDF (\`word-to-pdf\`)
    - PPT to PDF (\`ppt-to-pdf\`), PPT to Image (\`ppt-to-image\`)
    - Excel to PDF (\`excel-to-pdf\`), Excel to Image (\`excel-to-image\`)
@@ -772,7 +772,7 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         pdfTool: {
           type: Type.STRING,
           description:
-            'Optional PDF/Office sub-tool ID when view is "tools" (e.g. "pdf-compress", "pdf-to-word", "word-to-pdf", "ppt-to-pdf", "ppt-to-image", "excel-to-pdf", "excel-to-image", "pdf-to-excel", "pdf-to-ppt", "pdf-merge", "pdf-split", "image-to-pdf", "pdf-add-images", "pdf-watermark-remove", "pdf-watermark-add", "pdf-scan-crop", "pdf-organize", "pdf-sign", "pdf-letterhead", "pdf-edit", "pdf-protect", "pdf-to-image").',
+            'Optional PDF/Office sub-tool ID when view is "tools" (e.g. "pdf-cv", "pdf-compress", "pdf-to-word", "word-to-pdf", "ppt-to-pdf", "ppt-to-image", "excel-to-pdf", "excel-to-image", "pdf-to-excel", "pdf-to-ppt", "pdf-merge", "pdf-split", "image-to-pdf", "pdf-add-images", "pdf-watermark-remove", "pdf-watermark-add", "pdf-scan-crop", "pdf-organize", "pdf-sign", "pdf-letterhead", "pdf-edit", "pdf-protect", "pdf-to-image").',
         },
         imageTool: {
           type: Type.STRING,
@@ -856,10 +856,12 @@ function buildServerBackupResponse(body: ChatRequestBody): {
     };
   }
 
-  if (/\b(letterhead|company\s+header|official\s+pad)\b/i.test(low)) {
+  if (/\b(cv\s*(designer|builder|maker|creator|template)|resume\s*(designer|builder|maker|creator|template)|make\s+(?:a|my)\s+(?:cv|resume)|open\s+(?:cv|resume))\b/i.test(low)) {
+    calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-cv' } });
+  } else if (/\b(letterhead|company\s+header|official\s+pad)\b/i.test(low)) {
     calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-letterhead' } });
   } else if (/\b(crop\s*&?\s*scan|auto[-\s]?scan|deskew|corner\s+detect)\b/i.test(low)) {
-    if (hasPdf) calls.push({ name: 'scan_clean_pdf', args: { enhanceMode: 'clean-color', cleanWatermarks: true } });
+    if (hasPdf) calls.push({ name: 'scan_clean_pdf', args: { enhanceMode: 'magic-color', cleanWatermarks: true } });
     else calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-scan-crop' } });
   } else {
     if (hasWord && /\b(pdf|convert)\b/i.test(low)) calls.push({ name: 'word_to_pdf', args: { paperSize: 'a4' } });
@@ -1014,6 +1016,11 @@ export async function executePaperLinkChat(
     );
 
     const hasUrlInPrompt = /https?:\/\/[^\s]+/i.test(userMessage);
+    const needsLiveWebSearch =
+      attachedSummary.length === 0 &&
+      /\b(latest|today|yesterday|right\s+now|current\s+(?:price|ceo|president|prime\s+minister|version|score|status|rate|news)|breaking\s+news|recent\s+(?:news|release|update)|who\s+won|weather\s+in|stock\s+price|exchange\s+rate|search\s+(?:the\s+)?web|look\s+up\s+online|in\s+202[5-9])\b/i.test(
+        userMessage
+      );
 
     const formattedHistory: Content[] = Array.isArray(body.history)
       ? body.history
@@ -1136,22 +1143,26 @@ export async function executePaperLinkChat(
       useUrlContext: boolean;
     }
 
-    // Prioritize gemini-4-hydrogen with deep thinking in Smart mode, plus Google Search + URL Context grounding
-    // with resilient automatic fallback if a quota/transient/tool-combo issue happens.
+    // Selectively enable Google Search only for time-sensitive/live web queries to avoid unnecessary
+    // free-tier search-grounding 429s on general knowledge, coding, document analysis, and tool pipelines.
     const candidateAttempts: AttemptPlan[] =
       speedMode === 'fast'
         ? [
+            ...(needsLiveWebSearch || hasUrlInPrompt
+              ? [
+                  {
+                    model: 'gemini-3.1-flash-lite',
+                    level: complexity === 'deep' ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW,
+                    timeoutMs: 22000,
+                    useSearch: needsLiveWebSearch,
+                    useUrlContext: hasUrlInPrompt,
+                  },
+                ]
+              : []),
             {
               model: 'gemini-3.1-flash-lite',
-              level: complexity === 'deep' ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW,
+              level: complexity === 'deep' ? ThinkingLevel.HIGH : ThinkingLevel.LOW,
               timeoutMs: 24000,
-              useSearch: complexity !== 'quick',
-              useUrlContext: hasUrlInPrompt,
-            },
-            {
-              model: 'gemini-3.1-flash-lite',
-              level: ThinkingLevel.LOW,
-              timeoutMs: 22000,
               useSearch: false,
               useUrlContext: false,
             },
@@ -1159,7 +1170,7 @@ export async function executePaperLinkChat(
               model: 'gemini-4-hydrogen',
               level: ThinkingLevel.MEDIUM,
               timeoutMs: 32000,
-              useSearch: complexity !== 'quick',
+              useSearch: false,
               useUrlContext: false,
             },
           ]
@@ -1181,19 +1192,20 @@ export async function executePaperLinkChat(
             },
           ]
         : [
+            ...(needsLiveWebSearch || hasUrlInPrompt
+              ? [
+                  {
+                    model: 'gemini-4-hydrogen',
+                    level: ThinkingLevel.HIGH,
+                    timeoutMs: 36000,
+                    useSearch: needsLiveWebSearch,
+                    useUrlContext: hasUrlInPrompt,
+                  },
+                ]
+              : []),
             {
               model: 'gemini-4-hydrogen',
-              level:
-                complexity === 'deep'
-                  ? ('XHIGH' as ThinkingLevel)
-                  : ThinkingLevel.HIGH,
-              timeoutMs: 45000,
-              useSearch: true,
-              useUrlContext: hasUrlInPrompt,
-            },
-            {
-              model: 'gemini-4-hydrogen',
-              level: ThinkingLevel.HIGH,
+              level: complexity === 'deep' ? ThinkingLevel.HIGH : ThinkingLevel.MEDIUM,
               timeoutMs: 38000,
               useSearch: false,
               useUrlContext: false,
@@ -1202,7 +1214,7 @@ export async function executePaperLinkChat(
               model: 'gemini-3.1-flash-lite',
               level: ThinkingLevel.HIGH,
               timeoutMs: 30000,
-              useSearch: true,
+              useSearch: false,
               useUrlContext: false,
             },
             {
@@ -1220,11 +1232,14 @@ export async function executePaperLinkChat(
     let activeThinkingLevel: string = String(candidateAttempts[0].level);
     let lastErr: unknown = null;
     const dailyExhaustedModels = new Set<string>();
-    const attemptDiagnostics: Array<Record<string, any>> = [];
+    let searchQuotaExhausted = false;
 
     for (let idx = 0; idx < candidateAttempts.length; idx++) {
       const attempt = candidateAttempts[idx];
       if (dailyExhaustedModels.has(attempt.model)) {
+        continue;
+      }
+      if (attempt.useSearch && searchQuotaExhausted) {
         continue;
       }
 
@@ -1266,23 +1281,22 @@ export async function executePaperLinkChat(
         break;
       } catch (err: any) {
         lastErr = err;
-        attemptDiagnostics.push({
-          model: attempt.model,
-          level: attempt.level,
-          useSearch: attempt.useSearch,
-          useUrlContext: attempt.useUrlContext,
-          status: getErrorStatus(err),
-          message: String(err?.message || err).slice(0, 260),
-        });
         if (isFatalAuthError(err)) {
           throw err;
         }
-        if (isDailyQuotaError(err)) {
+        const status = getErrorStatus(err);
+        if (attempt.useSearch && status === 429) {
+          searchQuotaExhausted = true;
+        } else if (isDailyQuotaError(err)) {
           dailyExhaustedModels.add(attempt.model);
         }
-        const status = getErrorStatus(err);
-        // Immediate fallback without long sleep on 400 invalid tool/thinking argument
-        const backoffMs = status === 400 ? 60 : status === 503 ? 900 + idx * 450 : 350;
+        // Immediate fallback on 400 invalid argument or search-grounding 429
+        const backoffMs =
+          status === 400 || (attempt.useSearch && status === 429)
+            ? 40
+            : status === 503
+            ? 800 + idx * 400
+            : 300;
         if (idx < candidateAttempts.length - 1) {
           await sleep(backoffMs);
         }
@@ -1335,7 +1349,6 @@ export async function executePaperLinkChat(
         sources,
         modelUsed: activeModel,
         thinkingLevel: activeThinkingLevel,
-        ...(body.debug ? { attemptDiagnostics } : {}),
       },
     };
   } catch (err: any) {

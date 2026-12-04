@@ -36,6 +36,7 @@ import {
   ScanLine,
   ArrowLeftRight,
   Building2,
+  Briefcase,
 } from 'lucide-react';
 import { MergeRearrangeModal } from './MergeRearrangeModal';
 import { motion } from 'motion/react';
@@ -82,6 +83,7 @@ import { PdfAddImagesTool } from './PdfAddImagesTool';
 import { PdfWatermarkTools } from './PdfWatermarkTools';
 import { PdfScanCropTool } from './PdfScanCropTool';
 import { PdfLetterheadTool } from './PdfLetterheadTool';
+import { PdfCvDesignerTool } from './PdfCvDesignerTool';
 import { OfficeUtilityTools, OfficeUtilityTabId } from './OfficeUtilityTools';
 import { LetterheadPresetRecord, UserProfileData } from '../types';
 
@@ -101,6 +103,7 @@ export type PdfToolTab =
   | 'pdf-sign'
   | 'pdf-edit'
   | 'pdf-letterhead'
+  | 'pdf-cv'
   | 'pdf-protect'
   | OfficeUtilityTabId;
 
@@ -156,6 +159,7 @@ const PDF_TOOL_TABS: { id: PdfToolTab; label: string; icon: React.ComponentType<
   { id: 'pdf-organize', label: 'Rotate & Delete', icon: RotateCw },
   { id: 'pdf-sign', label: 'Sign & Stamp', icon: PenTool },
   { id: 'pdf-letterhead', label: 'Letterhead', icon: Building2 },
+  { id: 'pdf-cv', label: 'CV Designer', icon: Briefcase },
   { id: 'pdf-protect', label: 'Protect PDF', icon: Lock },
 ];
 
@@ -3781,6 +3785,21 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           initialPresetToLoad={initialLetterheadPreset}
           onPresetLoaded={onClearInitialLetterheadPreset}
           onPresetsChanged={onLetterheadPresetsChanged}
+        />
+      )}
+
+      {/* TOOL 14D: CV & RESUME DESIGNER (20 TEMPLATES) */}
+      {activeTool === 'pdf-cv' && (
+        <PdfCvDesignerTool
+          userProfile={userProfile}
+          userEmail={userEmail || userProfile?.userEmail || ''}
+          onOpenInCoverStudio={openGeneratedPdfInStudio}
+          onError={setErrorMsg}
+          onProgress={setProgress}
+          isWorking={isWorking}
+          setIsWorking={setIsWorking}
+          onTaskComplete={onTaskComplete}
+          onPreviewDocument={onPreviewDocument}
         />
       )}
 

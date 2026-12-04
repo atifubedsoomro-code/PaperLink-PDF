@@ -32,6 +32,7 @@ import {
   Stamp,
   ScanLine,
   Building2,
+  Briefcase,
   Wand2,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
@@ -87,6 +88,7 @@ const PDF_OFFICE_TOOLS: Array<{
   { id: 'pdf-split', title: 'Split & Extract', desc: 'Extract custom ranges or burst pages.', icon: Scissors },
   { id: 'pdf-edit', title: 'PDF Editor', desc: 'Resizeable text, images, whiteout & ink.', icon: Edit3 },
   { id: 'pdf-letterhead', title: 'Company Letterhead', desc: '12+ pro stationery templates & brand PDFs.', icon: Building2 },
+  { id: 'pdf-cv', title: 'CV & Resume Designer', desc: '20 structured templates with PDF & DOCX export.', icon: Briefcase },
   { id: 'pdf-sign', title: 'Sign & Stamp', desc: 'Add signatures or official rubber stamps.', icon: PenTool },
   { id: 'pdf-protect', title: 'Protect / Unlock', desc: 'Lock with passwords or unlock PDFs.', icon: Lock },
   { id: 'pdf-organize', title: 'Organize Pages', desc: 'Rotate 90°, delete, and reorder sheets.', icon: LayoutGrid },

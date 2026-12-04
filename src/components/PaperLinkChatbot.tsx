@@ -520,7 +520,9 @@ function buildLocalChatbotBackup(
   }
 
   // Navigation requests
-  if (/\b(letterhead|company\s+header|official\s+pad)\b/i.test(low) && !/\bstamp\b/i.test(low)) {
+  if (/\b(cv\s*(designer|builder|maker|creator|template)|resume\s*(designer|builder|maker|creator|template)|curriculum\s+vitae)\b/i.test(low)) {
+    calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-cv' } });
+  } else if (/\b(letterhead|company\s+header|official\s+pad)\b/i.test(low) && !/\bstamp\b/i.test(low)) {
     calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-letterhead' } });
   } else if (/\b(crop\s*&?\s*scan|auto[-\s]?scan|deskew|corner\s+detect|scanner)\b/i.test(low)) {
     calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-scan-crop' } });

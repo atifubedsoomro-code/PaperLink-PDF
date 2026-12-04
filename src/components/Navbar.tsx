@@ -27,6 +27,7 @@ import {
   Stamp,
   ScanLine,
   Building2,
+  Briefcase,
   Edit3,
   Eraser,
   Maximize2,
@@ -91,6 +92,7 @@ const PDF_NAV_CATEGORIES: NavToolCategory<PdfToolTab>[] = [
     items: [
       { id: 'pdf-edit', label: 'PDF Editor', icon: Edit3 },
       { id: 'pdf-letterhead', label: 'Company Letterhead', icon: Building2 },
+      { id: 'pdf-cv', label: 'CV Designer (20 Templates)', icon: Briefcase },
       { id: 'pdf-sign', label: 'Sign & Stamp', icon: PenTool },
       { id: 'pdf-add-images', label: 'Add Pictures', icon: ImagePlus },
     ],

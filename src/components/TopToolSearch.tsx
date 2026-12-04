@@ -32,6 +32,7 @@ import {
   Stamp,
   Table2,
   Building2,
+  Briefcase,
   Wand2,
   X,
 } from 'lucide-react';
@@ -100,6 +101,15 @@ export const ALL_SEARCHABLE_TOOLS: SearchableToolItem[] = [
     keywords: 'letterhead stationery company template header logo footer official pad',
     icon: Building2,
     target: { kind: 'pdf', tool: 'pdf-letterhead' },
+  },
+  {
+    id: 'pdf-cv',
+    title: 'CV & Resume Designer',
+    category: 'PDF Tools',
+    description: '20 structured resume templates with multi-page PDF & Word export',
+    keywords: 'cv resume curriculum vitae biodata portfolio template career job hiring ats docx',
+    icon: Briefcase,
+    target: { kind: 'pdf', tool: 'pdf-cv' },
   },
   {
     id: 'pdf-merge',
