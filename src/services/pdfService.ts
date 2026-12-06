@@ -1046,8 +1046,10 @@ function measureDomSlotsForPdf(
  */
 export async function generateCoverPagePdf(
   coverData: CoverData,
-  qrDataUrl: string
+  qrDataUrl: string,
+  options?: { includeFreeQrWatermark?: boolean }
 ): Promise<PDFDocument> {
+  const showFreeQrWatermark = Boolean(options?.includeFreeQrWatermark);
   if (typeof document !== 'undefined' && 'fonts' in document) {
     try {
       await document.fonts.ready;
@@ -1918,6 +1920,25 @@ export async function generateCoverPagePdf(
         });
       }
 
+      if (showFreeQrWatermark && sl.qrCard) {
+        const wmW = Math.min(sl.qrCard.w - 8 * s, 68 * s);
+        const wmX = sl.qrCard.x + (sl.qrCard.w - wmW) / 2;
+        const wmY = sl.qrCard.bottomY + 2.5 * s;
+        await drawRichBlock({
+          text: 'PAPERLINK FREE',
+          xLeft: wmX,
+          topY: wmY + 6.5 * s,
+          maxWidth: wmW,
+          fontSize: 5.5 * s,
+          lineHeight: 6.5 * s,
+          fontWeight: 700,
+          colorHex: '#64748b',
+          opacity: 0.85,
+          align: 'center',
+          fallbackFont: fontHelveticaBold,
+        });
+      }
+
       if (sl.qrCta) {
         await drawRichBlock({
           text: ctaRaw,
@@ -2023,6 +2044,21 @@ export async function generateCoverPagePdf(
         align: 'center',
         fallbackFont: fontHelveticaBold,
       });
+      if (showFreeQrWatermark) {
+        await drawRichBlock({
+          text: 'PAPERLINK FREE',
+          xLeft: qrCardX,
+          topY: adjQrY + 8 * s,
+          maxWidth: qrCardW,
+          fontSize: 5.5 * s,
+          lineHeight: 6.5 * s,
+          fontWeight: 700,
+          colorHex: '#64748b',
+          opacity: 0.85,
+          align: 'center',
+          fallbackFont: fontHelveticaBold,
+        });
+      }
       await drawRichBlock({
         text: ctaRaw,
         xLeft: qrCardX + qrCardW / 2 - 65 * s,
@@ -2287,9 +2323,10 @@ async function drawAppliedStampsOnPage(
 export async function mergeCoverWithPdf(
   originalPdfArrayBuffer: ArrayBuffer,
   coverData: CoverData,
-  qrDataUrl: string
+  qrDataUrl: string,
+  options?: { includeFreeQrWatermark?: boolean }
 ): Promise<Uint8Array> {
-  const coverPdf = await generateCoverPagePdf(coverData, qrDataUrl);
+  const coverPdf = await generateCoverPagePdf(coverData, qrDataUrl, options);
   if (!originalPdfArrayBuffer || originalPdfArrayBuffer.byteLength === 0) {
     throw new Error('The uploaded PDF buffer is empty or unavailable. Please re-upload your PDF.');
   }

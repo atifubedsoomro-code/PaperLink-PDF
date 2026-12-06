@@ -1,6 +1,8 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
+  setPersistence,
+  browserLocalPersistence,
   signInWithPopup,
   browserPopupRedirectResolver,
   GoogleAuthProvider,
@@ -60,7 +62,32 @@ const databaseId =
   (appletConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
   undefined;
 export const auth = getAuth(app);
+if (typeof window !== 'undefined') {
+  void setPersistence(auth, browserLocalPersistence).catch(() => {
+    // Fallback to Firebase default persistence in restricted storage modes
+  });
+}
 export const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+
+const LAST_GOOGLE_EMAIL_KEY = 'paperlink_last_google_email_v1';
+
+export const getLastSignedInEmail = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(LAST_GOOGLE_EMAIL_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const rememberSignedInEmail = (email: string | null | undefined) => {
+  if (typeof window === 'undefined' || !email) return;
+  try {
+    window.localStorage.setItem(LAST_GOOGLE_EMAIL_KEY, email);
+  } catch {
+    // ignore storage errors
+  }
+};
 
 async function testConnection() {
   if (typeof window === 'undefined') return;
@@ -74,13 +101,30 @@ async function testConnection() {
 }
 void testConnection();
 
-const buildGoogleProvider = (forceConsent = false) => {
+const buildGoogleProvider = (opts?: {
+  includeDriveScope?: boolean;
+  forceConsent?: boolean;
+  loginHint?: string;
+}) => {
   const p = new GoogleAuthProvider();
-  // Minimal non-sensitive scope: Google Drive file management only (fast OAuth verification)
-  p.addScope('https://www.googleapis.com/auth/drive.file');
-  p.setCustomParameters({
-    prompt: forceConsent ? 'select_account consent' : 'select_account',
-  });
+  if (opts?.includeDriveScope) {
+    // Requested manually only when user clicks Connect Google Drive in Cover Studio / Settings
+    p.addScope('https://www.googleapis.com/auth/drive.file');
+  }
+  const params: Record<string, string> = {};
+  if (opts?.loginHint) {
+    params.login_hint = opts.loginHint;
+  }
+  if (opts?.forceConsent) {
+    params.prompt = opts?.loginHint ? 'consent' : 'select_account consent';
+  } else if (opts?.includeDriveScope && opts?.loginHint) {
+    params.prompt = 'consent';
+  } else if (!opts?.loginHint) {
+    params.prompt = 'select_account';
+  }
+  if (Object.keys(params).length > 0) {
+    p.setCustomParameters(params);
+  }
   return p;
 };
 
@@ -111,7 +155,7 @@ export class AuthSignInError extends Error {
 }
 
 let isSigningIn = false;
-let inFlightSignIn: Promise<{ user: User; accessToken: string } | null> | null = null;
+let inFlightSignIn: Promise<{ user: User; accessToken: string | null } | null> | null = null;
 
 const SESSION_TOKEN_KEY = 'paperlink_session_access_token';
 const SESSION_EXPIRES_AT_KEY = 'paperlink_session_expires_at';
@@ -178,28 +222,30 @@ export const getTokenExpiryInfo = (): TokenExpiryInfo => {
 };
 
 export const initAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
+  onAuthSuccess?: (user: User, token: string | null) => void,
   onAuthFailure?: () => void
 ) => {
   return onAuthStateChanged(auth, async (user: User | null) => {
     if (user) {
+      rememberSignedInEmail(user.email);
       const stored =
         typeof window !== 'undefined'
           ? sessionStorage.getItem(SESSION_TOKEN_KEY) || sessionStorage.getItem(LEGACY_SESSION_TOKEN_KEY)
           : null;
       const expiry = getTokenExpiryInfo();
+      let validToken: string | null = null;
+
       if (stored && !expiry.isExpired) {
         cachedAccessToken = stored;
-        if (onAuthSuccess) onAuthSuccess(user, stored);
+        validToken = stored;
       } else if (cachedAccessToken && !expiry.isExpired) {
-        if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        // Token expired after 1 hour; clear stale token so UI prompts clean reconnect
-        if (expiry.isExpired) {
-          setCachedToken(null);
-        }
-        if (onAuthFailure) onAuthFailure();
+        validToken = cachedAccessToken;
+      } else if (expiry.isExpired) {
+        // Clear expired 1-hour Drive token, but keep the user automatically signed into PaperLink!
+        setCachedToken(null);
       }
+
+      if (onAuthSuccess) onAuthSuccess(user, validToken);
     } else if (!isSigningIn) {
       cachedAccessToken = null;
       if (typeof window !== 'undefined') {
@@ -214,28 +260,45 @@ export const initAuth = (
 
 export const googleSignIn = async (options?: {
   forceConsent?: boolean;
-}): Promise<{ user: User; accessToken: string } | null> => {
+  includeDriveScope?: boolean;
+  loginHint?: string;
+}): Promise<{ user: User; accessToken: string | null } | null> => {
   if (inFlightSignIn) {
     return inFlightSignIn;
   }
 
+  const includeDriveScope = Boolean(options?.includeDriveScope);
   const startedAt = Date.now();
   isSigningIn = true;
 
-  const task = (async (): Promise<{ user: User; accessToken: string } | null> => {
+  const task = (async (): Promise<{ user: User; accessToken: string | null } | null> => {
     try {
-      const activeProvider = buildGoogleProvider(Boolean(options?.forceConsent));
+      const hint =
+        options?.loginHint ||
+        (includeDriveScope ? auth.currentUser?.email || getLastSignedInEmail() || undefined : undefined);
+      const activeProvider = buildGoogleProvider({
+        includeDriveScope,
+        forceConsent: Boolean(options?.forceConsent),
+        loginHint: hint,
+      });
       const result = await signInWithPopup(auth, activeProvider, browserPopupRedirectResolver);
+      rememberSignedInEmail(result.user.email);
+
       const credential = GoogleAuthProvider.credentialFromResult(result);
-      if (!credential?.accessToken) {
-        throw new AuthSignInError(
-          'Google sign-in completed, but Google Drive access was not granted. Please try again and allow Drive file access.',
-          { code: 'missing-access-token', inIframe: isEmbeddedIframe() }
-        );
+      if (includeDriveScope) {
+        if (!credential?.accessToken) {
+          throw new AuthSignInError(
+            'Google sign-in completed, but Google Drive access was not granted. Please try again and allow Drive file access.',
+            { code: 'missing-access-token', inIframe: isEmbeddedIframe() }
+          );
+        }
+        setCachedToken(credential.accessToken);
+        return { user: result.user, accessToken: credential.accessToken };
       }
 
-      setCachedToken(credential.accessToken);
-      return { user: result.user, accessToken: credential.accessToken };
+      // Account-only sign-in: preserve any existing valid Drive token, otherwise keep Drive manual
+      const existingToken = await getAccessToken();
+      return { user: result.user, accessToken: existingToken };
     } catch (error: any) {
       if (error instanceof AuthSignInError) {
         throw error;
@@ -297,6 +360,22 @@ export const googleSignIn = async (options?: {
 
   inFlightSignIn = task;
   return task;
+};
+
+/**
+ * Explicitly connects Google Drive OAuth (drive.file scope) when the user
+ * clicks "Connect Google Drive" inside Cover Studio or Settings.
+ */
+export const connectGoogleDrive = async (options?: {
+  forceConsent?: boolean;
+}): Promise<{ user: User; accessToken: string } | null> => {
+  const res = await googleSignIn({
+    includeDriveScope: true,
+    forceConsent: options?.forceConsent,
+    loginHint: auth.currentUser?.email || getLastSignedInEmail() || undefined,
+  });
+  if (!res || !res.accessToken) return null;
+  return { user: res.user, accessToken: res.accessToken };
 };
 
 export const getAccessToken = async (): Promise<string | null> => {

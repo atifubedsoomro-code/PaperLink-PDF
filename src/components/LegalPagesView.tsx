@@ -7,6 +7,7 @@ import {
   FileText,
   HardDrive,
   Lock,
+  RotateCcw,
   Scale,
   ShieldCheck,
   Trash2,
@@ -15,9 +16,9 @@ import { MiniAiRobot } from './MiniAiRobot';
 import { LiquidCrystalCard } from './LiquidCrystal';
 
 interface LegalPagesViewProps {
-  page: 'privacy' | 'terms';
+  page: 'privacy' | 'terms' | 'refund';
   onBack: () => void;
-  onSwitchPage: (page: 'privacy' | 'terms') => void;
+  onSwitchPage: (page: 'privacy' | 'terms' | 'refund') => void;
 }
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -28,6 +29,7 @@ export const LegalPagesView: React.FC<LegalPagesViewProps> = ({
   onSwitchPage,
 }) => {
   const isPrivacy = page === 'privacy';
+  const isRefund = page === 'refund';
 
   return (
     <div className="max-w-4xl mx-auto py-6 sm:py-8 space-y-5">
@@ -36,16 +38,17 @@ export const LegalPagesView: React.FC<LegalPagesViewProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface)] text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:border-[var(--pl-accent)] transition-colors cursor-pointer"
+          className="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface)] text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:border-[var(--pl-accent)] transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to PaperLink</span>
         </button>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
           {([
             { id: 'privacy', label: 'Privacy Policy' },
             { id: 'terms', label: 'Terms of Service' },
+            { id: 'refund', label: 'Refund Policy' },
           ] as const).map((tab) => {
             const active = page === tab.id;
             return (
@@ -83,25 +86,39 @@ export const LegalPagesView: React.FC<LegalPagesViewProps> = ({
             >
               <MiniAiRobot
                 variant="hero"
-                expressionOverride={isPrivacy ? 'wink' : 'thumbs-up'}
+                expressionOverride={isPrivacy ? 'wink' : isRefund ? 'happy' : 'thumbs-up'}
                 sizeClassName="w-20 h-20 overflow-visible drop-shadow-[0_10px_18px_rgba(15,23,42,0.18)]"
               />
             </motion.div>
             <span className="mt-1 px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-yellow-400 text-white dark:text-zinc-950 text-[11px] font-bold shadow-xs">
-              {isPrivacy ? 'Your data stays yours' : 'Clear & fair terms'}
+              {isPrivacy ? 'Your data stays yours' : isRefund ? '14-day guarantee' : 'Clear & fair terms'}
             </span>
           </div>
 
           <div className="flex-1 text-center sm:text-left space-y-2">
             <div className="inline-flex items-center gap-2 text-xs font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
-              {isPrivacy ? <ShieldCheck className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
-              <span>{isPrivacy ? 'PaperLink Privacy Commitment' : 'PaperLink Terms of Service'}</span>
+              {isPrivacy ? (
+                <ShieldCheck className="w-4 h-4" />
+              ) : isRefund ? (
+                <RotateCcw className="w-4 h-4" />
+              ) : (
+                <FileText className="w-4 h-4" />
+              )}
+              <span>
+                {isPrivacy
+                  ? 'PaperLink Privacy Commitment'
+                  : isRefund
+                    ? 'PaperLink Refund Policy'
+                    : 'PaperLink Terms of Service'}
+              </span>
             </div>
 
             <h1 className="text-xl sm:text-2xl font-extrabold text-zinc-950 dark:text-white tracking-tight">
               {isPrivacy
                 ? 'Your documents stay on your device and in your own Google Drive.'
-                : 'Simple, transparent terms for PaperLink Studio & Tools.'}
+                : isRefund
+                  ? 'Simple 14-day refund policy for PaperLink Pro ($2/year).'
+                  : 'Simple, transparent terms for PaperLink Studio & Tools.'}
             </h1>
 
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
@@ -244,6 +261,97 @@ export const LegalPagesView: React.FC<LegalPagesViewProps> = ({
                 .
               </p>
             </motion.section>
+          </motion.div>
+        ) : isRefund ? (
+          <motion.div
+            key="refund-content"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: EASE_OUT }}
+            className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed"
+          >
+            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface)] p-5 space-y-2.5 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/12 dark:bg-yellow-400/15 text-blue-700 dark:text-yellow-400 flex items-center justify-center shrink-0">
+                  <RotateCcw className="w-4 h-4" />
+                </div>
+                <h2 className="text-base font-bold text-zinc-950 dark:text-white">
+                  1. 14-Day Money-Back Guarantee
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm">
+                PaperLink Pro ($2.00 USD per year) is backed by a straightforward <strong>14-day refund window</strong> from the date of your initial purchase or renewal. If you are not satisfied for any reason, you may request a full refund within 14 calendar days of the transaction date.
+              </p>
+            </section>
+
+            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface)] p-5 space-y-2.5 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/12 dark:bg-yellow-400/15 text-blue-700 dark:text-yellow-400 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <h2 className="text-base font-bold text-zinc-950 dark:text-white">
+                  2. Merchant of Record (Paddle)
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm">
+                Our order process is conducted by our online reseller and Merchant of Record,{' '}
+                <a
+                  href="https://www.paddle.com/legal/invoiced-consumer-terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-700 dark:text-yellow-400 hover:underline font-semibold inline-flex items-center gap-0.5"
+                >
+                  <span>Paddle.com</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                . Paddle handles all payment processing, invoicing, sales tax/VAT, and refund disbursements back to your original payment method.
+              </p>
+            </section>
+
+            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface)] p-5 space-y-2.5 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/12 dark:bg-yellow-400/15 text-blue-700 dark:text-yellow-400 flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <h2 className="text-base font-bold text-zinc-950 dark:text-white">
+                  3. How to Request a Refund
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm">
+                To request a refund, use the support link inside your Paddle purchase receipt email, visit{' '}
+                <a
+                  href="https://paddle.net"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-700 dark:text-yellow-400 hover:underline font-semibold"
+                >
+                  paddle.net
+                </a>
+                , or email{' '}
+                <a
+                  href="mailto:atifubedsoomro@gmail.com?subject=PaperLink%20Pro%20Refund%20Request"
+                  className="text-blue-700 dark:text-yellow-400 hover:underline font-semibold"
+                >
+                  atifubedsoomro@gmail.com
+                </a>{' '}
+                with your order/transaction ID and account email. Approved refunds typically appear within 5–10 business days depending on your bank or card issuer.
+              </p>
+            </section>
+
+            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface)] p-5 space-y-2.5 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/12 dark:bg-yellow-400/15 text-blue-700 dark:text-yellow-400 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+                <h2 className="text-base font-bold text-zinc-950 dark:text-white">
+                  4. Canceling Auto-Renewal
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm">
+                You may cancel your $2/year subscription at any time from your Paddle customer receipt link before your next billing date. After cancellation, you retain full PaperLink Pro access through the end of your paid annual period, after which your account gracefully returns to the Free plan.
+              </p>
+            </section>
           </motion.div>
         ) : (
           <motion.div

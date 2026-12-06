@@ -27,8 +27,10 @@ import {
   ArrowUpRight,
   ChevronRight,
   Layers,
+  HardDrive,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   BrandKitPreset,
   CustomStampPreset,
@@ -45,8 +47,10 @@ interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: User | null;
+  hasDriveAccess?: boolean;
   isLoggingIn: boolean;
   onLogin: () => void;
+  onConnectDrive?: () => void;
   onLogout: () => void;
   profile: UserProfileData | null;
   isLoading: boolean;
@@ -78,8 +82,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   isOpen,
   onClose,
   user,
+  hasDriveAccess = false,
   isLoggingIn,
   onLogin,
+  onConnectDrive,
   onLogout,
   profile,
   isLoading,
@@ -95,6 +101,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onApplyStampPreset,
   onDeleteStampPreset,
 }) => {
+  const dialogRef = useAccessibleModal(isOpen, onClose);
   const [activeTab, setActiveTab] = useState<ProfileTab>('biodata');
   const [draft, setDraft] = useState<UserProfileData | null>(profile);
   const [isSaving, setIsSaving] = useState(false);
@@ -634,63 +641,74 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     <AnimatePresence>
       {isOpen && (
         <motion.div
+          ref={dialogRef}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
+          transition={{ duration: 0.18 }}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="no-print fixed inset-x-0 top-14 sm:top-16 bottom-0 z-50 bg-black/45 backdrop-blur-[2px] flex justify-end"
+          className="no-print fixed inset-x-0 top-14 sm:top-16 bottom-0 z-50 bg-black/50 backdrop-blur-[3px] flex justify-end"
           role="dialog"
           aria-modal="true"
-          aria-label="User Profile & Presets Workspace"
+          aria-labelledby="profile-modal-title"
         >
           <motion.div
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 32, stiffness: 340 }}
-            className="w-full max-w-md sm:max-w-lg lg:max-w-xl h-full bg-white dark:bg-[var(--pl-surface)] border-l border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden flex flex-col"
+            className="w-full max-w-md sm:max-w-lg lg:max-w-xl h-full bg-white dark:bg-[var(--pl-surface)] border-l border-zinc-200/90 dark:border-zinc-800 shadow-[0_24px_80px_-20px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col"
           >
-            {/* EXECUTIVE DEVELOPER INSPECTOR HEADER */}
-            <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-950/95 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  {user ? (
-                    activeAvatarSrc ? (
-                      <img
-                        src={activeAvatarSrc}
-                        alt={draft?.fullName || user.displayName || 'Profile'}
-                        referrerPolicy="no-referrer"
-                        className="w-11 h-11 rounded-full object-cover border-2 border-emerald-500 dark:border-emerald-400 ring-2 ring-emerald-500/20 shrink-0"
-                      />
+            {/* ELEVATED HERO PROFILE HEADER */}
+            <div className="relative px-5 py-4 border-b border-zinc-200/90 dark:border-zinc-800 bg-gradient-to-br from-[var(--pl-accent)]/14 via-zinc-50/90 to-sky-500/8 dark:from-[var(--pl-accent)]/12 dark:via-zinc-950/95 dark:to-cyan-500/8 space-y-3.5 overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[var(--pl-accent)] to-transparent opacity-80"
+              />
+              <div className="flex items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="relative shrink-0">
+                    {user ? (
+                      activeAvatarSrc ? (
+                        <img
+                          src={activeAvatarSrc}
+                          alt={draft?.fullName || user.displayName || 'Profile'}
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-12 rounded-2xl object-cover border-2 border-[var(--pl-accent)]/70 shadow-md"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(135deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center font-extrabold text-lg shadow-md">
+                          {(draft?.fullName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                        </div>
+                      )
                     ) : (
-                      <div className="w-11 h-11 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-2 border-emerald-500 dark:border-emerald-400 ring-2 ring-emerald-500/20 flex items-center justify-center font-bold text-base shrink-0">
-                        {(draft?.fullName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                      <div className="w-12 h-12 rounded-2xl bg-zinc-900 dark:bg-zinc-800 text-white border border-zinc-700/80 flex items-center justify-center shadow-sm">
+                        <UserIcon className="w-5 h-5" />
                       </div>
-                    )
-                  ) : (
-                    <div className="w-11 h-11 rounded-full bg-zinc-900 dark:bg-zinc-800 text-white border border-zinc-700 flex items-center justify-center shrink-0">
-                      <UserIcon className="w-5 h-5" />
-                    </div>
-                  )}
+                    )}
+                    {user && (
+                      <span
+                        title="Auto sign-in active"
+                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-950 shadow-xs"
+                      />
+                    )}
+                  </div>
 
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <h2 className="text-sm sm:text-base font-extrabold text-zinc-950 dark:text-white tracking-tight truncate">
-                        {user
-                          ? draft?.fullName || user.displayName || 'Workspace Account'
-                          : 'Profile & Saved Presets'}
-                      </h2>
-                      {user && (
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Account Synced" />
-                      )}
-                    </div>
-                    <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                    <h2
+                      id="profile-modal-title"
+                      className="text-base font-extrabold text-zinc-950 dark:text-white tracking-tight truncate"
+                    >
+                      {user
+                        ? draft?.fullName || user.displayName || 'Workspace Account'
+                        : 'Profile & Saved Presets'}
+                    </h2>
+                    <p className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 truncate mt-0.5">
                       {user
                         ? `${user.email}${draft?.designation ? ` · ${draft.designation}` : ''}`
-                        : 'Sign in with Google to sync biodata, IDs & cloud presets'}
+                        : 'Sign in with Google to sync biodata, IDs & presets'}
                     </p>
                   </div>
                 </div>
@@ -704,7 +722,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         onClick={() => void handleDownloadIdCard()}
                         disabled={isLoading || !draft || isGeneratingCard}
                         title="Download Profile as ID Card"
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:border-emerald-500 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-200/90 dark:border-zinc-700/90 bg-white/90 dark:bg-zinc-900/90 text-zinc-800 dark:text-zinc-100 hover:border-emerald-500 text-[11px] font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
                       >
                         {isGeneratingCard ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -720,10 +738,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           onClose();
                         }}
                         title="Sign out of Google account"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-500/35 bg-red-50/70 dark:bg-red-950/35 text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/60 text-[11px] font-bold transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50/85 dark:bg-red-950/40 text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/70 text-[11px] font-bold transition-colors cursor-pointer"
                       >
                         <LogOut className="w-3.5 h-3.5" />
-                        <span>Logout</span>
+                        <span className="hidden sm:inline">Logout</span>
                       </button>
                     </>
                   )}
@@ -731,60 +749,108 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     type="button"
                     onClick={onClose}
                     aria-label="Close profile dialog"
-                    className="p-2 rounded-lg text-zinc-500 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 cursor-pointer"
+                    className="p-2 rounded-xl text-zinc-500 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              {/* Concise Telemetry Row (Single-Line Monospace Stats — Clean Enterprise Hairlines) */}
-              <div className="grid grid-cols-4 divide-x divide-zinc-200 dark:divide-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-center py-1.5">
-                <div className="px-2">
+              {/* Connection Status Strip: Auto Sign-In + Manual Drive Status */}
+              {user && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span>Auto sign-in remembered</span>
+                  </span>
+                  {hasDriveAccess ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold">
+                      <HardDrive className="w-3 h-3" />
+                      <span>Google Drive connected</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onConnectDrive?.()}
+                      disabled={isLoggingIn || !onConnectDrive}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-[var(--pl-accent)] font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <HardDrive className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
+                      <span>Drive: Connect manually</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Tactile 4-Metric Stat Cards */}
+              <div className="grid grid-cols-4 gap-2">
+                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/75 px-2.5 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                   <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Profile</p>
-                  <p className="text-xs font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
+                  <p className="text-xs sm:text-sm font-mono font-extrabold text-zinc-900 dark:text-white tabular-nums mt-0.5">
                     {user ? `${profileCompletionPct}%` : 'Guest'}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab('presets')}
-                  className="px-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors cursor-pointer"
+                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/75 hover:border-[var(--pl-accent)] px-2.5 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer"
                 >
                   <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Presets</p>
-                  <p className="text-xs font-mono font-bold text-amber-700 dark:text-yellow-400 tabular-nums">
+                  <p className="text-xs sm:text-sm font-mono font-extrabold text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] tabular-nums mt-0.5">
                     {totalPresetCount}
                   </p>
                 </button>
-                <div className="px-2">
+                <button
+                  type="button"
+                  onClick={() => user && setActiveTab('documents')}
+                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/75 hover:border-zinc-300 dark:hover:border-zinc-700 px-2.5 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer"
+                >
                   <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">ID Vault</p>
-                  <p className="text-xs font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
+                  <p className="text-xs sm:text-sm font-mono font-extrabold text-zinc-900 dark:text-white tabular-nums mt-0.5">
                     {user ? `${uploadedDocsCount}/3` : 'Locked'}
                   </p>
-                </div>
-                <div className="px-2">
-                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Signature</p>
-                  <p className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => user && setActiveTab('signature')}
+                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/75 hover:border-zinc-300 dark:hover:border-zinc-700 px-2.5 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer"
+                >
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Sign</p>
+                  <p className="text-xs sm:text-sm font-mono font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">
                     {user ? (draft?.signatureUrl ? 'Ready' : 'None') : 'Locked'}
                   </p>
-                </div>
+                </button>
               </div>
+
+              {/* Subtle Profile Completion Bar */}
+              {user && (
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(100, Math.max(4, profileCompletionPct))}%` }}
+                      transition={{ duration: 0.45, ease: 'easeOut' }}
+                      className="h-full rounded-full bg-[linear-gradient(90deg,var(--pl-cta-from),var(--pl-cta-to))]"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Guest Mode: Clean Sign-In Prompt + Instant Access to Local Saved Presets */}
+            {/* Guest Mode: Elevated Sign-In Card + Instant Access to Local Saved Presets */}
             {!user ? (
               <div className="flex-1 overflow-y-auto p-5 space-y-5">
-                <div className="p-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[var(--pl-accent)]/12 border border-[var(--pl-accent)]/35 flex items-center justify-center text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] shrink-0">
+                <div className="relative p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-gradient-to-br from-zinc-50 via-white to-[var(--pl-accent)]/8 dark:from-zinc-950 dark:via-zinc-900/80 dark:to-[var(--pl-accent)]/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-11 h-11 rounded-2xl bg-[var(--pl-accent)]/15 border border-[var(--pl-accent)]/35 flex items-center justify-center text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] shrink-0 shadow-xs">
                       <ShieldCheck className="w-5 h-5" />
                     </div>
                     <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-                        Sign in to Unlock Cloud Vault
+                      <h3 className="text-sm font-extrabold text-zinc-950 dark:text-white tracking-tight">
+                        Sign in to unlock Cloud Vault
                       </h3>
                       <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                        Sync your biodata, optional CNIC/Passport scans, drawn signature, and presets privately across devices.
+                        Your Google account stays signed in automatically on this browser. Google Drive stays disconnected until you manually connect it inside Cover Studio.
                       </p>
                     </div>
                   </div>
@@ -792,10 +858,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     type="button"
                     onClick={onLogin}
                     disabled={isLoggingIn}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] font-bold text-xs shadow-sm cursor-pointer disabled:opacity-60 shrink-0"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] font-bold text-xs shadow-md hover:brightness-105 transition-all cursor-pointer disabled:opacity-60 shrink-0"
                   >
                     {isLoggingIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserIcon className="w-4 h-4" />}
-                    <span>{isLoggingIn ? 'Connecting...' : 'Sign in with Google'}</span>
+                    <span>{isLoggingIn ? 'Signing in...' : 'Sign in with Google'}</span>
                   </button>
                 </div>
 
@@ -814,38 +880,53 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
             ) : isLoading || !draft ? (
-              <div className="flex-1 p-10 flex flex-col items-center justify-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+              <div className="flex-1 p-10 flex flex-col items-center justify-center gap-2.5 text-xs text-zinc-600 dark:text-zinc-400">
                 <Loader2 className="w-6 h-6 animate-spin text-[var(--pl-accent)]" />
                 <span>Loading your profile vault &amp; presets...</span>
               </div>
             ) : (
               <>
-                {/* Structural Segmented Tabs */}
-                <div className="px-5 pt-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/60 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
-                  {[
-                    { id: 'biodata' as ProfileTab, label: 'Biodata', icon: UserIcon },
-                    { id: 'presets' as ProfileTab, label: `Saved Presets (${totalPresetCount})`, icon: Bookmark },
-                    { id: 'documents' as ProfileTab, label: `IDs (${uploadedDocsCount})`, icon: CreditCard },
-                    { id: 'signature' as ProfileTab, label: 'Signature', icon: PenTool },
-                  ].map((t) => {
-                    const Icon = t.icon;
-                    const active = activeTab === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setActiveTab(t.id)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                          active
-                            ? 'border-[var(--pl-accent)] text-zinc-950 dark:text-white bg-white dark:bg-zinc-900/60 rounded-t-lg'
-                            : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{t.label}</span>
-                      </button>
-                    );
-                  })}
+                {/* Animated Sliding-Pill Segmented Tabs */}
+                <div className="px-4 py-2.5 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/70 shrink-0">
+                  <div
+                    role="tablist"
+                    aria-label="Profile sections"
+                    className="flex items-center gap-1 p-1 rounded-xl bg-zinc-200/65 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 overflow-x-auto no-scrollbar"
+                  >
+                    {[
+                      { id: 'biodata' as ProfileTab, label: 'Biodata', icon: UserIcon },
+                      { id: 'presets' as ProfileTab, label: `Presets (${totalPresetCount})`, icon: Bookmark },
+                      { id: 'documents' as ProfileTab, label: `IDs (${uploadedDocsCount})`, icon: CreditCard },
+                      { id: 'signature' as ProfileTab, label: 'Signature', icon: PenTool },
+                    ].map((t) => {
+                      const Icon = t.icon;
+                      const active = activeTab === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setActiveTab(t.id)}
+                          className={`relative flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'text-[var(--pl-cta-text)]'
+                              : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="profileActiveTabPill"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                            />
+                          )}
+                          <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
+                          <span className="relative z-10">{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Body */}

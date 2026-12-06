@@ -39,6 +39,12 @@ import {
   Images,
   Wand2,
   Film,
+  Award,
+  Linkedin,
+  FileCheck2,
+  FolderGit2,
+  Globe2,
+  Sparkles,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -48,7 +54,7 @@ import { SearchableToolItem, TopToolSearch } from './TopToolSearch';
 import type { PdfToolTab } from './PdfToolsPanel';
 import type { ImageToolTab } from './ImageToolsPanel';
 
-export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'privacy' | 'terms';
+export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'privacy' | 'terms' | 'refund';
 
 interface NavbarProps {
   user: User | null;
@@ -75,6 +81,7 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'studio', label: 'Cover Studio' },
   { id: 'tools', label: 'PDF & Office' },
   { id: 'image-tools', label: 'Image & Video Tools' },
+  { id: 'pricing', label: 'Pricing' },
 ];
 
 interface NavToolCategory<T extends string> {
@@ -93,8 +100,20 @@ const PDF_NAV_CATEGORIES: NavToolCategory<PdfToolTab>[] = [
       { id: 'pdf-edit', label: 'PDF Editor', icon: Edit3 },
       { id: 'pdf-letterhead', label: 'Company Letterhead', icon: Building2 },
       { id: 'pdf-cv', label: 'CV Designer (20 Templates)', icon: Briefcase },
+      { id: 'pdf-certificate', label: 'Certificates (20 · Pro)', icon: Award },
       { id: 'pdf-sign', label: 'Sign & Stamp', icon: PenTool },
       { id: 'pdf-add-images', label: 'Add Pictures', icon: ImagePlus },
+    ],
+  },
+  {
+    category: 'AI Pro Power Suite',
+    items: [
+      { id: 'ai-linkedin', label: 'LinkedIn Profile Analyzer', icon: Linkedin },
+      { id: 'ai-humanizer', label: 'Humanizer & Plagiarism', icon: FileCheck2 },
+      { id: 'ai-grammar', label: 'AI Grammar Checker', icon: Sparkles },
+      { id: 'ai-assignments', label: 'Bulk Assignments AI-OCR', icon: FolderGit2 },
+      { id: 'ai-summarize', label: 'Summarizer & Copywriter', icon: FileText },
+      { id: 'ai-translate', label: 'Document Translator', icon: Globe2 },
     ],
   },
   {

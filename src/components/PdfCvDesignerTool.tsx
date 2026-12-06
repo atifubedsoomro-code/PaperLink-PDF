@@ -24,6 +24,7 @@ import {
   Plus,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Upload,
   User,
@@ -57,10 +58,13 @@ import { FieldPreviewButton } from './FieldPreviewButton';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
 import { UserProfileData } from '../types';
+import { CvAiAssistantPanel } from './CvAiAssistantPanel';
 
 interface PdfCvDesignerToolProps {
   userProfile?: UserProfileData | null;
   userEmail?: string;
+  isPro?: boolean;
+  onRequestUpgrade?: (title: string, description: string) => void;
   onOpenInCoverStudio: (blob: Blob, fileName: string) => void;
   onError: (msg: string | null) => void;
   onProgress: (prog: { percent: number; status: string } | null) => void;
@@ -82,6 +86,7 @@ type CvEditorTab =
   | 'education'
   | 'skills'
   | 'extras'
+  | 'ai-ats'
   | 'export';
 
 const EDITOR_TABS: Array<{
@@ -95,6 +100,7 @@ const EDITOR_TABS: Array<{
   { id: 'education', label: 'Education', icon: GraduationCap },
   { id: 'skills', label: 'Skills', icon: Wrench },
   { id: 'extras', label: 'Projects & More', icon: FolderGit2 },
+  { id: 'ai-ats', label: 'AI & ATS', icon: Sparkles },
   { id: 'export', label: 'Layout & Export', icon: SlidersHorizontal },
 ];
 
@@ -118,6 +124,8 @@ function fallbackDownload(blob: Blob, fileName: string) {
 export const PdfCvDesignerTool: React.FC<PdfCvDesignerToolProps> = ({
   userProfile,
   userEmail,
+  isPro = false,
+  onRequestUpgrade,
   onOpenInCoverStudio,
   onError,
   onProgress,
@@ -2209,6 +2217,29 @@ export const PdfCvDesignerTool: React.FC<PdfCvDesignerToolProps> = ({
                 </div>
               )}
             </div>
+          )}
+
+          {/* ── AI BULLET REWRITER & ATS CHECKER (PRO) ───────────────────── */}
+          {activeTab === 'ai-ats' && (
+            <CvAiAssistantPanel
+              cv={cv}
+              isPro={isPro}
+              onRequestUpgrade={onRequestUpgrade}
+              onUpdateSummary={(nextSummary) => {
+                setCv((prev) => ({
+                  ...prev,
+                  personal: { ...prev.personal, summary: nextSummary },
+                }));
+              }}
+              onUpdateExperienceBullets={(expId, nextBullets) => {
+                setCv((prev) => ({
+                  ...prev,
+                  experience: prev.experience.map((e) =>
+                    e.id === expId ? { ...e, bullets: nextBullets } : e
+                  ),
+                }));
+              }}
+            />
           )}
 
           {/* ── TAB 7: STRUCTURE & EXPORT ─────────────────────────────────── */}

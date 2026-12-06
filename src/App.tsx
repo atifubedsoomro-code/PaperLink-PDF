@@ -6,6 +6,7 @@ import { ToolLoadingFallback } from './components/ToolLoadingFallback';
 import {
   initAuth,
   googleSignIn,
+  connectGoogleDrive,
   logout,
   saveDocumentRecord,
   getSavedDocuments,
@@ -50,6 +51,18 @@ import { TypewriterButton } from './components/TypewriterButton';
 const LegalPagesView = lazy(() =>
   import('./components/LegalPagesView').then((m) => ({ default: m.LegalPagesView }))
 );
+const PricingPage = lazy(() =>
+  import('./components/PricingPage').then((m) => ({ default: m.PricingPage }))
+);
+import { ProUpgradeModal } from './components/ProUpgradeModal';
+import {
+  FREE_COVER_STUDIO_DOC_LIMIT,
+  PRO_PRICE_LABEL,
+  SubscriptionState,
+  canUseCoverStudioGeneration,
+  fetchUserSubscription,
+  incrementCoverStudioGenCount,
+} from './services/subscriptionService';
 const LandingPage = lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
 );
@@ -317,6 +330,13 @@ const VALID_PDF_TOOLS: ReadonlySet<PdfToolTab> = new Set<PdfToolTab>([
   'pdf-edit',
   'pdf-letterhead',
   'pdf-cv',
+  'pdf-certificate',
+  'ai-linkedin',
+  'ai-humanizer',
+  'ai-grammar',
+  'ai-assignments',
+  'ai-summarize',
+  'ai-translate',
   'pdf-protect',
   'ppt-to-pdf',
   'ppt-to-image',
@@ -337,6 +357,20 @@ const PDF_TOOL_ALIASES: Record<string, PdfToolTab> = {
   letterhead: 'pdf-letterhead',
   cv: 'pdf-cv',
   resume: 'pdf-cv',
+  certificate: 'pdf-certificate',
+  certificates: 'pdf-certificate',
+  linkedin: 'ai-linkedin',
+  humanizer: 'ai-humanizer',
+  humanize: 'ai-humanizer',
+  plagiarism: 'ai-humanizer',
+  grammar: 'ai-grammar',
+  assignments: 'ai-assignments',
+  ocr: 'ai-assignments',
+  summarize: 'ai-summarize',
+  summary: 'ai-summarize',
+  copywriter: 'ai-summarize',
+  translate: 'ai-translate',
+  translator: 'ai-translate',
   scan: 'pdf-scan-crop',
   'scan-crop': 'pdf-scan-crop',
   'watermark-add': 'pdf-watermark-add',
@@ -388,11 +422,17 @@ function readInitialRoute(): ParsedRoute {
   if (path === '/' || path === '/index.html') {
     return fallback;
   }
+  if (path === '/pricing' || path === '/pro' || path === '/plans') {
+    return { ...fallback, view: 'pricing' };
+  }
   if (path === '/privacy' || path === '/privacy-policy') {
     return { ...fallback, view: 'privacy' };
   }
   if (path === '/terms' || path === '/terms-of-service') {
     return { ...fallback, view: 'terms' };
+  }
+  if (path === '/refund' || path === '/refund-policy' || path === '/refunds') {
+    return { ...fallback, view: 'refund' };
   }
   if (path === '/studio') {
     return { ...fallback, view: 'studio', studioSection: 'editor' };
@@ -557,6 +597,35 @@ export default function App() {
   const [tokenExpiry, setTokenExpiry] = useState<TokenExpiryInfo>(() => getTokenExpiryInfo());
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authErrorMsg, setAuthErrorMsg] = useState<string | null>(null);
+
+  // PaperLink Pro Subscription & Upgrade Modal (Paddle Billing v2 — $2/year)
+  const [subscription, setSubscription] = useState<SubscriptionState>({
+    tier: 'free',
+    status: 'none',
+    priceLabel: PRO_PRICE_LABEL,
+    source: 'default',
+  });
+  const isPro = subscription.tier === 'pro';
+  const [proModalState, setProModalState] = useState<{
+    open: boolean;
+    title?: string;
+    description?: string;
+  }>({ open: false });
+
+  const openProUpgradeModal = useCallback((title?: string, description?: string) => {
+    setProModalState({ open: true, title, description });
+  }, []);
+
+  const refreshSubscription = useCallback(() => {
+    void fetchUserSubscription(user?.uid, user?.email).then(setSubscription);
+  }, [user?.uid, user?.email]);
+
+  useEffect(() => {
+    refreshSubscription();
+    const handler = () => refreshSubscription();
+    window.addEventListener('paperlink:subscription-changed', handler);
+    return () => window.removeEventListener('paperlink:subscription-changed', handler);
+  }, [refreshSubscription]);
 
   // Display & Workspace Preferences
   const [themeMode, setThemeMode] = useState<ThemeMode>(readInitialThemeMode);
@@ -843,17 +912,24 @@ export default function App() {
         targetPath = `/tools/${activePdfToolRef.current}`;
       } else if (view === 'image-tools') {
         targetPath = `/image-tools/${activeImageToolRef.current}`;
+      } else if (view === 'pricing') {
+        targetPath = '/pricing';
       } else if (view === 'privacy') {
         targetPath = '/privacy';
       } else if (view === 'terms') {
         targetPath = '/terms';
+      } else if (view === 'refund') {
+        targetPath = '/refund';
       } else {
         targetPath = '/';
       }
     }
 
     pushRoutePath(targetPath, { view });
-    if (typeof window !== 'undefined' && (view === 'privacy' || view === 'terms')) {
+    if (
+      typeof window !== 'undefined' &&
+      (view === 'privacy' || view === 'terms' || view === 'refund' || view === 'pricing')
+    ) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [selectStudioSection]);
@@ -1350,17 +1426,16 @@ export default function App() {
     coverData.logoUrl,
   ]);
 
+  // Account-only Google Sign-In (auto-persisted across visits; does not request Google Drive scope)
   const handleLogin = async () => {
     setIsLoggingIn(true);
     setAuthErrorMsg(null);
     try {
-      const res = await googleSignIn({ forceConsent });
+      const res = await googleSignIn({ includeDriveScope: false });
       if (res) {
         setUser(res.user);
         setToken(res.accessToken);
         setTokenExpiry(getTokenExpiryInfo());
-        setIsAuthGateOpen(false);
-        setForceConsent(false);
         setUploadError(null);
 
         if (res.user.displayName && !coverData.preparedBy) {
@@ -1386,20 +1461,50 @@ export default function App() {
     }
   };
 
-  const handleReconnectWithSheetsConsent = async () => {
+  // Explicit Google Drive OAuth connection triggered manually inside Cover Studio / Settings
+  const handleConnectDrive = async () => {
     setIsLoggingIn(true);
     setAuthErrorMsg(null);
     try {
-      const res = await googleSignIn({ forceConsent: true });
+      const res = await connectGoogleDrive({ forceConsent });
       if (res) {
         setUser(res.user);
         setToken(res.accessToken);
         setTokenExpiry(getTokenExpiryInfo());
+        setIsAuthGateOpen(false);
+        setForceConsent(false);
+        setUploadError(null);
+
+        if (res.user.displayName && !coverData.preparedBy) {
+          setCoverData((prev) => ({
+            ...prev,
+            preparedBy: res.user.displayName || '',
+          }));
+        }
+      }
+    } catch (err: any) {
+      console.error('Drive connect error:', err);
+      setAuthErrorMsg(err?.message || 'Could not connect Google Drive. Enable popups and try again.');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleReconnectWithSheetsConsent = async () => {
+    setIsLoggingIn(true);
+    setAuthErrorMsg(null);
+    try {
+      const res = await connectGoogleDrive({ forceConsent: true });
+      if (res) {
+        setUser(res.user);
+        setToken(res.accessToken);
+        setTokenExpiry(getTokenExpiryInfo());
+        setIsAuthGateOpen(false);
         setForceConsent(false);
         setUploadError(null);
       }
     } catch (err: any) {
-      setAuthErrorMsg(err?.message || 'Could not refresh Google permissions. Enable popups and try again.');
+      setAuthErrorMsg(err?.message || 'Could not refresh Google Drive permissions. Enable popups and try again.');
     } finally {
       setIsLoggingIn(false);
     }
@@ -1432,6 +1537,15 @@ export default function App() {
     if (!currentDoc) {
       setUploadError({ code: 'unknown', message: 'Upload a document first in Step 1.' });
       setCurrentStep(1);
+      return;
+    }
+
+    const studioQuota = canUseCoverStudioGeneration(isPro, 0);
+    if (!studioQuota.allowed) {
+      openProUpgradeModal(
+        `Free Cover Studio Limit Reached (${FREE_COVER_STUDIO_DOC_LIMIT}/${FREE_COVER_STUDIO_DOC_LIMIT})`,
+        `The Free plan includes up to ${FREE_COVER_STUDIO_DOC_LIMIT} Cover Studio document generations. Upgrade to PaperLink Pro ($2/year) for unlimited generations and watermark-free QR cards.`
+      );
       return;
     }
 
@@ -1480,12 +1594,14 @@ export default function App() {
 
         let pdfBytes: Uint8Array;
         const { mergeCoverWithPdf, generateCoverPagePdf } = await import('./services/pdfService');
+        const qrWmOpts = { includeFreeQrWatermark: !isPro };
         if (currentDoc.pdfArrayBuffer) {
-          pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, liveQr);
+          pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, liveQr, qrWmOpts);
         } else {
-          const coverPdf = await generateCoverPagePdf(coverData, liveQr);
+          const coverPdf = await generateCoverPagePdf(coverData, liveQr, qrWmOpts);
           pdfBytes = await coverPdf.save();
         }
+        if (!isPro) incrementCoverStudioGenCount();
 
         const safeBuffer = new Uint8Array(pdfBytes).slice().buffer;
         const mergedBlob = new Blob([safeBuffer as ArrayBuffer], { type: 'application/pdf' });
@@ -1914,6 +2030,15 @@ export default function App() {
       return;
     }
 
+    const studioQuota = canUseCoverStudioGeneration(isPro, 0);
+    if (!studioQuota.allowed) {
+      openProUpgradeModal(
+        `Free Cover Studio Limit Reached (${FREE_COVER_STUDIO_DOC_LIMIT}/${FREE_COVER_STUDIO_DOC_LIMIT})`,
+        `The Free plan includes up to ${FREE_COVER_STUDIO_DOC_LIMIT} Cover Studio document generations. Upgrade to PaperLink Pro ($2/year) for unlimited generations and watermark-free QR cards.`
+      );
+      return;
+    }
+
     setIsDownloading(true);
     setDownloadErrorMsg(null);
     setDownloadSuccessMsg(null);
@@ -1922,12 +2047,14 @@ export default function App() {
       let pdfBytes: Uint8Array;
 
       const { mergeCoverWithPdf, generateCoverPagePdf } = await import('./services/pdfService');
+      const qrWmOpts = { includeFreeQrWatermark: !isPro };
       if (currentDoc?.pdfArrayBuffer) {
-        pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, qrDataUrl || '');
+        pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, qrDataUrl || '', qrWmOpts);
       } else {
-        const coverPdf = await generateCoverPagePdf(coverData, qrDataUrl || '');
+        const coverPdf = await generateCoverPagePdf(coverData, qrDataUrl || '', qrWmOpts);
         pdfBytes = await coverPdf.save();
       }
+      if (!isPro) incrementCoverStudioGenCount();
 
       const safeBuffer = new Uint8Array(pdfBytes).slice().buffer;
       const blob = new Blob([safeBuffer as ArrayBuffer], { type: 'application/pdf' });
@@ -1972,10 +2099,11 @@ export default function App() {
     try {
       let pdfBytes: Uint8Array;
       const { mergeCoverWithPdf, generateCoverPagePdf } = await import('./services/pdfService');
+      const qrWmOpts = { includeFreeQrWatermark: !isPro };
       if (currentDoc?.pdfArrayBuffer) {
-        pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, qrDataUrl || '');
+        pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, qrDataUrl || '', qrWmOpts);
       } else {
-        const coverPdf = await generateCoverPagePdf(coverData, qrDataUrl || '');
+        const coverPdf = await generateCoverPagePdf(coverData, qrDataUrl || '', qrWmOpts);
         pdfBytes = await coverPdf.save();
       }
       const safeBuffer = new Uint8Array(pdfBytes).slice().buffer;
@@ -2151,7 +2279,7 @@ export default function App() {
         <AuthGateModal
           isOpen={isAuthGateOpen}
           onClose={() => setIsAuthGateOpen(false)}
-          onLogin={handleLogin}
+          onLogin={handleConnectDrive}
           isLoggingIn={isLoggingIn}
           actionTitle={authGateAction}
           errorMsg={authErrorMsg}
@@ -2403,7 +2531,17 @@ export default function App() {
           }`}
         >
           <Suspense fallback={<ToolLoadingFallback label="Loading tool workspace…" />}>
-          {activeView === 'privacy' || activeView === 'terms' ? (
+          {activeView === 'pricing' ? (
+            <PricingPage
+              user={user}
+              subscription={subscription}
+              theme={themeMode === 'dark' ? 'dark' : 'light'}
+              onBack={() => navigateView('home')}
+              onLogin={() => void handleLogin()}
+              onOpenLegal={(page) => navigateView(page)}
+              onRefreshSubscription={refreshSubscription}
+            />
+          ) : activeView === 'privacy' || activeView === 'terms' || activeView === 'refund' ? (
             <LegalPagesView
               page={activeView}
               onBack={() => navigateView('home')}
@@ -2423,6 +2561,19 @@ export default function App() {
               initialLetterheadPreset={pendingLetterheadPreset}
               onClearInitialLetterheadPreset={() => setPendingLetterheadPreset(null)}
               onLetterheadPresetsChanged={() => void refreshDocuments()}
+              isPro={isPro}
+              onRequestUpgrade={openProUpgradeModal}
+              onApplyCoverCopy={(copy) => {
+                setCoverData((prev) => ({
+                  ...prev,
+                  title: copy.title || prev.title,
+                  subtitle: copy.subtitle || prev.subtitle,
+                  summary: copy.summary || prev.summary,
+                }));
+                selectStudioSection('editor');
+                navigateView('studio');
+                setCurrentStep(2);
+              }}
             />
           ) : activeView === 'image-tools' ? (
             <ImageToolsPanel
@@ -2624,6 +2775,8 @@ export default function App() {
                       isPreparingFullPreview={isPreparingPreview}
                       isDriveUploaded={includeQr && !!uploadResult}
                       onUpdateCoverData={setCoverData}
+                      isPro={isPro}
+                      onRequestUpgrade={openProUpgradeModal}
                     />
                   </div>
                 </div>
@@ -2903,6 +3056,18 @@ export default function App() {
                                 qrDataUrl={qrDataUrl}
                                 onPreviewCover={handlePreviewMergedPdf}
                                 isPreparingPreview={isPreparingPreview}
+                                isPro={isPro}
+                                onRequestUpgrade={openProUpgradeModal}
+                                currentFileName={currentDoc?.name}
+                                coverTitle={coverData.title}
+                                documentTextExcerpt={coverData.summary}
+                                onApplySmartDriveMeta={(meta) => {
+                                  if (meta.fileName) {
+                                    setCurrentDoc((prev) =>
+                                      prev ? { ...prev, name: `${meta.fileName}.pdf` } : prev
+                                    );
+                                  }
+                                }}
                               />
                             )}
 
@@ -3200,8 +3365,10 @@ export default function App() {
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         user={user}
+        hasDriveAccess={!!token}
         isLoggingIn={isLoggingIn}
         onLogin={handleLogin}
+        onConnectDrive={handleConnectDrive}
         onLogout={handleLogout}
         profile={userProfile}
         isLoading={isLoadingProfile}
@@ -3256,6 +3423,20 @@ export default function App() {
           setSettingsInitialTab('feedback');
           setIsSettingsOpen(true);
         }}
+        isPro={isPro}
+        onRequestUpgrade={openProUpgradeModal}
+      />
+
+      <ProUpgradeModal
+        isOpen={proModalState.open}
+        onClose={() => setProModalState({ open: false })}
+        onViewPricing={() => navigateView('pricing')}
+        reasonTitle={proModalState.title}
+        reasonDescription={proModalState.description}
+        userEmail={user?.email}
+        userId={user?.uid}
+        theme={themeMode === 'dark' ? 'dark' : 'light'}
+        onCheckoutCompleted={refreshSubscription}
       />
       </Suspense>
       </div>

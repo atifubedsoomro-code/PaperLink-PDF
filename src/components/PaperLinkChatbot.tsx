@@ -104,6 +104,11 @@ import {
   convertPptToPdf,
 } from '../services/officeToolkit';
 import { solveDocumentWithAI, SolverInkStyle } from '../services/pdfSolverService';
+import {
+  FREE_DAILY_AI_CHAT_LIMIT,
+  getDailyAiChatUsage,
+  incrementDailyAiChatUsage,
+} from '../services/subscriptionService';
 
 export interface PaperLinkChatbotProps {
   activeView: AppView;
@@ -122,6 +127,8 @@ export interface PaperLinkChatbotProps {
   onSoundEnabledChange?: (enabled: boolean) => void;
   showMiniRobot?: boolean;
   onOpenFeedback?: () => void;
+  isPro?: boolean;
+  onRequestUpgrade?: (title: string, description: string) => void;
 }
 
 interface ChatArtifact {
@@ -754,7 +761,10 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
   onSoundEnabledChange,
   showMiniRobot = true,
   onOpenFeedback,
+  isPro = false,
+  onRequestUpgrade,
 }) => {
+  const [dailyUsage, setDailyUsage] = useState(() => getDailyAiChatUsage());
   const [isOpen, setIsOpen] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
   const [speedMode, setSpeedMode] = useState<'balanced' | 'fast'>(defaultSpeedMode);
@@ -2847,6 +2857,35 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
     const currentFiles = overrideFiles ? [...overrideFiles] : [...attachedFiles];
     if ((!trimmed && currentFiles.length === 0) || isBusy) return;
 
+    // Enforce Free daily AI chat limit (3 messages / day; unlimited for Pro)
+    if (!isPro) {
+      const currentQuota = getDailyAiChatUsage();
+      setDailyUsage(currentQuota);
+      if (currentQuota.remaining <= 0) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `limit_${Date.now()}`,
+            role: 'model',
+            text: `You have reached your **${FREE_DAILY_AI_CHAT_LIMIT} free PaperLink AI messages for today**. Upgrade to **PaperLink Pro ($2/year)** for unlimited daily AI messages and longer document analysis — or come back tomorrow when your free quota resets.`,
+            isError: true,
+          },
+        ]);
+        onRequestUpgrade?.(
+          'Daily Free AI Limit Reached (3/3)',
+          'Free accounts include 3 PaperLink AI messages per day. Upgrade to PaperLink Pro for just $2/year to unlock unlimited daily messages and extended document analysis.'
+        );
+        return;
+      }
+      const next = incrementDailyAiChatUsage();
+      setDailyUsage({
+        used: next.used,
+        limit: FREE_DAILY_AI_CHAT_LIMIT,
+        remaining: next.remaining,
+        date: currentQuota.date,
+      });
+    }
+
     const userDisplayText =
       trimmed || `Attached ${currentFiles.map((f) => f.name).join(', ')}`;
 
@@ -4081,6 +4120,39 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                 )}
 
                 <div ref={messagesEndRef} />
+              </div>
+
+              {/* Daily AI Plan Quota Strip */}
+              <div className="relative px-3 py-1 border-t border-black/[0.06] dark:border-white/[0.08] bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-2 text-[11px] shrink-0">
+                {isPro ? (
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                    Pro Plan · Unlimited AI messages
+                  </span>
+                ) : (
+                  <>
+                    <span
+                      className={`font-semibold ${
+                        dailyUsage.remaining === 0
+                          ? 'text-rose-600 dark:text-rose-400 font-bold'
+                          : 'text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      {dailyUsage.remaining}/{dailyUsage.limit} free messages left today
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onRequestUpgrade?.(
+                          'Unlimited PaperLink AI (Pro)',
+                          'Remove the 3-message daily limit and unlock longer document analysis plus all Pro AI tools for just $2/year.'
+                        )
+                      }
+                      className="text-amber-700 dark:text-yellow-400 font-extrabold hover:underline cursor-pointer"
+                    >
+                      Upgrade $2/yr →
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* Quick Context Frosted Yellow Chips */}

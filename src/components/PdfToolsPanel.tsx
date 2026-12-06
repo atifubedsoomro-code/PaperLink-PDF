@@ -46,6 +46,11 @@ import {
   Briefcase,
   Search,
   X,
+  Award,
+  Linkedin,
+  FileCheck2,
+  FolderGit2,
+  Globe2,
 } from 'lucide-react';
 import { MergeRearrangeModal } from './MergeRearrangeModal';
 import { motion } from 'motion/react';
@@ -118,6 +123,12 @@ const PdfCvDesignerTool = lazy(() =>
 const OfficeUtilityTools = lazy(() =>
   import('./OfficeUtilityTools').then((m) => ({ default: m.OfficeUtilityTools }))
 );
+const CertificateGeneratorTool = lazy(() =>
+  import('./CertificateGeneratorTool').then((m) => ({ default: m.CertificateGeneratorTool }))
+);
+const AiProToolsSuite = lazy(() =>
+  import('./AiProToolsSuite').then((m) => ({ default: m.AiProToolsSuite }))
+);
 
 export type PdfToolTab =
   | 'pdf-to-word'
@@ -136,8 +147,24 @@ export type PdfToolTab =
   | 'pdf-edit'
   | 'pdf-letterhead'
   | 'pdf-cv'
+  | 'pdf-certificate'
+  | 'ai-linkedin'
+  | 'ai-humanizer'
+  | 'ai-grammar'
+  | 'ai-assignments'
+  | 'ai-summarize'
+  | 'ai-translate'
   | 'pdf-protect'
   | OfficeUtilityTabId;
+
+const AI_PRO_TAB_IDS = new Set<PdfToolTab>([
+  'ai-linkedin',
+  'ai-humanizer',
+  'ai-grammar',
+  'ai-assignments',
+  'ai-summarize',
+  'ai-translate',
+]);
 
 interface PdfToolsPanelProps {
   activeTool: PdfToolTab;
@@ -157,6 +184,9 @@ interface PdfToolsPanelProps {
   initialLetterheadPreset?: LetterheadPresetRecord | null;
   onClearInitialLetterheadPreset?: () => void;
   onLetterheadPresetsChanged?: () => void;
+  isPro?: boolean;
+  onRequestUpgrade?: (title: string, description: string) => void;
+  onApplyCoverCopy?: (copy: { title: string; subtitle: string; summary: string }) => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -192,6 +222,13 @@ const PDF_TOOL_TABS: { id: PdfToolTab; label: string; icon: React.ComponentType<
   { id: 'pdf-sign', label: 'Sign & Stamp', icon: PenTool },
   { id: 'pdf-letterhead', label: 'Letterhead', icon: Building2 },
   { id: 'pdf-cv', label: 'CV Designer', icon: Briefcase },
+  { id: 'pdf-certificate', label: 'Certificates (Pro)', icon: Award },
+  { id: 'ai-linkedin', label: 'LinkedIn AI (Pro)', icon: Linkedin },
+  { id: 'ai-humanizer', label: 'Humanizer & Plag (Pro)', icon: FileCheck2 },
+  { id: 'ai-grammar', label: 'Grammar AI (Pro)', icon: Sparkles },
+  { id: 'ai-assignments', label: 'Bulk OCR Grade (Pro)', icon: FolderGit2 },
+  { id: 'ai-summarize', label: 'Summary & Copy (Pro)', icon: FileText },
+  { id: 'ai-translate', label: 'Translator AI (Pro)', icon: Globe2 },
   { id: 'pdf-protect', label: 'Protect PDF', icon: Lock },
 ];
 
@@ -219,6 +256,9 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   initialLetterheadPreset,
   onClearInitialLetterheadPreset,
   onLetterheadPresetsChanged,
+  isPro = false,
+  onRequestUpgrade,
+  onApplyCoverCopy,
 }) => {
   // Common feedback states
   const [isWorking, setIsWorking] = useState(false);
@@ -4055,11 +4095,13 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
         />
       )}
 
-      {/* TOOL 14D: CV & RESUME DESIGNER (20 TEMPLATES) */}
+      {/* TOOL 14D: CV & RESUME DESIGNER (20 TEMPLATES + AI/ATS PRO) */}
       {activeTool === 'pdf-cv' && (
         <PdfCvDesignerTool
           userProfile={userProfile}
           userEmail={userEmail || userProfile?.userEmail || ''}
+          isPro={isPro}
+          onRequestUpgrade={onRequestUpgrade}
           onOpenInCoverStudio={openGeneratedPdfInStudio}
           onError={setErrorMsg}
           onProgress={setProgress}
@@ -4067,6 +4109,24 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           setIsWorking={setIsWorking}
           onTaskComplete={onTaskComplete}
           onPreviewDocument={onPreviewDocument}
+        />
+      )}
+
+      {/* TOOL 14E: SINGLE & BULK CERTIFICATE GENERATOR (20 TEMPLATES · PRO) */}
+      {activeTool === 'pdf-certificate' && (
+        <CertificateGeneratorTool
+          isPro={isPro}
+          onRequestUpgrade={(title, description) => onRequestUpgrade?.(title, description)}
+        />
+      )}
+
+      {/* TOOLS 14F: AI PRO DOCUMENT SUITE */}
+      {AI_PRO_TAB_IDS.has(activeTool) && (
+        <AiProToolsSuite
+          tool={activeTool as any}
+          isPro={isPro}
+          onRequestUpgrade={(title, description) => onRequestUpgrade?.(title, description)}
+          onApplyCoverCopy={onApplyCoverCopy}
         />
       )}
 

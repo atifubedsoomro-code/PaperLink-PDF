@@ -16,6 +16,9 @@ import { executeDocumentSolve } from './api/solve-document.ts';
 import type { SolveDocumentRequest } from './api/solve-document.ts';
 import { executeAnalyzeDocument } from './api/analyze-document.ts';
 import type { AnalyzeDocumentRequest } from './api/analyze-document.ts';
+import { executeAiPro } from './api/ai-pro.ts';
+import type { AiProRequest } from './api/ai-pro.ts';
+import { executePaddleWebhook } from './api/paddle-webhook.ts';
 
 import {
   applyCorsHeaders,
@@ -37,6 +40,9 @@ async function createAppServer() {
     if (!applyCorsHeaders(req, res, allowedMethods)) return;
     next();
   });
+
+  // Preserve raw body for Paddle webhook HMAC-SHA256 verification before JSON parser
+  app.use('/api/paddle-webhook', express.raw({ type: 'application/json', limit: '512kb' }));
 
   // Align JSON body cap with Vercel's 4.5 MB limit (4.2 MB safe margin)
   app.use('/api/feedback', express.json({ limit: '64kb' }));
@@ -82,6 +88,26 @@ async function createAppServer() {
     if (!enforceRateLimit(req, res, { bucket: 'cover-suggestions', max: 15, windowMs: 60_000 })) return;
     const body = (req.body || {}) as CoverSuggestionsStartRequest;
     const result = await executeCoverSuggestions(body);
+    res.status(result.status).json(result.payload);
+  });
+
+  app.post('/api/ai-pro', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'ai-pro', max: 25, windowMs: 60_000 })) return;
+    const body = (req.body || {}) as AiProRequest;
+    const result = await executeAiPro(body);
+    res.status(result.status).json(result.payload);
+  });
+
+  app.post('/api/paddle-webhook', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'paddle-webhook', max: 120, windowMs: 60_000 })) return;
+    const rawBody = Buffer.isBuffer(req.body)
+      ? req.body.toString('utf8')
+      : typeof req.body === 'string'
+        ? req.body
+        : JSON.stringify(req.body || {});
+    const sigHeader = req.headers['paddle-signature'];
+    const signature = Array.isArray(sigHeader) ? sigHeader[0] || '' : sigHeader || '';
+    const result = await executePaddleWebhook(rawBody, signature);
     res.status(result.status).json(result.payload);
   });
 

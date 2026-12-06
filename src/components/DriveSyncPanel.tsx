@@ -15,6 +15,9 @@ import {
   Loader2,
   Clock,
   Smartphone,
+  Sparkles,
+  Tag,
+  Crown,
 } from 'lucide-react';
 import { DriveUploadMode, DriveUploadResult } from '../types';
 import { TokenExpiryInfo } from '../firebase';
@@ -22,6 +25,7 @@ import { TypewriterButton } from './TypewriterButton';
 import { RobotProgressBar } from './RobotProgressBar';
 import { FieldPreviewButton } from './FieldPreviewButton';
 import { triggerRobotToast } from '../services/robotToast';
+import { callAiPro } from '../services/aiProClient';
 
 interface DriveSyncPanelProps {
   uploadResult: DriveUploadResult | null;
@@ -42,6 +46,12 @@ interface DriveSyncPanelProps {
   qrDataUrl?: string | null;
   onPreviewCover?: () => void;
   isPreparingPreview?: boolean;
+  isPro?: boolean;
+  onRequestUpgrade?: (title: string, description: string) => void;
+  currentFileName?: string;
+  coverTitle?: string;
+  documentTextExcerpt?: string;
+  onApplySmartDriveMeta?: (meta: { fileName: string; folder: string; tags: string[]; description: string }) => void;
 }
 
 export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
@@ -63,11 +73,24 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
   qrDataUrl,
   onPreviewCover,
   isPreparingPreview = false,
+  isPro = false,
+  onRequestUpgrade,
+  currentFileName,
+  coverTitle,
+  documentTextExcerpt,
+  onApplySmartDriveMeta,
 }) => {
   const [copied, setCopied] = useState(false);
   const [mode, setMode] = useState<'auto' | 'manual'>('auto');
   const [manualUrl, setManualUrl] = useState('');
   const [manualError, setManualError] = useState<string | null>(null);
+  const [smartBusy, setSmartBusy] = useState(false);
+  const [smartMeta, setSmartMeta] = useState<{
+    suggestedFileName: string;
+    suggestedFolder: string;
+    tags: string[];
+    description: string;
+  } | null>(null);
   const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
   const markDirty = (key: string) =>
     setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -141,6 +164,47 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
 
     if (onManualLinkSubmit) {
       onManualLinkSubmit(trimmed);
+    }
+  };
+
+  const handleGenerateSmartDriveName = async () => {
+    if (!isPro) {
+      onRequestUpgrade?.(
+        'Smart Google Drive Auto-Naming & Auto-Tagging (Pro)',
+        'Upgrade to PaperLink Pro ($2/year) to auto-generate clean normalized Google Drive filenames, folder categories, and searchable tags.'
+      );
+      return;
+    }
+    setSmartBusy(true);
+    try {
+      const res = await callAiPro({
+        action: 'drive-smart-name',
+        fileName: currentFileName || 'document.pdf',
+        secondaryText: coverTitle || '',
+        text: documentTextExcerpt || '',
+      });
+      setSmartMeta(res);
+      onApplySmartDriveMeta?.({
+        fileName: res.suggestedFileName,
+        folder: res.suggestedFolder,
+        tags: res.tags || [],
+        description: res.description || '',
+      });
+      triggerRobotToast({
+        message: 'Smart Drive name & tags ready!',
+        subText: `${res.suggestedFileName}.pdf`,
+        expression: 'happy',
+        durationMs: 2800,
+      });
+    } catch (err: any) {
+      triggerRobotToast({
+        message: 'Could not generate smart tags',
+        subText: err?.message || 'Try again in a moment.',
+        expression: 'curious',
+        durationMs: 3200,
+      });
+    } finally {
+      setSmartBusy(false);
     }
   };
 
@@ -309,6 +373,51 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
                   <p className="text-[11px] opacity-75">QR opens original soft copy</p>
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Smart Auto-Naming & Auto-Tagging for Google Drive (Pro) */}
+          {!isUploading && (currentFileName || coverTitle) && (
+            <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/70 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
+                  <span>Smart Drive Auto-Name &amp; Tags</span>
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-700 dark:text-yellow-300 text-[10px] font-extrabold">
+                    <Crown className="w-2.5 h-2.5" />
+                    PRO
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleGenerateSmartDriveName()}
+                  disabled={smartBusy}
+                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-amber-400/50 bg-amber-400/15 hover:bg-amber-400/25 text-amber-900 dark:text-yellow-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  {smartBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Tag className="w-3 h-3" />}
+                  <span>{smartBusy ? 'Generating…' : smartMeta ? 'Regenerate' : 'Auto-Name & Tag'}</span>
+                </button>
+              </div>
+              {smartMeta && (
+                <div className="text-[11px] space-y-1.5 pt-1 border-t border-zinc-200 dark:border-zinc-800">
+                  <p className="font-mono text-zinc-900 dark:text-zinc-100 truncate">
+                    <strong>File:</strong> {smartMeta.suggestedFileName}.pdf
+                  </p>
+                  <p className="text-zinc-600 dark:text-zinc-400">
+                    <strong>Suggested Folder:</strong> {smartMeta.suggestedFolder}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {(smartMeta.tags || []).map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2 py-0.5 rounded bg-blue-500/10 dark:bg-yellow-400/12 text-blue-700 dark:text-yellow-300 font-semibold"
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -49,6 +49,8 @@ interface CoverPreviewProps {
   isPreparingFullPreview?: boolean;
   isDriveUploaded: boolean;
   onUpdateCoverData?: (updater: (prev: CoverData) => CoverData) => void;
+  isPro?: boolean;
+  onRequestUpgrade?: (title: string, description: string) => void;
 }
 
 const PAPER_W = 500;
@@ -122,6 +124,8 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
   qrDataUrl,
   onFullPreview,
   onUpdateCoverData,
+  isPro = false,
+  onRequestUpgrade,
 }) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activePageIndex, setActivePageIndex] = useState<number>(0);
@@ -446,7 +450,37 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
         >
           Scan For Drive Copy
         </span>
+
+        {!isPro && (
+          <span
+            data-cover-slot="qrWatermark"
+            className="text-[8px] font-bold tracking-[0.14em] uppercase mt-[3px] px-[5px] py-[1px] rounded-[3px] text-center leading-none select-none"
+            style={{
+              color: '#64748b',
+              backgroundColor: 'rgba(15, 23, 42, 0.06)',
+              border: '1px solid rgba(100, 116, 139, 0.25)',
+            }}
+          >
+            PaperLink Free
+          </span>
+        )}
       </div>
+
+      {!isPro && onRequestUpgrade && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestUpgrade(
+              'Remove QR Card Watermark (Pro)',
+              'Upgrade to PaperLink Pro ($2/year) to remove the mini PaperLink Free watermark from all QR cover cards and unlock unlimited Cover Studio documents.'
+            );
+          }}
+          className="mt-1 text-[10px] font-bold text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer print:hidden"
+        >
+          Remove watermark · Pro
+        </button>
+      )}
 
       <p
         data-cover-slot="qrCta"

@@ -42,7 +42,35 @@ const PDF_TOOL_META: Record<PdfToolTab, RouteMeta> = {
   },
   'pdf-cv': {
     title: 'CV & Resume Designer - PaperLink',
-    description: 'Build polished resumes and CVs from 20 structured templates and export print-ready PDFs.',
+    description: 'Build polished resumes and CVs from 20 structured templates with AI bullet rewriting and ATS scoring.',
+  },
+  'pdf-certificate': {
+    title: 'Single & Bulk Certificate Generator - PaperLink Pro',
+    description: 'Design awards from 20+ certificate templates and font pairings, and batch-generate PDFs or ZIPs from CSV/Excel.',
+  },
+  'ai-linkedin': {
+    title: 'AI LinkedIn Profile Analyzer - PaperLink Pro',
+    description: 'Score your LinkedIn profile for recruiter visibility and generate ready-to-paste headline, About, and experience edits.',
+  },
+  'ai-humanizer': {
+    title: 'Document Humanizer & Originality Check - PaperLink Pro',
+    description: 'Detect robotic phrasing and originality risk signals, then rewrite documents into natural human tone.',
+  },
+  'ai-grammar': {
+    title: 'AI Grammar & Style Checker - PaperLink Pro',
+    description: 'Proofread documents for grammar, spelling, punctuation, clarity, and tone with one-click fixes.',
+  },
+  'ai-assignments': {
+    title: 'Bulk Assignments Checker (AI-OCR) - PaperLink Pro',
+    description: 'Grade batches of scanned or handwritten student assignments with AI-OCR and export a CSV gradebook.',
+  },
+  'ai-summarize': {
+    title: 'AI Document Summarizer & Cover Copywriter - PaperLink Pro',
+    description: 'Summarize long documents into executive takeaways, study notes, or polished Cover Studio titles.',
+  },
+  'ai-translate': {
+    title: 'Multi-Language Document Translator - PaperLink Pro',
+    description: 'Translate full documents naturally into 25+ languages while preserving structure and formatting.',
   },
   'pdf-to-word': {
     title: 'PDF to Word - PaperLink',
@@ -217,6 +245,11 @@ export function getRouteMeta(params: {
           description: 'Client-side photo batch editing, background removal, and video utility suite.',
         }
       );
+    case 'pricing':
+      return {
+        title: 'Pricing ($2/year Pro Plan) - PaperLink',
+        description: 'Upgrade to PaperLink Pro for $2/year via Paddle. Unlimited PaperLink AI, bulk OCR assignment grading, 20+ certificate templates, and watermark-free QR covers.',
+      };
     case 'privacy':
       return {
         title: 'Privacy Policy - PaperLink',
@@ -226,6 +259,11 @@ export function getRouteMeta(params: {
       return {
         title: 'Terms of Service - PaperLink',
         description: 'Read the PaperLink terms of service and acceptable use guidelines.',
+      };
+    case 'refund':
+      return {
+        title: 'Refund Policy - PaperLink',
+        description: '14-day money-back guarantee and Paddle billing refund policy for PaperLink Pro.',
       };
     default:
       return {

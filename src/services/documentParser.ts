@@ -226,3 +226,65 @@ export async function renderPdfPages(arrayBuffer: ArrayBuffer, maxPages = 12): P
   const result = await renderPdfPagesAndExtractText(arrayBuffer, maxPages);
   return result.pageImageUrls;
 }
+
+/**
+ * Lightweight full-text extractor for AI analysis tools (skips canvas rendering).
+ */
+export async function extractDocumentText(
+  file: File,
+  maxChars = 50_000,
+  maxPdfPages = 40
+): Promise<{ text: string; pageCount?: number }> {
+  const extension = file.name.split('.').pop()?.toLowerCase() || '';
+
+  if (file.type === 'text/plain' || ['txt', 'md', 'csv', 'rtf'].includes(extension)) {
+    const raw = await file.text();
+    return { text: raw.slice(0, maxChars) };
+  }
+
+  const arrayBuffer = new Uint8Array(await file.arrayBuffer()).slice().buffer;
+
+  if (extension === 'docx') {
+    const result = await mammoth.extractRawText({ arrayBuffer: cloneArrayBuffer(arrayBuffer) });
+    return { text: (result.value || '').slice(0, maxChars) };
+  }
+
+  if (extension === 'pdf' || file.type === 'application/pdf') {
+    const pdfjsLib = getBundledPdfJs();
+    const loadingTask = pdfjsLib.getDocument({
+      data: cloneArrayBuffer(arrayBuffer),
+      useSystemFonts: true,
+      isEvalSupported: false,
+    });
+    const pdf = await loadingTask.promise;
+    const totalPages = Math.min(pdf.numPages, maxPdfPages);
+    const chunks: string[] = [];
+    let totalLen = 0;
+
+    for (let pageNum = 1; pageNum <= totalPages && totalLen < maxChars; pageNum++) {
+      try {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const pageStr = (textContent?.items || [])
+          .map((item: any) => (typeof item?.str === 'string' ? item.str : ''))
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (pageStr) {
+          chunks.push(pageStr);
+          totalLen += pageStr.length + 2;
+        }
+      } catch {
+        // skip unreadable page
+      }
+    }
+
+    return {
+      text: chunks.join('\n\n').slice(0, maxChars),
+      pageCount: pdf.numPages,
+    };
+  }
+
+  throw new Error(`Unsupported document format for text extraction: "${file.name}".`);
+}
+

@@ -260,77 +260,93 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               activeTab === 'feedback' ? 'max-w-md sm:max-w-xl lg:max-w-2xl' : 'max-w-md sm:max-w-lg'
             }`}
           >
-            {/* Compact Drawer Header */}
-            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 shrink-0 bg-zinc-50/90 dark:bg-zinc-950/90 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {showMiniRobot ? (
-              <MiniAiRobot
-                variant="topbar"
-                expressionOverride={activeTab === 'feedback' ? 'thumbs-up' : 'curious'}
-                popupPlacement="below-left"
-                externalPopup={null}
-                quickActions={[
-                  {
-                    label: activeTab === 'feedback' ? 'General' : 'Feedback',
-                    onClick: () => setActiveTab(activeTab === 'feedback' ? 'preferences' : 'feedback'),
-                  },
-                ]}
-                title="Click to say hi!"
-                sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_3px_6px_rgba(0,0,0,0.2)]"
+            {/* Elevated Drawer Header */}
+            <div className="relative px-4 py-3.5 border-b border-zinc-200/90 dark:border-zinc-800 shrink-0 bg-gradient-to-br from-[var(--pl-accent)]/12 via-zinc-50/95 to-sky-500/8 dark:from-[var(--pl-accent)]/10 dark:via-zinc-950/95 dark:to-cyan-500/8 flex items-center justify-between gap-3">
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[var(--pl-accent)] to-transparent opacity-80"
               />
-            ) : (
-              <div className="w-7 h-7 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center shrink-0">
-                {activeTab === 'feedback' ? (
-                  <MessageSquarePlus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                {showMiniRobot ? (
+                  <MiniAiRobot
+                    variant="topbar"
+                    expressionOverride={activeTab === 'feedback' ? 'thumbs-up' : 'curious'}
+                    popupPlacement="below-left"
+                    externalPopup={null}
+                    quickActions={[
+                      {
+                        label: activeTab === 'feedback' ? 'General' : 'Feedback',
+                        onClick: () => setActiveTab(activeTab === 'feedback' ? 'preferences' : 'feedback'),
+                      },
+                    ]}
+                    title="Click to say hi!"
+                    sizeClassName="w-9 h-9 overflow-visible drop-shadow-[0_3px_6px_rgba(0,0,0,0.2)]"
+                  />
                 ) : (
-                  <SlidersHorizontal className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <div className="w-8 h-8 rounded-xl bg-[linear-gradient(135deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center shrink-0 shadow-sm">
+                    {activeTab === 'feedback' ? (
+                      <MessageSquarePlus className="w-4 h-4 stroke-[2.5]" />
+                    ) : (
+                      <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
+                    )}
+                  </div>
                 )}
+                <div className="min-w-0">
+                  <h3 id="settings-modal-title" className="font-extrabold text-zinc-950 dark:text-white text-sm tracking-tight truncate">
+                    {activeTab === 'feedback' ? 'Feedback & Sheet Sync' : 'Settings'}
+                  </h3>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                    {activeTab === 'feedback' ? 'Reviews & live updates' : 'Themes, studio defaults & AI'}
+                  </p>
+                </div>
               </div>
-            )}
-            <h3 id="settings-modal-title" className="font-bold text-zinc-900 dark:text-white text-sm truncate">
-              {activeTab === 'feedback' ? 'Feedback & Google Sheet Sync' : 'Settings'}
-            </h3>
-          </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="inline-flex p-0.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setActiveTab('preferences')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
-                  activeTab === 'preferences'
-                    ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                }`}
-              >
-                General
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('feedback')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
-                  activeTab === 'feedback'
-                    ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                }`}
-              >
-                Feedback
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="inline-flex p-0.5 rounded-xl bg-zinc-200/75 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                  {(
+                    [
+                      { id: 'preferences', label: 'General' },
+                      { id: 'feedback', label: 'Feedback' },
+                    ] as const
+                  ).map((t) => {
+                    const isActive = activeTab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setActiveTab(t.id)}
+                        className={`relative px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                          isActive
+                            ? 'text-[var(--pl-cta-text)]'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="settingsActiveTabPill"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                          />
+                        )}
+                        <span className="relative z-10">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close settings"
+                  className="p-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white rounded-xl hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close settings"
-              className="p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-lg hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
         {/* Body */}
-        <div className="px-4 py-3 overflow-y-auto flex-1">
+        <div className="px-4 py-3.5 overflow-y-auto flex-1">
           {activeTab === 'feedback' ? (
             <div className="space-y-3">
               {/* Compact 2-Way Google Sheets Sync Connection Bar */}
@@ -413,75 +429,100 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="border-b border-zinc-200/80 dark:border-zinc-800/80">
-                <SettingRow
-                  icon={<MonitorDown className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />}
-                  label="Desktop / Mobile App"
-                  control={<AppInstallMiniButton />}
-                />
-              </div>
+            <div className="space-y-3.5">
+              {/* Group 1: Visual Theme Picker & Appearance */}
+              <section className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/45 p-3 space-y-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 inline-flex items-center gap-1.5">
+                    <Palette className="w-3 h-3 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)]" />
+                    <span>Appearance</span>
+                  </p>
+                  <AppInstallMiniButton />
+                </div>
 
-              {/* Group 1: Display */}
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
-                  Display
-                </p>
-                <div className="divide-y divide-zinc-200/75 dark:divide-zinc-800/80">
-                  <SettingRow
-                    icon={
-                      normalizedTheme === 'studio' ? (
-                        <Palette className="w-3.5 h-3.5 text-blue-600" />
-                      ) : normalizedTheme === 'dark' ? (
-                        <Moon className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                      ) : (
-                        <Sun className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                      )
-                    }
-                    label="Theme"
-                    control={
-                      <CompactSegmented
-                        value={normalizedTheme}
-                        onChange={(val) => onChangeThemeMode(val)}
-                        options={[
-                          {
-                            id: 'studio',
-                            label: 'Studio',
-                            icon: (
-                              <span
-                                aria-hidden="true"
-                                className="w-2.5 h-2.5 rounded-full border border-blue-700 shrink-0"
-                                style={{ background: 'linear-gradient(135deg, #f4f7fb 45%, #2563eb 45%)' }}
-                              />
-                            ),
-                          },
-                          {
-                            id: 'light',
-                            label: 'Light',
-                            icon: (
-                              <span
-                                aria-hidden="true"
-                                className="w-2.5 h-2.5 rounded-full border border-black/25 shrink-0"
-                                style={{ background: 'linear-gradient(135deg, #ffffff 45%, #facc15 45%)' }}
-                              />
-                            ),
-                          },
-                          {
-                            id: 'dark',
-                            label: 'Dark',
-                            icon: (
-                              <span
-                                aria-hidden="true"
-                                className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
-                                style={{ background: 'linear-gradient(135deg, #09090b 45%, #facc15 45%)' }}
-                              />
-                            ),
-                          },
-                        ]}
-                      />
-                    }
-                  />
+                {/* Interactive Theme Swatch Cards */}
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        id: 'studio' as const,
+                        label: 'Studio',
+                        sub: 'Cobalt',
+                        bg: '#f4f7fb',
+                        surface: '#ffffff',
+                        accent: '#2563eb',
+                        ink: '#0f172a',
+                      },
+                      {
+                        id: 'light' as const,
+                        label: 'Light',
+                        sub: 'Marigold',
+                        bg: '#fafaf9',
+                        surface: '#ffffff',
+                        accent: '#facc15',
+                        ink: '#18181b',
+                      },
+                      {
+                        id: 'dark' as const,
+                        label: 'Dark',
+                        sub: 'Obsidian',
+                        bg: '#09090b',
+                        surface: '#18181b',
+                        accent: '#facc15',
+                        ink: '#f4f4f5',
+                      },
+                    ]
+                  ).map((swatch) => {
+                    const active = normalizedTheme === swatch.id;
+                    return (
+                      <button
+                        key={swatch.id}
+                        type="button"
+                        onClick={() => onChangeThemeMode(swatch.id)}
+                        aria-pressed={active}
+                        className={`group relative rounded-xl p-1.5 border text-left transition-all cursor-pointer ${
+                          active
+                            ? 'border-[var(--pl-accent)] ring-2 ring-[var(--pl-accent)]/25 bg-white dark:bg-zinc-900 shadow-sm'
+                            : 'border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-zinc-700'
+                        }`}
+                      >
+                        <div
+                          className="h-10 rounded-lg p-1.5 flex flex-col justify-between border border-black/10 dark:border-white/10 overflow-hidden"
+                          style={{ backgroundColor: swatch.bg }}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="w-5 h-1.5 rounded-full" style={{ backgroundColor: swatch.accent }} />
+                            <span className="w-2 h-2 rounded-full opacity-45" style={{ backgroundColor: swatch.ink }} />
+                          </div>
+                          <div
+                            className="h-3.5 rounded-sm px-1 flex items-center gap-1"
+                            style={{ backgroundColor: swatch.surface }}
+                          >
+                            <span className="w-6 h-1 rounded-full opacity-50" style={{ backgroundColor: swatch.ink }} />
+                            <span className="w-3 h-1 rounded-full ml-auto" style={{ backgroundColor: swatch.accent }} />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-1 mt-1.5 px-0.5">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-zinc-900 dark:text-white leading-tight truncate">
+                              {swatch.label}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight truncate">
+                              {swatch.sub}
+                            </p>
+                          </div>
+                          {active && (
+                            <span className="w-4 h-4 rounded-full bg-[var(--pl-accent)] text-[var(--pl-cta-text)] flex items-center justify-center shrink-0">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
 
+                <div className="rounded-xl bg-white/90 dark:bg-zinc-950/75 border border-zinc-200/75 dark:border-zinc-800/80 px-2.5 divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
                   <SettingRow
                     icon={<Sparkles className="w-3.5 h-3.5 text-cyan-500" />}
                     label="Glow"
@@ -500,7 +541,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   <SettingRow
                     icon={<Type className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />}
-                    label="Text"
+                    label="Text Size"
                     control={
                       <CompactSegmented
                         value={textSize}
@@ -530,14 +571,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }
                   />
                 </div>
-              </div>
+              </section>
 
               {/* Group 2: Studio */}
-              <div className="pt-1 border-t border-zinc-200 dark:border-zinc-800">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
-                  Studio
+              <section className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/45 p-3 space-y-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <p className="px-0.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 inline-flex items-center gap-1.5">
+                  <FileText className="w-3 h-3 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)]" />
+                  <span>Cover Studio</span>
                 </p>
-                <div className="divide-y divide-zinc-200/75 dark:divide-zinc-800/80">
+                <div className="rounded-xl bg-white/90 dark:bg-zinc-950/75 border border-zinc-200/75 dark:border-zinc-800/80 px-2.5 divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
                   <SettingRow
                     icon={<FileText className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />}
                     label="Paper"
@@ -587,14 +629,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     />
                   )}
                 </div>
-              </div>
+              </section>
 
               {/* Group 3: PaperLink AI */}
-              <div className="pt-1 border-t border-zinc-200 dark:border-zinc-800">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
-                  PaperLink AI
+              <section className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/45 p-3 space-y-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <p className="px-0.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 inline-flex items-center gap-1.5">
+                  <Bot className="w-3 h-3 text-cyan-500" />
+                  <span>PaperLink AI</span>
                 </p>
-                <div className="divide-y divide-zinc-200/75 dark:divide-zinc-800/80">
+                <div className="rounded-xl bg-white/90 dark:bg-zinc-950/75 border border-zinc-200/75 dark:border-zinc-800/80 px-2.5 divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
                   <SettingRow
                     icon={<Bot className="w-3.5 h-3.5 text-cyan-500" />}
                     label="Engine"
@@ -668,18 +711,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     />
                   )}
                 </div>
-              </div>
+              </section>
 
-              {/* Group 4: Drive Account */}
-              <div className="pt-1 border-t border-zinc-200 dark:border-zinc-800">
-                <div className="flex items-center justify-between gap-2 py-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-6 h-6 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center shrink-0">
-                      <HardDrive className="w-3.5 h-3.5 text-emerald-500" />
-                    </span>
-                    <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 truncate">
-                      {user ? user.email || 'Google Drive' : 'Google Drive'}
-                    </span>
+              {/* Group 4: Account & Google Drive */}
+              <section className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-gradient-to-br from-zinc-50/90 to-emerald-500/[0.04] dark:from-zinc-900/60 dark:to-emerald-500/[0.06] p-3 space-y-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <p className="px-0.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 inline-flex items-center gap-1.5">
+                  <HardDrive className="w-3 h-3 text-emerald-500" />
+                  <span>Account &amp; Drive</span>
+                </p>
+
+                <div className="rounded-xl bg-white/95 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800 p-2.5 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {user?.photoURL ? (
+                      <img
+                        src={user.photoURL}
+                        alt={user.displayName || 'Account'}
+                        referrerPolicy="no-referrer"
+                        className="w-8 h-8 rounded-xl object-cover border border-emerald-500/40 shrink-0"
+                      />
+                    ) : (
+                      <span className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
+                        <HardDrive className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                        {user ? user.email || user.displayName || 'Google Account' : 'Not signed in'}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {user
+                          ? accessToken
+                            ? 'Auto sign-in on · Drive connected'
+                            : 'Auto sign-in on · Drive connects in Studio'
+                          : 'Sign in once to stay remembered'}
+                      </p>
+                    </div>
                   </div>
 
                   {user ? (
@@ -687,33 +753,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="button"
                       onClick={onReconnectWithConsent}
                       disabled={isLoggingIn}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:border-yellow-400 border border-zinc-200 dark:border-zinc-800 text-[11px] font-bold text-zinc-700 dark:text-zinc-300 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 hover:border-[var(--pl-accent)] border border-zinc-200 dark:border-zinc-700 text-[11px] font-bold text-zinc-800 dark:text-zinc-200 cursor-pointer whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
                     >
                       <RefreshCw className={`w-3 h-3 ${isLoggingIn ? 'animate-spin' : ''}`} />
-                      <span>{accessToken ? 'Reconnect' : 'Authorize'}</span>
+                      <span>{accessToken ? 'Reconnect' : 'Connect Drive'}</span>
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={onLogin}
                       disabled={isLoggingIn}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-xs hover:brightness-105 transition-all disabled:opacity-50"
                     >
                       <span>{isLoggingIn ? 'Signing in...' : 'Sign in'}</span>
                     </button>
                   )}
                 </div>
-              </div>
+              </section>
 
-              {/* Compact Quick Actions */}
-              <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {/* Quick Actions Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
                     onStartTutorial();
                   }}
-                  className="py-1.5 px-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 hover:border-yellow-400 text-zinc-800 dark:text-zinc-200 text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                  className="py-2 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/75 hover:border-[var(--pl-accent)] text-zinc-800 dark:text-zinc-200 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03)] whitespace-nowrap"
                 >
                   <GraduationCap className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />
                   <span>Guide</span>
@@ -723,7 +789,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleClearDraftsClick}
-                    className="py-1.5 px-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 hover:border-amber-400 text-zinc-800 dark:text-zinc-200 text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                    className="py-2 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/75 hover:border-amber-400 text-zinc-800 dark:text-zinc-200 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03)] whitespace-nowrap"
                   >
                     {draftsCleared ? (
                       <>
@@ -742,7 +808,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={onResetPreferences}
-                  className="py-1.5 px-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 text-zinc-700 dark:text-zinc-300 text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                  className="py-2 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/75 hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 text-zinc-700 dark:text-zinc-300 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03)] whitespace-nowrap"
                 >
                   <RotateCcw className="w-3 h-3 shrink-0" />
                   <span>Reset</span>
@@ -752,7 +818,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   href="https://chromewebstore.google.com/detail/paperlink-mini-pdf-image/hihihdajfamblhemnmboanfdfegfhocj"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="py-1.5 px-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                  className="py-2 px-2.5 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] text-[11px] font-bold inline-flex items-center justify-center gap-1 shadow-xs hover:brightness-105 transition-all whitespace-nowrap"
                 >
                   <Puzzle className="w-3 h-3 shrink-0" />
                   <span>Extension</span>
@@ -761,7 +827,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {onOpenConsentSettings && (
-                <div className="pt-2 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <button
                     type="button"
                     onClick={() => {
