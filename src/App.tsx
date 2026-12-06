@@ -91,6 +91,8 @@ import { OnboardingTutorial } from './components/OnboardingTutorial';
 import type { PreviewTarget } from './components/DocumentPreviewModal';
 import { COVER_THEMES } from './constants/themes';
 import { getRouteMeta } from './constants/routeMeta';
+import { ConsentBanner } from './components/ConsentBanner';
+import { ConsentChoice, readConsentRecord, saveConsentChoice } from './services/consent';
 
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
@@ -594,6 +596,18 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>(() => initialRouteRef.current!.view);
   const [isNotFound, setIsNotFound] = useState<boolean>(() => initialRouteRef.current!.isNotFound);
   const [notFoundPath, setNotFoundPath] = useState<string>(() => initialRouteRef.current!.unknownPath || '');
+  const [consentChoice, setConsentChoice] = useState<ConsentChoice | null>(
+    () => readConsentRecord()?.choice ?? null
+  );
+  const [isConsentBannerOpen, setIsConsentBannerOpen] = useState<boolean>(
+    () => readConsentRecord() === null
+  );
+
+  const handleSaveConsent = useCallback((choice: ConsentChoice) => {
+    const saved = saveConsentChoice(choice);
+    setConsentChoice(saved.choice);
+    setIsConsentBannerOpen(false);
+  }, []);
   const [studioSection, setStudioSection] = useState<StudioSection>(() => initialRouteRef.current!.studioSection);
   const [studioSlideDir, setStudioSlideDir] = useState<1 | -1>(1);
   const studioSectionRef = useRef<StudioSection>(studioSection);
@@ -2181,6 +2195,8 @@ export default function App() {
             setCurrentStep(1);
             setTimeout(() => setIsTutorialOpen(true), 120);
           }}
+          consentChoice={consentChoice}
+          onOpenConsentSettings={() => setIsConsentBannerOpen(true)}
           user={user}
           accessToken={token}
           onLogin={handleLogin}
@@ -2357,6 +2373,7 @@ export default function App() {
               onOpenPdfTool={openPdfTool}
               onOpenImageTool={openImageTool}
               onOpenLegal={(page) => navigateView(page)}
+              onOpenConsentSettings={() => setIsConsentBannerOpen(true)}
               neonGlowMode={neonGlowMode}
               user={user}
               accessToken={token}
@@ -3204,6 +3221,14 @@ export default function App() {
         stampPresets={stampPresets}
         onApplyStampPreset={handleApplyStampPresetToCover}
         onDeleteStampPreset={handleDeleteStampPreset}
+      />
+
+      <ConsentBanner
+        isOpen={isConsentBannerOpen}
+        currentChoice={consentChoice}
+        onAccept={() => handleSaveConsent('accepted')}
+        onDecline={() => handleSaveConsent('declined')}
+        onOpenPrivacy={() => navigateView('privacy')}
       />
 
       <PaperLinkChatbot

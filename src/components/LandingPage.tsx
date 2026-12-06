@@ -52,6 +52,7 @@ interface LandingPageProps {
   onOpenPdfTool: (tool: PdfToolTab) => void;
   onOpenImageTool: (tool: ImageToolTab) => void;
   onOpenLegal?: (page: 'privacy' | 'terms') => void;
+  onOpenConsentSettings?: () => void;
   neonGlowMode?: NeonGlowMode;
   user: User | null;
   accessToken: string | null;
@@ -130,6 +131,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenPdfTool,
   onOpenImageTool,
   onOpenLegal,
+  onOpenConsentSettings,
   neonGlowMode = 'full',
   user,
   accessToken,
@@ -522,6 +524,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               >
                 Terms of Service
               </button>
+              {onOpenConsentSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenConsentSettings}
+                  className="hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  Cookie &amp; privacy settings
+                </button>
+              )}
             </div>
           </div>
         </footer>

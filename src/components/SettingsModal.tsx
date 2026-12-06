@@ -27,7 +27,9 @@ import {
   Palette,
   Copy,
   MonitorDown,
+  ShieldCheck,
 } from 'lucide-react';
+import type { ConsentChoice } from '../services/consent';
 import { AnimatePresence, motion } from 'motion/react';
 import { FeedbackSection } from './FeedbackSection';
 import { MiniAiRobot } from './MiniAiRobot';
@@ -75,6 +77,8 @@ interface SettingsModalProps {
   onClearDrafts?: () => void;
   onResetPreferences: () => void;
   onStartTutorial: () => void;
+  consentChoice?: ConsentChoice | null;
+  onOpenConsentSettings?: () => void;
   user: User | null;
   accessToken: string | null;
   onLogin: () => void;
@@ -185,6 +189,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClearDrafts,
   onResetPreferences,
   onStartTutorial,
+  consentChoice,
+  onOpenConsentSettings,
   user,
   accessToken,
   onLogin,
@@ -753,6 +759,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <ExternalLink className="w-2.5 h-2.5 shrink-0" />
                 </a>
               </div>
+
+              {onOpenConsentSettings && (
+                <div className="pt-2 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenConsentSettings();
+                    }}
+                    className="inline-flex items-center gap-1.5 font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white underline-offset-2 hover:underline cursor-pointer transition-colors"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Cookie &amp; privacy settings</span>
+                  </button>
+                  {consentChoice && (
+                    <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 shrink-0">
+                      Optional: {consentChoice === 'accepted' ? 'Accepted' : 'Declined'}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
