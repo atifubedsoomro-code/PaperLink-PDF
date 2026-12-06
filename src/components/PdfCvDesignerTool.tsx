@@ -482,31 +482,46 @@ export const PdfCvDesignerTool: React.FC<PdfCvDesignerToolProps> = ({
       )}
 
       {/* Horizontal Step Tabs */}
-      <div className="overflow-x-auto pb-1">
-        <div className="inline-flex min-w-full sm:min-w-0 items-center gap-1 p-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/90">
-          {EDITOR_TABS.map((tab, idx) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  setShowMobilePreview(false);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm border border-slate-200/80 dark:border-slate-700'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
-                }`}
-              >
-                <span className="text-[11px] font-bold tabular-nums opacity-60">{idx + 1}.</span>
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+      <div className="space-y-1.5">
+        <div className="flex sm:hidden items-center justify-between gap-2 px-0.5 text-xs">
+          <span className="font-mono font-bold text-blue-700 dark:text-yellow-400 tabular-nums">
+            Step {tabIndex + 1} of {EDITOR_TABS.length}
+          </span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+            {EDITOR_TABS[tabIndex]?.label}
+          </span>
+        </div>
+        <div className="overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1">
+          <div className="inline-flex min-w-full sm:min-w-0 items-center justify-between sm:justify-start gap-1 p-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/90">
+            {EDITOR_TABS.map((tab, idx) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-label={`Step ${idx + 1}: ${tab.label}`}
+                  aria-current={active ? 'step' : undefined}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setShowMobilePreview(false);
+                  }}
+                  className={`snap-start flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm border border-slate-200/80 dark:border-slate-700 font-bold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  <span className="text-xs sm:text-[11px] font-bold tabular-nums sm:opacity-60">
+                    {idx + 1}
+                    <span className="hidden sm:inline">.</span>
+                  </span>
+                  <Icon className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

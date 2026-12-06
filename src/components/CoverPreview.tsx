@@ -1037,7 +1037,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
               `mt-[8px] flex flex-col gap-[10px] p-1 ${isCentered ? 'text-center items-center' : ''}`
             )}
           >
-            <h1
+            <p
               data-cover-slot="title"
               className="leading-[1.2] tracking-tight break-words w-full"
               style={{
@@ -1050,7 +1050,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
               }}
             >
               {coverData.title || currentDoc?.extractedTitle || currentDoc?.name || 'Document Title'}
-            </h1>
+            </p>
 
             {coverData.subtitle && (
               <p

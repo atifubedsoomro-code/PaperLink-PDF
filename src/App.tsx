@@ -90,6 +90,7 @@ import type {
 import { OnboardingTutorial } from './components/OnboardingTutorial';
 import type { PreviewTarget } from './components/DocumentPreviewModal';
 import { COVER_THEMES } from './constants/themes';
+import { getRouteMeta } from './constants/routeMeta';
 
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
@@ -366,6 +367,8 @@ interface ParsedRoute {
   studioSection: StudioSection;
   pdfTool: PdfToolTab;
   imageTool: ImageToolTab;
+  isNotFound: boolean;
+  unknownPath?: string;
 }
 
 function readInitialRoute(): ParsedRoute {
@@ -374,11 +377,15 @@ function readInitialRoute(): ParsedRoute {
     studioSection: 'editor',
     pdfTool: 'pdf-edit',
     imageTool: 'bg-remove',
+    isNotFound: false,
   };
   if (typeof window === 'undefined') return fallback;
   const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
   const path = rawPath.toLowerCase();
 
+  if (path === '/' || path === '/index.html') {
+    return fallback;
+  }
   if (path === '/privacy' || path === '/privacy-policy') {
     return { ...fallback, view: 'privacy' };
   }
@@ -395,21 +402,33 @@ function readInitialRoute(): ParsedRoute {
     return { ...fallback, view: 'tools', pdfTool: 'pdf-merge' };
   }
   if (path === '/tools' || path.startsWith('/tools/')) {
-    const slug = path.slice('/tools'.length).replace(/^\/+/, '').split('/')[0] || '';
+    const rest = path.slice('/tools'.length).replace(/^\/+/, '');
+    if (!rest) {
+      return { ...fallback, view: 'tools', pdfTool: 'pdf-edit' };
+    }
+    const slug = rest.split('/')[0] || '';
+    const hasExtraSegments = rest.includes('/');
     const resolved =
       (VALID_PDF_TOOLS.has(slug as PdfToolTab) ? (slug as PdfToolTab) : undefined) ||
-      PDF_TOOL_ALIASES[slug] ||
-      'pdf-edit';
+      PDF_TOOL_ALIASES[slug];
+    if (!resolved || hasExtraSegments) {
+      return { ...fallback, isNotFound: true, unknownPath: rawPath };
+    }
     return { ...fallback, view: 'tools', pdfTool: resolved };
   }
   if (path === '/image-tools' || path.startsWith('/image-tools/')) {
-    const slug = path.slice('/image-tools'.length).replace(/^\/+/, '').split('/')[0] || '';
-    const resolved = VALID_IMAGE_TOOLS.has(slug as ImageToolTab)
-      ? (slug as ImageToolTab)
-      : 'bg-remove';
-    return { ...fallback, view: 'image-tools', imageTool: resolved };
+    const rest = path.slice('/image-tools'.length).replace(/^\/+/, '');
+    if (!rest) {
+      return { ...fallback, view: 'image-tools', imageTool: 'bg-remove' };
+    }
+    const slug = rest.split('/')[0] || '';
+    const hasExtraSegments = rest.includes('/');
+    if (!VALID_IMAGE_TOOLS.has(slug as ImageToolTab) || hasExtraSegments) {
+      return { ...fallback, isNotFound: true, unknownPath: rawPath };
+    }
+    return { ...fallback, view: 'image-tools', imageTool: slug as ImageToolTab };
   }
-  return fallback;
+  return { ...fallback, isNotFound: true, unknownPath: rawPath };
 }
 
 function readInitialView(): AppView {
@@ -573,6 +592,8 @@ export default function App() {
     initialRouteRef.current = readInitialRoute();
   }
   const [activeView, setActiveView] = useState<AppView>(() => initialRouteRef.current!.view);
+  const [isNotFound, setIsNotFound] = useState<boolean>(() => initialRouteRef.current!.isNotFound);
+  const [notFoundPath, setNotFoundPath] = useState<string>(() => initialRouteRef.current!.unknownPath || '');
   const [studioSection, setStudioSection] = useState<StudioSection>(() => initialRouteRef.current!.studioSection);
   const [studioSlideDir, setStudioSlideDir] = useState<1 | -1>(1);
   const studioSectionRef = useRef<StudioSection>(studioSection);
@@ -788,6 +809,8 @@ export default function App() {
   // Route switcher syncing full URL paths for every view and tool
   const navigateView = useCallback((view: AppView | 'batch' | 'library') => {
     setAuthErrorMsg(null);
+    setIsNotFound(false);
+    setNotFoundPath('');
     let targetPath = '/';
     if (view === 'batch') {
       setActivePdfTool('pdf-merge');
@@ -823,6 +846,8 @@ export default function App() {
 
   const openPdfTool = useCallback((tool: PdfToolTab) => {
     setAuthErrorMsg(null);
+    setIsNotFound(false);
+    setNotFoundPath('');
     activePdfToolRef.current = tool;
     setActivePdfTool(tool);
     setActiveView('tools');
@@ -831,6 +856,8 @@ export default function App() {
 
   const openImageTool = useCallback((tool: ImageToolTab) => {
     setAuthErrorMsg(null);
+    setIsNotFound(false);
+    setNotFoundPath('');
     activeImageToolRef.current = tool;
     setActiveImageTool(tool);
     setActiveView('image-tools');
@@ -844,10 +871,39 @@ export default function App() {
       setStudioSection(parsed.studioSection);
       setActivePdfTool(parsed.pdfTool);
       setActiveImageTool(parsed.imageTool);
+      setIsNotFound(parsed.isNotFound);
+      setNotFoundPath(parsed.unknownPath || '');
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  // Update unique document.title and meta description on every route/tool change
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const meta = getRouteMeta({
+      view: activeView,
+      studioSection,
+      pdfTool: activePdfTool,
+      imageTool: activeImageTool,
+      isNotFound,
+    });
+    document.title = meta.title;
+
+    const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    upsertMeta('name', 'description', meta.description);
+    upsertMeta('property', 'og:title', meta.title);
+    upsertMeta('property', 'og:description', meta.description);
+  }, [activeView, studioSection, activePdfTool, activeImageTool, isNotFound]);
 
   // Sync 3-mode Theme (Default Studio Cobalt, Light Gold, Dark Gold) to document root
   useEffect(() => {
@@ -2152,6 +2208,13 @@ export default function App() {
         onSelectStudioStep={(step) => setCurrentStep(step)}
       />
 
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-yellow-400 focus:text-zinc-950 focus:font-bold focus:text-sm focus:shadow-xl"
+      >
+        Skip to main content
+      </a>
+
       <Navbar
         user={user}
         hasDriveAccess={!!token}
@@ -2239,9 +2302,55 @@ export default function App() {
         </div>
       )}
 
-      {/* VIEW: LANDING PAGE */}
-      {activeView === 'home' ? (
-        <main className="flex-1">
+      {/* VIEW: 404 NOT FOUND */}
+      {isNotFound ? (
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-16 sm:py-24 flex items-center justify-center focus:outline-none"
+        >
+          <LiquidCrystalCard accentGlow="yellow" className="w-full rounded-3xl p-6 sm:p-10 text-center space-y-5">
+            <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono font-bold text-amber-700 dark:text-yellow-400">
+              404 · Route Not Found
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-950 dark:text-white">
+              Page not found
+            </h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed max-w-md mx-auto">
+              We couldn&apos;t find a PaperLink page at{' '}
+              <code className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 font-mono text-xs text-zinc-900 dark:text-zinc-100 break-all">
+                {notFoundPath || '/'}
+              </code>
+              . It may have moved or the link may have a typo.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => navigateView('home')}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-bold text-sm cursor-pointer transition-colors shadow-sm"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Go home</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateView('studio')}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-semibold text-sm cursor-pointer transition-colors"
+              >
+                <span>Open Cover Studio</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openPdfTool('pdf-merge')}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-semibold text-sm cursor-pointer transition-colors"
+              >
+                <span>PDF &amp; Office Tools</span>
+              </button>
+            </div>
+          </LiquidCrystalCard>
+        </main>
+      ) : activeView === 'home' ? (
+        <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
           <Suspense fallback={<ToolLoadingFallback label="Loading PaperLink…" />}>
             <LandingPage
               onNavigate={navigateView}
@@ -2264,7 +2373,9 @@ export default function App() {
         </main>
       ) : (
         <main
-          className={`flex-1 w-full mx-auto px-3 sm:px-6 ${
+          id="main-content"
+          tabIndex={-1}
+          className={`flex-1 w-full mx-auto px-3 sm:px-6 focus:outline-none ${
             activeView === 'studio'
               ? studioSection === 'editor'
                 ? 'max-w-[1660px] lg:px-6 py-2.5 pb-20 md:pb-3'
@@ -2331,9 +2442,9 @@ export default function App() {
                         sizeClassName="w-7 h-7 overflow-visible drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]"
                       />
                     )}
-                    <span className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-white whitespace-nowrap">
+                    <h1 className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-white whitespace-nowrap">
                       Cover Studio
-                    </span>
+                    </h1>
                     <span className="text-zinc-400 dark:text-zinc-600" aria-hidden="true">
                       ·
                     </span>

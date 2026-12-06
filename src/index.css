@@ -247,13 +247,23 @@ textarea:focus-visible,
 
 /* Minimum 44x44px touch targets on touch/coarse-pointer devices */
 @media (pointer: coarse) {
-  header button,
-  header a[href],
-  nav button,
-  nav a[href],
-  [role="dialog"] button {
+  button:not([data-compact-control="true"]),
+  a[href],
+  [role="button"],
+  [role="tab"],
+  select,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]) {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* Keep thin 4px progress bar buttons visually slim while preserving comfortable vertical tap target */
+  button[data-tour-progress-bar="true"] {
+    min-height: 44px;
+    min-width: 0;
+    padding-top: 20px;
+    padding-bottom: 20px;
+    background: transparent !important;
   }
 }
 

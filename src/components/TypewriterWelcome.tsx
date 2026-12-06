@@ -200,7 +200,7 @@ export const TypewriterWelcome: React.FC<TypewriterWelcomeProps> = ({
           </div>
 
           <div className="min-h-[48px] sm:min-h-[60px] flex items-center">
-            <h1 className="text-xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight break-words">
+            <h2 className="text-xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight break-words">
               {displayedLine1}
               {currentLine === 1 && (
                 <motion.span
@@ -209,7 +209,7 @@ export const TypewriterWelcome: React.FC<TypewriterWelcomeProps> = ({
                   className="inline-block w-2.5 sm:w-3.5 h-6 sm:h-9 bg-blue-600 dark:bg-yellow-400 ml-1.5 align-middle rounded-[2px]"
                 />
               )}
-            </h1>
+            </h2>
           </div>
 
           <div className="min-h-[40px] sm:min-h-[52px] flex items-center pt-1">

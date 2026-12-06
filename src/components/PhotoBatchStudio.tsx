@@ -1283,7 +1283,10 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div
+          data-photo-batch-toolbar="true"
+          className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto min-w-0"
+        >
           <button
             type="button"
             onClick={handleUndo}

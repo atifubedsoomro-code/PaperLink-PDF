@@ -609,21 +609,23 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
       {/* Soft Ground Contact Shadow */}
       {showGroundShadow && (
         <motion.ellipse
-          cx="32"
-          cy="61"
-          rx="14.5"
-          ry="2.2"
+          cx={32}
+          cy={61}
+          rx={14.5}
+          ry={2.2}
           fill="#0f172a"
+          initial={{ scaleX: 1, opacity: 0.22 }}
+          style={{ transformOrigin: '32px 61px', transformBox: 'view-box' }}
           animate={
             prefersReducedMotion
-              ? undefined
+              ? { scaleX: 1, opacity: 0.22 }
               : isHop
-              ? { rx: [14.5, 16, 9, 10, 15.5, 14.5], opacity: [0.22, 0.26, 0.08, 0.1, 0.25, 0.22] }
+              ? { scaleX: [1, 1.1, 0.62, 0.69, 1.07, 1], opacity: [0.22, 0.26, 0.08, 0.1, 0.25, 0.22] }
               : isCelebrate || isThumbsUp
-              ? { rx: [14.5, 12.2, 14.5], opacity: [0.22, 0.14, 0.22] }
-              : { rx: [14.5, 13.6, 14.5], opacity: [0.22, 0.18, 0.22] }
+              ? { scaleX: [1, 0.84, 1], opacity: [0.22, 0.14, 0.22] }
+              : { scaleX: [1, 0.94, 1], opacity: [0.22, 0.18, 0.22] }
           }
-          transition={{ duration: isHop ? 0.98 : 2.5, repeat: Infinity, ease: 'easeInOut' }}
+          transition={{ duration: isHop ? 0.98 : 2.5, repeat: prefersReducedMotion ? 0 : Infinity, ease: 'easeInOut' }}
         />
       )}
 

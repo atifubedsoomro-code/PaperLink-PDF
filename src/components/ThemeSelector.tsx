@@ -134,7 +134,7 @@ const TemplateLiveThumb: React.FC<{ theme: CoverTheme }> = ({ theme }) => {
 
       {/* Category Corner Badge */}
       <span
-        className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[8px] font-bold uppercase tracking-wider backdrop-blur-xs"
+        className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[11px] leading-tight font-bold uppercase tracking-wider backdrop-blur-xs"
       >
         {theme.category}
       </span>
@@ -273,7 +273,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
                 <h4 className="font-bold text-xs text-zinc-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-yellow-400 transition-colors line-clamp-1">
                   {theme.name}
                 </h4>
-                <p className="text-[10px] text-zinc-600 dark:text-zinc-400 line-clamp-1 mt-0.5">
+                <p className="text-[11px] text-zinc-600 dark:text-zinc-400 line-clamp-1 mt-0.5">
                   {theme.description}
                 </p>
               </div>
@@ -291,7 +291,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
                   className="w-2.5 h-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 shrink-0"
                   style={{ backgroundColor: theme.backgroundColor }}
                 />
-                <span className="text-[9px] text-zinc-500 font-mono ml-auto uppercase truncate">
+                <span className="text-[11px] text-zinc-500 font-mono ml-auto uppercase truncate">
                   {theme.defaultFont}
                 </span>
               </div>

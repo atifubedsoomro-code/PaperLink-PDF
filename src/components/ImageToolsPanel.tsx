@@ -42,6 +42,8 @@ import {
   Film,
   Stamp,
   Scissors,
+  Search,
+  X,
 } from 'lucide-react';
 import {
   BgFillMode,
@@ -200,6 +202,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
   const [progress, setProgress] = useState<{ percent: number; status: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
+  const [sidebarQuery, setSidebarQuery] = useState('');
 
   const resetFeedback = () => {
     setErrorMsg(null);
@@ -1171,19 +1174,40 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
     };
   }, []);
 
+  const normalizedSidebarQuery = sidebarQuery.trim().toLowerCase();
+  const filteredVideoTabs = IMAGE_TOOL_TABS.filter(
+    (t) =>
+      t.section === 'video' &&
+      (!normalizedSidebarQuery ||
+        t.label.toLowerCase().includes(normalizedSidebarQuery) ||
+        t.id.includes(normalizedSidebarQuery))
+  );
+  const filteredImageTabs = IMAGE_TOOL_TABS.filter(
+    (t) =>
+      t.section === 'image' &&
+      (!normalizedSidebarQuery ||
+        t.label.toLowerCase().includes(normalizedSidebarQuery) ||
+        t.id.includes(normalizedSidebarQuery))
+  );
+  const activeToolLabel =
+    IMAGE_TOOL_TABS.find((t) => t.id === activeTool)?.label || 'Image & Video Tools';
+
   return (
     <div className="flex flex-col lg:flex-row lg:items-stretch gap-4 lg:h-[calc(100vh-5.75rem)] lg:overflow-hidden">
-      {/* Desktop Left Compact 11-Tool Sidebar (Fits 100% zoom cleanly without scrolling past header) */}
-      <aside className="hidden lg:flex lg:w-56 shrink-0 lg:h-full flex-col">
-        <LiquidCrystalCard className="h-full rounded-2xl p-3 flex flex-col gap-3 overflow-hidden">
+      {/* Desktop Left Sticky Sidebar with its own scroll and search */}
+      <aside
+        aria-label="Image and video tools"
+        className="hidden lg:flex lg:w-56 shrink-0 lg:sticky lg:top-0 lg:h-full flex-col"
+      >
+        <LiquidCrystalCard className="h-full rounded-2xl p-3 flex flex-col gap-2.5 overflow-hidden">
           <div className="px-1 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
                 Image &amp; Video Tools
               </p>
-              <h1 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight mt-0.5">
+              <p className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight mt-0.5">
                 Media Design Suite
-              </h1>
+              </p>
             </div>
             <MiniAiRobot
               variant="topbar"
@@ -1200,72 +1224,112 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             />
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1">
-            <p className="px-2 pt-0.5 pb-1 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-              Video Suite
-            </p>
-            {IMAGE_TOOL_TABS.filter((t) => t.section === 'video').map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTool === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    resetFeedback();
-                    onToolChange(tab.id);
-                  }}
-                  className={`relative w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
-                    isActive
-                      ? 'text-[var(--pl-cta-text)] font-bold'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="imageStudioActiveDroplet"
-                      transition={{ type: 'spring', stiffness: 380, damping: 28, mass: 0.75 }}
-                      className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
-                    />
-                  )}
-                  <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                  <span className="relative z-10 truncate">{tab.label}</span>
-                </button>
-              );
-            })}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={sidebarQuery}
+              onChange={(e) => setSidebarQuery(e.target.value)}
+              placeholder="Search tools..."
+              aria-label="Search image and video tools"
+              className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-yellow-400"
+            />
+            {sidebarQuery && (
+              <button
+                type="button"
+                onClick={() => setSidebarQuery('')}
+                aria-label="Clear tool search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
 
-            <p className="px-2 pt-2.5 pb-1 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 border-t border-zinc-200/70 dark:border-zinc-800/70 mt-1.5">
-              Image Suite
-            </p>
-            {IMAGE_TOOL_TABS.filter((t) => t.section === 'image').map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTool === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    resetFeedback();
-                    onToolChange(tab.id);
-                  }}
-                  className={`relative w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
-                    isActive
-                      ? 'text-[var(--pl-cta-text)] font-bold'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="imageStudioActiveDroplet"
-                      transition={{ type: 'spring', stiffness: 380, damping: 28, mass: 0.75 }}
-                      className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
-                    />
-                  )}
-                  <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                  <span className="relative z-10 truncate">{tab.label}</span>
-                </button>
-              );
-            })}
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1">
+            {filteredVideoTabs.length > 0 && (
+              <>
+                <p className="px-2 pt-0.5 pb-1 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Video Suite
+                </p>
+                {filteredVideoTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTool === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      data-sidebar-tool={tab.id}
+                      aria-current={isActive ? 'page' : undefined}
+                      onClick={() => {
+                        resetFeedback();
+                        onToolChange(tab.id);
+                      }}
+                      className={`relative w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
+                        isActive
+                          ? 'text-[var(--pl-cta-text)] font-bold'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="imageStudioActiveDroplet"
+                          transition={{ type: 'spring', stiffness: 380, damping: 28, mass: 0.75 }}
+                          className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                        />
+                      )}
+                      <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
+                      <span className="relative z-10 truncate">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </>
+            )}
+
+            {filteredImageTabs.length > 0 && (
+              <>
+                <p className={`px-2 pt-2.5 pb-1 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 ${filteredVideoTabs.length > 0 ? 'border-t border-zinc-200/70 dark:border-zinc-800/70 mt-1.5' : ''}`}>
+                  Image Suite
+                </p>
+                {filteredImageTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTool === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      data-sidebar-tool={tab.id}
+                      aria-current={isActive ? 'page' : undefined}
+                      onClick={() => {
+                        resetFeedback();
+                        onToolChange(tab.id);
+                      }}
+                      className={`relative w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
+                        isActive
+                          ? 'text-[var(--pl-cta-text)] font-bold'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="imageStudioActiveDroplet"
+                          transition={{ type: 'spring', stiffness: 380, damping: 28, mass: 0.75 }}
+                          className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                        />
+                      )}
+                      <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
+                      <span className="relative z-10 truncate">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </>
+            )}
+
+            {filteredVideoTabs.length === 0 && filteredImageTabs.length === 0 && (
+              <p className="px-2 py-4 text-xs text-zinc-500 dark:text-zinc-400 text-center">
+                No tools match &ldquo;{sidebarQuery}&rdquo;.
+              </p>
+            )}
           </div>
         </LiquidCrystalCard>
       </aside>
@@ -1281,43 +1345,66 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_3px_6px_rgba(0,0,0,0.2)]"
           />
           <div className="min-w-0">
-            <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
-              Image &amp; Video Tools · Client-Side Processing
+            <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider truncate">
+              Image &amp; Video Tools · Local
             </p>
-            <h1 className="text-base font-bold text-zinc-900 dark:text-white tracking-tight mt-0.5 truncate">
-              Image &amp; Video Suite
-            </h1>
+            <p className="text-sm font-bold text-zinc-900 dark:text-white tracking-tight mt-0.5 truncate">
+              {activeToolLabel}
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {IMAGE_TOOL_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTool === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  resetFeedback();
-                  onToolChange(tab.id);
-                }}
-                className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  isActive
-                    ? 'text-[var(--pl-cta-text)] font-bold bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))]'
-                    : 'text-zinc-600 dark:text-zinc-400 bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+        <div className="relative -mx-1 px-1">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-4 z-10 bg-gradient-to-r from-[var(--pl-surface)] to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-6 z-10 bg-gradient-to-l from-[var(--pl-surface)] to-transparent"
+          />
+          <div
+            data-tool-chip-rail="true"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-pl-2 pb-1 pr-4"
+          >
+            {IMAGE_TOOL_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTool === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => {
+                    resetFeedback();
+                    onToolChange(tab.id);
+                  }}
+                  className={`snap-start relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[var(--pl-cta-text)] font-bold bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))]'
+                      : 'text-zinc-600 dark:text-zinc-400 bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </LiquidCrystalCard>
 
       {/* Right Scrollable Image Tool Stage */}
       <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto pr-0.5 space-y-4">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h1 className="text-base sm:text-lg font-extrabold text-zinc-950 dark:text-white tracking-tight truncate">
+            {activeToolLabel}
+          </h1>
+          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Private · Client-side</span>
+          </span>
+        </div>
         {/* Global Error / Progress */}
         {errorMsg && (
           <div

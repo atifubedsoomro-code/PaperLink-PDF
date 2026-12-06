@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { validateUploadedFile, classifyPdfError } from '../services/fileValidation';
+import { ToolEmptyHint } from './ToolEmptyHint';
 import {
   Type,
   Image as ImageIcon,
@@ -985,14 +986,23 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                         : 'Open a PDF to start editing, or pick "Word / Img / PPT / XLS" above to convert & open another file format straight into this workspace.'}
                     </p>
                     {!sourceFile && (
-                      <button
-                        type="button"
-                        onClick={() => pdfInputRef.current?.click()}
-                        className="w-full py-2 px-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Open PDF Document</span>
-                      </button>
+                      <>
+                        <ToolEmptyHint
+                          steps={[
+                            'Open a PDF or convert a Word, image, PPT, or Excel file.',
+                            'Add text, images, highlights, whiteout, or freehand ink right on any page.',
+                            'Export your edited PDF locally with zero watermarks.',
+                          ]}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => pdfInputRef.current?.click()}
+                          className="w-full py-2 px-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Open PDF Document</span>
+                        </button>
+                      </>
                     )}
                   </div>
                 ) : selectedElement.kind === 'text' ? (

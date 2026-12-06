@@ -44,6 +44,8 @@ import {
   ArrowLeftRight,
   Building2,
   Briefcase,
+  Search,
+  X,
 } from 'lucide-react';
 import { MergeRearrangeModal } from './MergeRearrangeModal';
 import { motion } from 'motion/react';
@@ -53,6 +55,7 @@ import { RobotProgressBar } from './RobotProgressBar';
 import { MiniAiRobot } from './MiniAiRobot';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
 import { FieldPreviewButton } from './FieldPreviewButton';
+import { ToolEmptyHint } from './ToolEmptyHint';
 import {
   PdfToWordMode,
   CompressionLevel,
@@ -221,6 +224,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   const [isWorking, setIsWorking] = useState(false);
   const [progress, setProgress] = useState<{ percent: number; status: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [sidebarQuery, setSidebarQuery] = useState('');
 
   // 1. PDF -> Word
   const p2wInputRef = useRef<HTMLInputElement>(null);
@@ -1288,19 +1292,36 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
     }
   };
 
+  const normalizedSidebarQuery = sidebarQuery.trim().toLowerCase();
+  const filteredPdfTabs = normalizedSidebarQuery
+    ? PDF_TOOL_TABS.filter((t) => t.label.toLowerCase().includes(normalizedSidebarQuery) || t.id.includes(normalizedSidebarQuery))
+    : PDF_TOOL_TABS;
+  const filteredOfficeTabs = normalizedSidebarQuery
+    ? OFFICE_TOOL_TABS.filter((t) => t.label.toLowerCase().includes(normalizedSidebarQuery) || t.id.includes(normalizedSidebarQuery))
+    : OFFICE_TOOL_TABS;
+  const showEditPdfInSidebar =
+    !normalizedSidebarQuery || 'edit pdf editor annotate text'.includes(normalizedSidebarQuery);
+  const activeToolLabel =
+    activeTool === 'pdf-edit'
+      ? 'Edit PDF'
+      : [...PDF_TOOL_TABS, ...OFFICE_TOOL_TABS].find((t) => t.id === activeTool)?.label || 'PDF & Office Tools';
+
   return (
     <div className="flex flex-col lg:flex-row lg:items-stretch gap-4 lg:h-[calc(100vh-5.75rem)] lg:overflow-hidden">
-      {/* Desktop Left Compact Sidebar Navigation (Fits cleanly in 100% zoom without vertical scrolling) */}
-      <aside className="hidden lg:flex lg:w-60 shrink-0 lg:h-full flex-col">
-        <LiquidCrystalCard accentGlow="yellow" className="h-full rounded-2xl p-3 flex flex-col gap-3 overflow-hidden">
+      {/* Desktop Left Sticky Sidebar Navigation with its own scroll and tool search */}
+      <aside
+        aria-label="PDF and Office tools"
+        className="hidden lg:flex lg:w-60 shrink-0 lg:sticky lg:top-0 lg:h-full flex-col"
+      >
+        <LiquidCrystalCard accentGlow="yellow" className="h-full rounded-2xl p-3 flex flex-col gap-2.5 overflow-hidden">
           <div className="px-1 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
                 PDF &amp; Office Studio
               </p>
-              <h1 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight mt-0.5">
+              <p className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight mt-0.5">
                 Local Document Tools
-              </h1>
+              </p>
             </div>
             <MiniAiRobot
               variant="topbar"
@@ -1316,96 +1337,144 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             />
           </div>
 
-          <LiquidCrystalButton
-            variant="yellow-parent"
-            onClick={() => {
-              resetFeedback();
-              onToolChange('pdf-edit');
-            }}
-            className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 justify-start ${
-              activeTool === 'pdf-edit'
-                ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] shadow-md ring-2 ring-[var(--pl-accent)]/35'
-                : 'bg-[var(--pl-accent)]/10 hover:bg-[var(--pl-accent)]/18 text-blue-800 dark:text-yellow-300'
-            }`}
-          >
-            <Edit3 className="w-4 h-4 shrink-0" />
-            <span>Edit PDF</span>
-          </LiquidCrystalButton>
+          {/* Sidebar tool search */}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={sidebarQuery}
+              onChange={(e) => setSidebarQuery(e.target.value)}
+              placeholder="Search tools..."
+              aria-label="Search PDF and Office tools"
+              className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-yellow-400"
+            />
+            {sidebarQuery && (
+              <button
+                type="button"
+                onClick={() => setSidebarQuery('')}
+                aria-label="Clear tool search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3">
-            <div>
-              <p className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-                PDF &amp; Word Core
-              </p>
-              <div className="space-y-0.5">
-                {PDF_TOOL_TABS.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTool === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        resetFeedback();
-                        onToolChange(tab.id);
-                      }}
-                      className={`relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
-                        isActive
-                          ? 'text-[var(--pl-cta-text)] font-bold'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="pdfStudioActiveDroplet"
-                          transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
-                        />
-                      )}
-                      <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                      <span className="relative z-10 truncate">{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {showEditPdfInSidebar && (
+              <button
+                type="button"
+                data-sidebar-tool="pdf-edit"
+                aria-current={activeTool === 'pdf-edit' ? 'page' : undefined}
+                onClick={() => {
+                  resetFeedback();
+                  onToolChange('pdf-edit');
+                }}
+                className={`relative w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
+                  activeTool === 'pdf-edit'
+                    ? 'text-[var(--pl-cta-text)] font-bold'
+                    : 'font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                }`}
+              >
+                {activeTool === 'pdf-edit' && (
+                  <motion.span
+                    layoutId="pdfStudioActiveDroplet"
+                    transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                  />
+                )}
+                <Edit3 className="w-3.5 h-3.5 relative z-10 shrink-0" />
+                <span className="relative z-10 truncate">Edit PDF</span>
+              </button>
+            )}
 
-            <div>
-              <p className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-                Office Utilities
-              </p>
-              <div className="space-y-0.5">
-                {OFFICE_TOOL_TABS.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTool === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        resetFeedback();
-                        onToolChange(tab.id);
-                      }}
-                      className={`relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
-                        isActive
-                          ? 'text-[var(--pl-cta-text)] font-bold'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="pdfStudioActiveDroplet"
-                          transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
-                        />
-                      )}
-                      <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                      <span className="relative z-10 truncate">{tab.label}</span>
-                    </button>
-                  );
-                })}
+            {filteredPdfTabs.length > 0 && (
+              <div>
+                <p className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  PDF &amp; Word Core
+                </p>
+                <div className="space-y-0.5">
+                  {filteredPdfTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTool === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        data-sidebar-tool={tab.id}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => {
+                          resetFeedback();
+                          onToolChange(tab.id);
+                        }}
+                        className={`relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
+                          isActive
+                            ? 'text-[var(--pl-cta-text)] font-bold'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="pdfStudioActiveDroplet"
+                            transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                            className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                          />
+                        )}
+                        <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
+                        <span className="relative z-10 truncate">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
+
+            {filteredOfficeTabs.length > 0 && (
+              <div>
+                <p className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+                  Office Utilities
+                </p>
+                <div className="space-y-0.5">
+                  {filteredOfficeTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTool === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        data-sidebar-tool={tab.id}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => {
+                          resetFeedback();
+                          onToolChange(tab.id);
+                        }}
+                        className={`relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
+                          isActive
+                            ? 'text-[var(--pl-cta-text)] font-bold'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="pdfStudioActiveDroplet"
+                            transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                            className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                          />
+                        )}
+                        <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
+                        <span className="relative z-10 truncate">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {!showEditPdfInSidebar && filteredPdfTabs.length === 0 && filteredOfficeTabs.length === 0 && (
+              <p className="px-2 py-4 text-xs text-zinc-500 dark:text-zinc-400 text-center">
+                No tools match &ldquo;{sidebarQuery}&rdquo;.
+              </p>
+            )}
           </div>
         </LiquidCrystalCard>
       </aside>
@@ -1422,59 +1491,83 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_3px_6px_rgba(0,0,0,0.2)]"
             />
             <div className="min-w-0">
-              <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
+              <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider truncate">
                 PDF &amp; Office Studio
               </p>
-              <h1 className="text-base font-bold text-zinc-900 dark:text-white tracking-tight truncate">
-                Local Document Tools
-              </h1>
+              <p className="text-sm font-bold text-zinc-900 dark:text-white tracking-tight truncate">
+                {activeToolLabel}
+              </p>
             </div>
           </div>
-          <LiquidCrystalButton
-            variant="yellow-parent"
+          <button
+            type="button"
+            aria-current={activeTool === 'pdf-edit' ? 'page' : undefined}
             onClick={() => {
               resetFeedback();
               onToolChange('pdf-edit');
             }}
-            className={`px-3.5 py-2 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               activeTool === 'pdf-edit'
-                ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] shadow-sm'
-                : 'bg-[var(--pl-accent)]/12 hover:bg-[var(--pl-accent)]/20 text-blue-800 dark:text-yellow-300'
+                ? 'font-bold bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] shadow-sm'
+                : 'font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-900'
             }`}
           >
             <Edit3 className="w-3.5 h-3.5 shrink-0" />
             <span>Edit PDF</span>
-          </LiquidCrystalButton>
+          </button>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {[...PDF_TOOL_TABS, ...OFFICE_TOOL_TABS].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTool === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  resetFeedback();
-                  onToolChange(tab.id);
-                }}
-                className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  isActive
-                    ? 'text-[var(--pl-cta-text)] font-bold bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))]'
-                    : 'text-zinc-600 dark:text-zinc-400 bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+        <div className="relative -mx-1 px-1">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-4 z-10 bg-gradient-to-r from-[var(--pl-surface)] to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-6 z-10 bg-gradient-to-l from-[var(--pl-surface)] to-transparent"
+          />
+          <div
+            data-tool-chip-rail="true"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-pl-2 pb-1 pr-4"
+          >
+            {[...PDF_TOOL_TABS, ...OFFICE_TOOL_TABS].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTool === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => {
+                    resetFeedback();
+                    onToolChange(tab.id);
+                  }}
+                  className={`snap-start relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[var(--pl-cta-text)] font-bold bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))]'
+                      : 'text-zinc-600 dark:text-zinc-400 bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </LiquidCrystalCard>
 
       {/* Right Scrollable Tool Stage */}
       <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto pr-0.5 space-y-4">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h1 className="text-base sm:text-lg font-extrabold text-zinc-950 dark:text-white tracking-tight truncate">
+            {activeToolLabel}
+          </h1>
+          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Private · Runs locally</span>
+          </span>
+        </div>
         {/* Global Error / Progress Banner */}
         {errorMsg && (
           <div
@@ -1943,6 +2036,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               />
             </div>
 
+            {mergeSources.length === 0 && (
+              <ToolEmptyHint
+                steps={[
+                  'Add two or more PDF files (up to 50 MB each).',
+                  'Drag or reorder files and optionally pick page ranges (e.g. 1-3, 5).',
+                  'Click Merge PDFs to preview or download the combined document.',
+                ]}
+              />
+            )}
+
             {mergeSources.length === 0 ? (
               <div
                 onClick={() => mergeInputRef.current?.click()}
@@ -2168,6 +2271,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 if (f) void handleSelectCompressFile(f);
               }}
             />
+
+            {!compressFile && (
+              <ToolEmptyHint
+                steps={[
+                  'Select or drop a PDF file to inspect its real size estimate.',
+                  'Choose Light, Balanced, or Max compression quality.',
+                  'Download your smaller PDF — already-optimized files are flagged automatically.',
+                ]}
+              />
+            )}
 
             {compressFile ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
@@ -2520,6 +2633,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 if (f) void handleSelectSplitFile(f);
               }}
             />
+
+            {!splitFile && (
+              <ToolEmptyHint
+                steps={[
+                  'Upload a multi-page PDF document from your device.',
+                  'Pick specific page ranges (e.g. 1-2, 4) or split every page.',
+                  'Export extracted PDFs or download all pages in one click.',
+                ]}
+              />
+            )}
 
             {splitFile ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
