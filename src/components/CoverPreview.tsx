@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   AppliedPdfStamp,
   CoverData,
@@ -434,13 +435,13 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
             className="bg-slate-100 rounded-[4px] flex flex-col items-center justify-center text-slate-400 p-[8px] text-center"
           >
             <QrCode className="w-8 h-8 mb-1" />
-            <span className="text-[9px]">Preparing QR</span>
+            <span className="text-[11px]">Preparing QR</span>
           </div>
         )}
 
         <span
           data-cover-slot="qrBadge"
-          className="text-[8px] font-bold tracking-wider mt-[6px] uppercase text-center leading-none"
+          className="text-[11px] font-bold tracking-wider mt-[6px] uppercase text-center leading-none"
           style={{ color: '#0f172a' }}
         >
           Scan For Drive Copy
@@ -551,7 +552,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
       />
       <div
         data-cover-slot="signatureLabel"
-        className="w-[115px] pt-[2px] text-center text-[9px] font-semibold opacity-80 truncate"
+        className="w-[115px] pt-[2px] text-center text-[11px] font-semibold opacity-80 truncate"
         style={{ color: effectiveTextColor }}
       >
         {coverData.signatureLabel || coverData.preparedBy || 'Authorized Signature'}
@@ -897,7 +898,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
       )}
 
       {geom.normalized === 'magazine-masthead' && (
-        <div className="absolute inset-x-[44px] top-[44px] flex items-center justify-between text-[10px] font-bold uppercase tracking-wider z-20 pointer-events-none">
+        <div className="absolute inset-x-[44px] top-[44px] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider z-20 pointer-events-none">
           <span data-cover-slot="mastheadOrg" className="truncate max-w-[140px]" style={{ color: effectiveTextColor }}>
             {coverData.organization || 'EDITION'}
           </span>
@@ -913,19 +914,19 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
       {geom.normalized === 'cad-blueprint' && (
         <div className="absolute top-[30px] inset-x-[32px] grid grid-cols-3 text-[9.5px] font-mono z-20 pointer-events-none">
           <div className="truncate pr-2">
-            <span data-cover-slot="cadOrgLabel" className="opacity-55 block text-[8px]">PROJECT / ORG</span>
+            <span data-cover-slot="cadOrgLabel" className="opacity-55 block text-[11px]">PROJECT / ORG</span>
             <span data-cover-slot="cadOrg" className="font-bold block" style={{ color: coverData.primaryColor }}>
               {coverData.organization || 'SPECIFICATION'}
             </span>
           </div>
           <div className="truncate px-2">
-            <span data-cover-slot="cadDocLabel" className="opacity-55 block text-[8px]">DOC REF NO.</span>
+            <span data-cover-slot="cadDocLabel" className="opacity-55 block text-[11px]">DOC REF NO.</span>
             <span data-cover-slot="cadDocId" className="font-bold block" style={{ color: coverData.accentColor }}>
               {coverData.documentId || 'DOC-001'}
             </span>
           </div>
           <div className="truncate pl-2 text-right">
-            <span data-cover-slot="cadDateLabel" className="opacity-55 block text-[8px]">ISSUE DATE</span>
+            <span data-cover-slot="cadDateLabel" className="opacity-55 block text-[11px]">ISSUE DATE</span>
             <span data-cover-slot="cadDate" className="font-bold block" style={{ color: coverData.primaryColor }}>
               {coverData.date || 'CURRENT'}
             </span>
@@ -1280,7 +1281,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
           {watermarkOverlay}
           {renderAppliedStampsLayer(attachedPageStamps, false)}
           {coverData.stampPageNumbers && (
-            <div className="absolute bottom-3 right-4 px-2 py-0.5 rounded bg-black/75 text-white font-mono text-[10px] tabular-nums">
+            <div className="absolute bottom-3 right-4 px-2 py-0.5 rounded bg-black/75 text-white font-mono text-[11px] tabular-nums">
               Page {pageIndex + 1} of {totalExportPages}
             </div>
           )}
@@ -1394,7 +1395,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
                     return { ...prev, elementOffsets: nextOffsets };
                   })
                 }
-                className="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-semibold text-zinc-200 inline-flex items-center gap-1 cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-200 inline-flex items-center gap-1 cursor-pointer"
                 title="Reset object position"
               >
                 <RotateCcw className="w-2.5 h-2.5" />
@@ -1829,9 +1830,17 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
     );
   };
 
+  const fullscreenDialogRef = useAccessibleModal(isFullscreen, () => setIsFullscreen(false));
+
   return (
     <div
-      ref={previewContainerRef}
+      ref={(el) => {
+        (previewContainerRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+        (fullscreenDialogRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+      }}
+      role={isFullscreen ? 'dialog' : undefined}
+      aria-modal={isFullscreen ? true : undefined}
+      aria-label={isFullscreen ? 'Fullscreen cover preview' : undefined}
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 bg-zinc-950/95 p-4 sm:p-8 backdrop-blur-md flex flex-col'
@@ -1881,7 +1890,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
                 })
               }
               aria-pressed={autoMetrics.isAutoLayout}
-              className={`px-2 py-0.5 text-[10px] font-bold rounded-md border inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-2 py-0.5 text-[11px] font-bold rounded-md border inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                 autoMetrics.isAutoLayout
                   ? 'border-emerald-500/50 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                   : 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:border-yellow-400'
@@ -1970,7 +1979,7 @@ export const CoverPreview: React.FC<CoverPreviewProps> = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.97 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
-                className="pointer-events-auto absolute top-1.5 left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-2.5 py-1 rounded-lg bg-zinc-900/90 dark:bg-zinc-950/92 text-white border border-yellow-400/45 text-[10px] font-medium flex items-center gap-1.5 shadow-md backdrop-blur-sm"
+                className="pointer-events-auto absolute top-1.5 left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-2.5 py-1 rounded-lg bg-zinc-900/90 dark:bg-zinc-950/92 text-white border border-yellow-400/45 text-[11px] font-medium flex items-center gap-1.5 shadow-md backdrop-blur-sm"
               >
                 <Move className="w-3 h-3 text-yellow-400 shrink-0" />
                 <span className="truncate">

@@ -1397,10 +1397,10 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                     style={{ left: `${splitPct}%` }}
                     className="pointer-events-none absolute inset-y-0 -translate-x-1/2 w-[2px] bg-white shadow-[0_0_8px_rgba(0,0,0,0.65)]"
                   >
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-mono">
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-mono">
                       Original
                     </span>
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-yellow-400 text-black text-[10px] font-mono font-bold">
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-yellow-400 text-black text-[11px] font-mono font-bold">
                       Edited
                     </span>
                   </div>
@@ -1605,7 +1605,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                           alt={item.name}
                           className="w-24 h-16 object-cover bg-zinc-900"
                         />
-                        <p className="px-1.5 py-1 text-[10px] font-medium text-zinc-800 dark:text-zinc-200 truncate bg-zinc-50 dark:bg-zinc-950">
+                        <p className="px-1.5 py-1 text-[11px] font-medium text-zinc-800 dark:text-zinc-200 truncate bg-zinc-50 dark:bg-zinc-950">
                           {item.name}
                         </p>
                       </button>
@@ -1681,7 +1681,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                       <Save className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
                       <span>Save Current Recipe as Preset</span>
                     </h3>
-                    <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                       {userEmail ? 'Cloud & Device Sync' : 'Saved on Device'}
                     </span>
                   </div>
@@ -1931,7 +1931,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                             <div className="text-[11px] font-bold text-zinc-900 dark:text-white truncate">
                               {look.name}
                             </div>
-                            <div className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
                               {look.style}
                             </div>
                           </div>
@@ -2340,7 +2340,7 @@ export const PhotoBatchStudio: React.FC<PhotoBatchStudioProps> = ({
                                 onClick={() => setSelectedMarkId(selected ? null : m.id)}
                                 className="min-w-0 flex-1 text-left cursor-pointer"
                               >
-                                <span className="text-[10px] font-mono uppercase text-zinc-500 mr-1.5">
+                                <span className="text-[11px] font-mono uppercase text-zinc-500 mr-1.5">
                                   {m.type}
                                 </span>
                                 <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">

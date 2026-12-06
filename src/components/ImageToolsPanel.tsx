@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { ToolLoadingFallback } from './ToolLoadingFallback';
+import { validateUploadedFiles } from '../services/fileValidation';
 import { motion } from 'motion/react';
 import { LiquidCrystalCard } from './LiquidCrystal';
 import { RobotProgressBar } from './RobotProgressBar';
@@ -61,12 +63,22 @@ import {
   enhanceImageQuality,
   ImageEnhanceMode,
 } from '../services/imageToolkit';
-import { PdfToImageTool } from './PdfToImageTool';
-import { ImageRoutineTools } from './ImageRoutineTools';
-import { PhotoBatchStudio } from './PhotoBatchStudio';
-import { VideoStudioTools, VideoSubTool } from './VideoStudioTools';
+import type { VideoSubTool } from './VideoStudioTools';
 import { PreviewTarget } from './DocumentPreviewModal';
 import { FieldPreviewButton } from './FieldPreviewButton';
+
+const PdfToImageTool = lazy(() =>
+  import('./PdfToImageTool').then((m) => ({ default: m.PdfToImageTool }))
+);
+const ImageRoutineTools = lazy(() =>
+  import('./ImageRoutineTools').then((m) => ({ default: m.ImageRoutineTools }))
+);
+const PhotoBatchStudio = lazy(() =>
+  import('./PhotoBatchStudio').then((m) => ({ default: m.PhotoBatchStudio }))
+);
+const VideoStudioTools = lazy(() =>
+  import('./VideoStudioTools').then((m) => ({ default: m.VideoStudioTools }))
+);
 
 export type ImageToolTab =
   | 'quality-enhance'
@@ -381,13 +393,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
   const [bulkOutFmt, setBulkOutFmt] = useState<'png' | 'webp'>('png');
   const [bulkZipBlob, setBulkZipBlob] = useState<Blob | null>(null);
 
-  const handleAddBulkFiles = (files: FileList | File[]) => {
+  const handleAddBulkFiles = async (files: FileList | File[]) => {
     resetFeedback();
-    const valid = Array.from(files).filter(isImageFile);
-    if (valid.length === 0) {
-      setErrorMsg('Please drop PNG, JPG, WebP, or BMP images.');
-      return;
-    }
+    const { valid, errors } = await validateUploadedFiles(files, ['image']);
+    if (errors.length > 0) setErrorMsg(errors.join(' '));
+    if (valid.length === 0) return;
     setBulkZipBlob(null);
     const next: BulkBgItem[] = valid.map((f) => ({
       id: `bulk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -496,11 +506,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
 
   const handleAddResizeFiles = async (files: FileList | File[]) => {
     resetFeedback();
-    const valid = Array.from(files).filter(isImageFile);
-    if (valid.length === 0) {
-      setErrorMsg('Please select PNG, JPG, WebP, or BMP images.');
-      return;
-    }
+    const { valid, errors } = await validateUploadedFiles(files, ['image']);
+    if (errors.length > 0) setErrorMsg(errors.join(' '));
+    if (valid.length === 0) return;
     setResizeFiles(valid);
     setResizeResults([]);
     setResizeZipBlob(null);
@@ -592,13 +600,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
   const [convertResults, setConvertResults] = useState<ProcessedImageResult[]>([]);
   const [convertZipBlob, setConvertZipBlob] = useState<Blob | null>(null);
 
-  const handleAddConvertFiles = (files: FileList | File[]) => {
+  const handleAddConvertFiles = async (files: FileList | File[]) => {
     resetFeedback();
-    const valid = Array.from(files).filter(isImageFile);
-    if (valid.length === 0) {
-      setErrorMsg('Please select valid image files.');
-      return;
-    }
+    const { valid, errors } = await validateUploadedFiles(files, ['image']);
+    if (errors.length > 0) setErrorMsg(errors.join(' '));
+    if (valid.length === 0) return;
     setConvertFiles(valid);
     setConvertResults([]);
     setConvertZipBlob(null);
@@ -806,13 +812,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
   const [compResults, setCompResults] = useState<ProcessedImageResult[]>([]);
   const [compZipBlob, setCompZipBlob] = useState<Blob | null>(null);
 
-  const handleAddCompFiles = (files: FileList | File[]) => {
+  const handleAddCompFiles = async (files: FileList | File[]) => {
     resetFeedback();
-    const valid = Array.from(files).filter(isImageFile);
-    if (valid.length === 0) {
-      setErrorMsg('Please select PNG, JPG, or WebP images.');
-      return;
-    }
+    const { valid, errors } = await validateUploadedFiles(files, ['image']);
+    if (errors.length > 0) setErrorMsg(errors.join(' '));
+    if (valid.length === 0) return;
     setCompFiles(valid);
     setCompResults([]);
     setCompZipBlob(null);
@@ -1174,7 +1178,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
         <LiquidCrystalCard className="h-full rounded-2xl p-3 flex flex-col gap-3 overflow-hidden">
           <div className="px-1 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
+              <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
                 Image &amp; Video Tools
               </p>
               <h1 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight mt-0.5">
@@ -1197,7 +1201,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1">
-            <p className="px-2 pt-0.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            <p className="px-2 pt-0.5 pb-1 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
               Video Suite
             </p>
             {IMAGE_TOOL_TABS.filter((t) => t.section === 'video').map((tab) => {
@@ -1230,7 +1234,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
               );
             })}
 
-            <p className="px-2 pt-2.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 border-t border-zinc-200/70 dark:border-zinc-800/70 mt-1.5">
+            <p className="px-2 pt-2.5 pb-1 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 border-t border-zinc-200/70 dark:border-zinc-800/70 mt-1.5">
               Image Suite
             </p>
             {IMAGE_TOOL_TABS.filter((t) => t.section === 'image').map((tab) => {
@@ -1277,7 +1281,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_3px_6px_rgba(0,0,0,0.2)]"
           />
           <div className="min-w-0">
-            <p className="text-[10px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
+            <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
               Image &amp; Video Tools · Client-Side Processing
             </p>
             <h1 className="text-base font-bold text-zinc-900 dark:text-white tracking-tight mt-0.5 truncate">
@@ -1334,12 +1338,14 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
         )}
 
         {VIDEO_TOOL_IDS.has(activeTool) && (
-          <VideoStudioTools
-            activeTool={activeTool as VideoSubTool}
-            onToolChange={(t) => onToolChange(t)}
-            onTaskComplete={onTaskComplete}
-            onPreviewDocument={onPreviewDocument}
-          />
+          <Suspense fallback={<ToolLoadingFallback compact label="Loading Video Studio…" />}>
+            <VideoStudioTools
+              activeTool={activeTool as VideoSubTool}
+              onToolChange={(t) => onToolChange(t)}
+              onTaskComplete={onTaskComplete}
+              onPreviewDocument={onPreviewDocument}
+            />
+          </Suspense>
         )}
 
       {/* ===================================================== */}
@@ -1440,7 +1446,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     }`}
                   >
                     <p className="text-xs font-bold text-zinc-900 dark:text-white">{eng.title}</p>
-                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">{eng.desc}</p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">{eng.desc}</p>
                   </button>
                 ))}
               </div>
@@ -1471,7 +1477,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                           markDirty('bgKeyColor');
                           setBgUseCustomKey((v) => !v);
                         }}
-                        className="text-[10px] text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
+                        className="text-[11px] text-amber-700 dark:text-yellow-400 hover:underline cursor-pointer"
                       >
                         {bgUseCustomKey ? 'Switch to corner auto-detect' : 'Use custom target color'}
                       </button>
@@ -2169,15 +2175,17 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {/* TOOL 3: PDF TO IMAGE (SHARED WITH PDF TOOLS)          */}
       {/* ===================================================== */}
       {activeTool === 'pdf-to-image' && (
-        <PdfToImageTool
-          onError={setErrorMsg}
-          onProgress={setProgress}
-          isWorking={isWorking}
-          setIsWorking={setIsWorking}
-          onSendImageToTool={sendFileToImageTool}
-          onTaskComplete={onTaskComplete}
-          onPreviewDocument={onPreviewDocument}
-        />
+        <Suspense fallback={<ToolLoadingFallback compact label="Loading PDF to Image…" />}>
+          <PdfToImageTool
+            onError={setErrorMsg}
+            onProgress={setProgress}
+            isWorking={isWorking}
+            setIsWorking={setIsWorking}
+            onSendImageToTool={sendFileToImageTool}
+            onTaskComplete={onTaskComplete}
+            onPreviewDocument={onPreviewDocument}
+          />
+        </Suspense>
       )}
 
       {/* ===================================================== */}
@@ -2261,7 +2269,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                     <span className="block text-[11px] font-bold text-zinc-900 dark:text-white">
                       {preset.label}
                     </span>
-                    <span className="block text-[10px] font-mono text-zinc-500 tabular-nums">
+                    <span className="block text-[11px] font-mono text-zinc-500 tabular-nums">
                       {preset.w}×{preset.h}
                     </span>
                   </button>
@@ -3107,7 +3115,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   }}
                   className="w-full accent-yellow-400 cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-zinc-400 mt-1">
+                <div className="flex justify-between text-[11px] text-zinc-400 mt-1">
                   <span>Smallest Size (20%)</span>
                   <span>Balanced (76%)</span>
                   <span>Sharpest (95%)</span>
@@ -3338,7 +3346,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                       role="tab"
                       aria-selected={filterPresetTab === tab}
                       onClick={() => setFilterPresetTab(tab)}
-                      className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
                         filterPresetTab === tab
                           ? 'bg-zinc-900 dark:bg-yellow-400 text-white dark:text-black'
                           : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
@@ -3594,28 +3602,32 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
       {(activeTool === 'watermark-remove' ||
         activeTool === 'blur-redact' ||
         activeTool === 'grid-collage') && (
-        <ImageRoutineTools
-          mode={activeTool}
-          onError={setErrorMsg}
-          onProgress={setProgress}
-          isWorking={isWorking}
-          setIsWorking={setIsWorking}
-          onTaskComplete={onTaskComplete}
-          onSendResultToTool={sendResultToTool}
-          onPreviewDocument={onPreviewDocument}
-        />
+        <Suspense fallback={<ToolLoadingFallback compact label="Loading image tool…" />}>
+          <ImageRoutineTools
+            mode={activeTool}
+            onError={setErrorMsg}
+            onProgress={setProgress}
+            isWorking={isWorking}
+            setIsWorking={setIsWorking}
+            onTaskComplete={onTaskComplete}
+            onSendResultToTool={sendResultToTool}
+            onPreviewDocument={onPreviewDocument}
+          />
+        </Suspense>
       )}
 
       {/* ===================================================== */}
       {/* 12. PHOTO BATCH STUDIO (PRESETS, ADJUST, MARKS, ZIP)  */}
       {/* ===================================================== */}
       {activeTool === 'photo-batch' && (
-        <PhotoBatchStudio
-          userEmail={userEmail}
-          onUseAsCoverLogo={onUseAsCoverLogo}
-          onTaskComplete={onTaskComplete}
-          onPreviewDocument={onPreviewDocument}
-        />
+        <Suspense fallback={<ToolLoadingFallback compact label="Loading Photo Batch Studio…" />}>
+          <PhotoBatchStudio
+            userEmail={userEmail}
+            onUseAsCoverLogo={onUseAsCoverLogo}
+            onTaskComplete={onTaskComplete}
+            onPreviewDocument={onPreviewDocument}
+          />
+        </Suspense>
       )}
 
       {/* ===================================================== */}
@@ -3896,10 +3908,10 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                         className="absolute inset-y-0 w-0.5 bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.9)] pointer-events-none"
                         style={{ left: `${enhCompareSplit}%` }}
                       />
-                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold">
+                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/70 text-white text-[11px] font-bold">
                         Before
                       </span>
-                      <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-yellow-400 text-black text-[10px] font-extrabold">
+                      <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-yellow-400 text-black text-[11px] font-extrabold">
                         After ({enhScale}× HD)
                       </span>
                     </>

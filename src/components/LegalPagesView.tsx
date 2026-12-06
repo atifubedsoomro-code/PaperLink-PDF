@@ -87,7 +87,7 @@ export const LegalPagesView: React.FC<LegalPagesViewProps> = ({
                 sizeClassName="w-20 h-20 overflow-visible drop-shadow-[0_10px_18px_rgba(15,23,42,0.18)]"
               />
             </motion.div>
-            <span className="mt-1 px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-yellow-400 text-white dark:text-zinc-950 text-[10px] font-bold shadow-xs">
+            <span className="mt-1 px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-yellow-400 text-white dark:text-zinc-950 text-[11px] font-bold shadow-xs">
               {isPrivacy ? 'Your data stays yours' : 'Clear & fair terms'}
             </span>
           </div>

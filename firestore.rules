@@ -309,12 +309,18 @@ service cloud.firestore {
 
     match /publicReviews/{reviewId} {
       allow get, list: if true;
-      allow create: if isValidId(reviewId)
+      allow create: if isSignedInVerified()
+        && isValidId(reviewId)
         && isValidPublicReview(incoming())
         && incoming().feedbackId == reviewId
         && (
           isFeedbackAdmin()
-          || (incoming().status == 'New' && incoming().resolutionNotes == '')
+          || (
+            incoming().status == 'New'
+            && incoming().resolutionNotes == ''
+            && incoming().createdAt <= request.time.toMillis() + 60000
+            && incoming().createdAt >= request.time.toMillis() - 300000
+          )
         );
       allow update: if isValidId(reviewId)
         && isFeedbackAdmin()

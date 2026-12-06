@@ -2,6 +2,7 @@ import React from 'react';
 import { QrCode, X, ShieldCheck, AlertCircle, ExternalLink } from 'lucide-react';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { isEmbeddedIframe } from '../firebase';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 
 interface AuthGateModalProps {
   isOpen: boolean;
@@ -22,20 +23,30 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
   errorMsg = null,
   onDismissError,
 }) => {
+  const dialogRef = useAccessibleModal(isOpen, onClose);
   if (!isOpen) return null;
 
   const inIframe = isEmbeddedIframe();
   const fullTabHref = typeof window !== 'undefined' ? window.location.href : '/';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-gate-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm overflow-y-auto"
+    >
       <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden my-8">
         <div className="p-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-yellow-400 text-black flex items-center justify-center">
               <QrCode className="w-4 h-4 stroke-[2.5]" />
             </div>
-            <h3 className="font-bold text-zinc-900 dark:text-white text-sm">Google Drive Authorization</h3>
+            <h3 id="auth-gate-modal-title" className="font-bold text-zinc-900 dark:text-white text-sm">Google Drive Authorization</h3>
           </div>
           <button
             type="button"

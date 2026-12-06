@@ -1,5 +1,12 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type { Part } from '@google/genai';
+import {
+  applyCorsHeaders,
+  checkContentLength,
+  DEFAULT_MAX_BODY_BYTES,
+  enforceRateLimit,
+  readBoundedJsonBody,
+} from './_security.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 
 export interface SolveDocumentPageInput {
@@ -585,23 +592,6 @@ export async function executeDocumentSolve(
   }
 }
 
-async function readJsonBody(
-  req: IncomingMessage & { body?: any }
-): Promise<SolveDocumentRequest> {
-  if (req.body && typeof req.body === 'object') {
-    return req.body as SolveDocumentRequest;
-  }
-  if (typeof req.body === 'string') {
-    return (req.body ? JSON.parse(req.body) : {}) as SolveDocumentRequest;
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  return (raw ? JSON.parse(raw) : {}) as SolveDocumentRequest;
-}
-
 type VercelRequestLike = IncomingMessage & { method?: string; body?: any };
 type VercelResponseLike = ServerResponse & {
   status?: (code: number) => VercelResponseLike;
@@ -623,20 +613,20 @@ function sendJson(res: VercelResponseLike, statusCode: number, data: Record<stri
 
 export default async function handler(req: VercelRequestLike, res: VercelResponseLike) {
   res.setHeader('Content-Type', 'application/json');
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 204;
-    res.end();
-    return;
-  }
+  if (!applyCorsHeaders(req, res, 'POST, OPTIONS')) return;
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed. Use POST /api/solve-document.' });
     return;
   }
+  if (!enforceRateLimit(req, res, { bucket: 'solve-document', max: 12, windowMs: 60_000 })) return;
+  if (!checkContentLength(req, res, DEFAULT_MAX_BODY_BYTES)) return;
+
   try {
-    const body = await readJsonBody(req);
+    const body = await readBoundedJsonBody<SolveDocumentRequest>(req, DEFAULT_MAX_BODY_BYTES);
     const result = await executeDocumentSolve(body);
     sendJson(res, result.status, result.payload);
   } catch (err: any) {
-    sendJson(res, 400, { error: err?.message || 'Invalid JSON request payload.' });
+    const status = err?.statusCode === 413 ? 413 : 400;
+    sendJson(res, status, { error: err?.message || 'Invalid JSON request payload.' });
   }
 }

@@ -501,7 +501,7 @@ export const PdfCvDesignerTool: React.FC<PdfCvDesignerToolProps> = ({
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
                 }`}
               >
-                <span className="text-[10px] font-bold tabular-nums opacity-60">{idx + 1}.</span>
+                <span className="text-[11px] font-bold tabular-nums opacity-60">{idx + 1}.</span>
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{tab.label}</span>
               </button>
@@ -591,7 +591,7 @@ export const PdfCvDesignerTool: React.FC<PdfCvDesignerToolProps> = ({
                         <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           {tpl.name}
                         </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           {tpl.category}
                           {tpl.atsFriendly ? ' · ATS' : ''}
                         </div>

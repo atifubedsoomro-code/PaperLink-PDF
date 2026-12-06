@@ -692,9 +692,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="no-print sticky top-0 z-40 bg-[var(--pl-header-bg)] backdrop-blur-xl backdrop-saturate-[165%] border-b border-zinc-200/90 dark:border-zinc-800/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors">
       <div
         ref={barRef}
-        className="relative max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-1.5 sm:gap-5"
+        className="relative max-w-7xl mx-auto px-2 sm:px-4 xl:px-8 h-16 flex items-center justify-between gap-1.5 sm:gap-2.5 xl:gap-4"
       >
-        {/* Choreographed Desktop Roaming Mini Robot */}
+        {/* Choreographed Desktop Roaming Mini Robot (xl+ where rail spacing is generous) */}
         {showMiniRobot && !prefersReducedMotion && robotCoords && (
           <motion.div
             onMouseEnter={() => setRoamingHovered(true)}
@@ -709,7 +709,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               y: { type: 'spring', stiffness: 180, damping: 20 },
             }}
             style={{ zIndex: roamingHovered && !rightControlsHovered ? 28 : currentStage.zIndex }}
-            className="hidden md:flex items-center absolute left-0 top-0 pointer-events-auto"
+            className="hidden xl:flex items-center absolute left-0 top-0 pointer-events-auto"
           >
             <MiniAiRobot
               variant="topbar"
@@ -731,14 +731,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </motion.div>
         )}
 
-        {/* Zone 1: Brand Wordmark + Minimized PaperLink AI Dock */}
-        <div className="relative z-20 flex items-center gap-1 sm:gap-2.5 min-w-0">
+        {/* Zone 1: Brand Wordmark + Minimized PaperLink AI Dock (AI pill + mascot move to menu below 480px) */}
+        <div className="relative z-20 flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           <button
             type="button"
             data-robot-anchor="logo"
             data-paperlink-brand-anchor="true"
             onClick={() => handleNavClick('home')}
-            className="relative z-10 flex items-center whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] rounded-lg py-1"
+            className="relative z-10 flex items-center whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] rounded-lg py-1 min-h-[44px]"
           >
             <PaperLinkLogo size="md" showWordmark />
           </button>
@@ -750,7 +750,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 data-robot-anchor="ai"
                 onMouseEnter={() => setAiPillHovered(true)}
                 onMouseLeave={() => setAiPillHovered(false)}
-                className="relative z-10 inline-flex items-center shrink-0"
+                className="relative z-10 hidden min-[480px]:inline-flex items-center gap-1 shrink-0"
               >
                 <motion.button
                   type="button"
@@ -766,20 +766,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'Open PaperLink AI assistant'
                   }
                   aria-label="Open PaperLink AI assistant"
-                  className={`relative z-10 inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+                  className={`relative z-10 inline-flex items-center gap-1.5 h-9 px-2.5 xl:px-3 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
                     activeView === 'studio'
                       ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)] shadow-xs'
                       : 'bg-white dark:bg-zinc-900 border-slate-200/95 dark:border-zinc-800 text-slate-800 dark:text-zinc-100 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
                   }`}
                 >
                   <Bot className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline whitespace-nowrap">PaperLink AI</span>
-                  <span className="sm:hidden">AI</span>
+                  <span className="hidden sm:inline lg:hidden xl:inline whitespace-nowrap">PaperLink AI</span>
+                  <span className="sm:hidden lg:inline xl:hidden whitespace-nowrap">AI</span>
                 </motion.button>
 
-                {/* Mobile-only compact docked robot (desktop uses the roaming robot across the full top bar) */}
+                {/* Compact docked robot for 480px–1023px (xl+ uses the roaming robot; <480px lives in drawer) */}
                 {showMiniRobot && (
-                  <div className="md:hidden relative z-0 flex items-center">
+                  <div className="lg:hidden relative z-0 flex items-center shrink-0">
                     <MiniAiRobot
                       variant="topbar"
                       hideShadow
@@ -796,12 +796,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           </AnimatePresence>
         </div>
 
-        {/* Zone 2: Bounded Navigation Button Rail (Provides clean solid boundary for robot peeks & hangs) */}
+        {/* Zone 2: Bounded Navigation Button Rail (Desktop lg: 1024px+ so 768px never crowds/overlaps) */}
         <nav
           ref={navDockRef}
           data-robot-anchor="nav-dock"
           aria-label="Main navigation"
-          className={`relative ${openDropdown ? 'z-40' : 'z-20'} hidden md:flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/95 dark:border-zinc-700/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_14px_-4px_rgba(15,23,42,0.1)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_14px_-4px_rgba(0,0,0,0.45)]`}
+          className={`relative ${openDropdown ? 'z-40' : 'z-20'} hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/95 dark:border-zinc-700/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_14px_-4px_rgba(15,23,42,0.1)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_14px_-4px_rgba(0,0,0,0.45)] shrink-0`}
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.id;
@@ -815,7 +815,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   data-robot-anchor={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`relative z-10 px-3 lg:px-3.5 py-1.5 rounded-xl border text-xs lg:text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+                  className={`relative z-10 px-2.5 xl:px-3.5 py-1.5 rounded-xl border text-xs xl:text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
                     isActive
                       ? 'text-[var(--pl-cta-text)] border-[var(--pl-cta-border)] font-bold'
                       : 'text-slate-700 dark:text-zinc-300 border-transparent hover:text-slate-950 dark:hover:text-white hover:border-slate-300/85 dark:hover:border-zinc-700 hover:bg-white/85 dark:hover:bg-zinc-800/80'
@@ -858,7 +858,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNavClick(item.id)}
-                  className="relative z-10 pl-3 lg:pl-3.5 pr-1 py-1.5 text-xs lg:text-sm font-semibold whitespace-nowrap cursor-pointer rounded-l-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+                  className="relative z-10 pl-2.5 xl:pl-3.5 pr-1 py-1.5 text-xs xl:text-sm font-semibold whitespace-nowrap cursor-pointer rounded-l-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
                 >
                   {item.label}
                 </button>
@@ -929,7 +929,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <div className="space-y-3">
                       {PDF_NAV_CATEGORIES.slice(0, 3).map((cat) => (
                         <div key={cat.category}>
-                          <h4 className="px-2 pb-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
+                          <h4 className="px-2 pb-1 mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
                             {cat.category}
                           </h4>
                           <div className="space-y-0.5">
@@ -958,7 +958,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         const convCat = PDF_NAV_CATEGORIES[3];
                         return (
                           <div>
-                            <h4 className="px-2 pb-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
+                            <h4 className="px-2 pb-1 mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
                               {convCat.category}
                             </h4>
                             <div className="space-y-0.5">
@@ -987,7 +987,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     {IMAGE_NAV_CATEGORIES.map((cat) => (
                       <div key={cat.category}>
-                        <h4 className="px-2 pb-1 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
+                        <h4 className="px-2 pb-1 mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
                           {cat.category}
                         </h4>
                         <div className="space-y-0.5">
@@ -1019,7 +1019,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Mini Circular Tool Search Button */}
         <div
           data-robot-anchor="search"
-          className="relative z-45 hidden md:flex items-center shrink-0"
+          className="relative z-45 hidden lg:flex items-center shrink-0"
         >
           <TopToolSearch variant="mini" onSelectTool={handleSelectSearchTool} />
         </div>
@@ -1035,7 +1035,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }
           }}
           onMouseLeave={() => setRightControlsHovered(false)}
-          className="relative z-35 flex items-center gap-1 sm:gap-2 shrink-0"
+          className="relative z-35 flex items-center gap-1 sm:gap-1.5 xl:gap-2 shrink-0"
         >
           <button
             type="button"
@@ -1043,7 +1043,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               setMobileSearchOpen((prev) => !prev);
               setMobileMenuOpen(false);
             }}
-            className={`md:hidden w-9 h-9 inline-flex items-center justify-center border rounded-full transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] ${
+            className={`lg:hidden w-11 h-11 min-[480px]:w-9 min-[480px]:h-9 inline-flex items-center justify-center border rounded-full transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
               mobileSearchOpen
                 ? 'border-[var(--pl-accent)] bg-white dark:bg-zinc-900 text-[var(--pl-accent-text)] dark:text-yellow-400 ring-2 ring-[var(--pl-accent)]/20'
                 : 'border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
@@ -1054,7 +1054,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Search className="w-4 h-4" />
           </button>
 
-          <PWAInstallButton />
+          <div className="hidden min-[480px]:inline-flex items-center shrink-0">
+            <PWAInstallButton />
+          </div>
 
           {!user && (
             <button
@@ -1068,7 +1070,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onBlur={deactivateGoogleHover}
               aria-label="Sign in with Google to upload documents on your Drive"
               title="Sign in with Google — Save & Sync to your Drive"
-              className={`group relative z-20 inline-flex items-center overflow-hidden border transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-60 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+              className={`group relative z-20 hidden min-[480px]:inline-flex items-center overflow-hidden border transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-60 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
                 googleBtnHovered || isLoggingIn
                   ? 'h-9 px-3 rounded-full gap-2 bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-700 shadow-[0_4px_14px_-4px_rgba(15,23,42,0.16)]'
                   : `w-9 h-9 justify-center rounded-full bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ${
@@ -1115,7 +1117,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onOpenSettings}
             title="Settings (Themes, layout, shortcuts & tutorial)"
             aria-label="Workspace settings"
-            className="group relative z-20 w-9 h-9 inline-flex items-center justify-center text-slate-600 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800/80 border border-slate-200/95 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 rounded-full shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+            className="group relative z-20 hidden min-[480px]:inline-flex w-9 h-9 items-center justify-center text-slate-600 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800/80 border border-slate-200/95 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 rounded-full shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
           >
             <Settings className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
           </button>
@@ -1135,7 +1137,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'Profile, Biodata, IDs & Presets'
                 }
                 aria-label="Open User Profile Vault"
-                className={`relative z-20 w-9 h-9 inline-flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                className={`relative z-20 w-11 h-11 min-[480px]:w-9 min-[480px]:h-9 inline-flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                   user
                     ? 'border-2 border-emerald-500 dark:border-emerald-400 ring-2 ring-emerald-500/20 ring-offset-1 ring-offset-white dark:ring-offset-zinc-950 bg-white dark:bg-zinc-900 hover:scale-[1.04]'
                     : 'border border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-slate-300 dark:hover:border-zinc-700 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-800/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
@@ -1165,11 +1167,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             );
           })()}
 
-          {/* Mobile Menu Trigger */}
+          {/* Mobile / Tablet Menu Trigger (<1024px) */}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden w-9 h-9 inline-flex items-center justify-center text-slate-700 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white border border-slate-200/95 dark:border-zinc-800 rounded-full bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] cursor-pointer shrink-0 active:scale-[0.96]"
+            onClick={() => {
+              setMobileMenuOpen((prev) => !prev);
+              setMobileSearchOpen(false);
+            }}
+            className="lg:hidden w-11 h-11 min-[480px]:w-9 min-[480px]:h-9 inline-flex items-center justify-center text-slate-700 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white border border-slate-200/95 dark:border-zinc-800 rounded-full bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
           >
@@ -1178,9 +1183,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Mobile Tool Search Bar */}
+      {/* Mobile / Tablet Tool Search Bar */}
       {mobileSearchOpen && (
-        <div className="md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface-soft)] px-4 py-2.5">
+        <div className="lg:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface-soft)] px-4 py-2.5">
           <TopToolSearch
             autoFocus
             onSelectTool={handleSelectSearchTool}
@@ -1189,9 +1194,70 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       )}
 
-      {/* Collapsible Mobile Drawer */}
+      {/* Collapsible Mobile / Tablet Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface-soft)] px-4 py-3 space-y-1 max-h-[75vh] overflow-y-auto">
+        <div className="lg:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface-soft)] px-4 py-3 space-y-1.5 max-h-[78vh] overflow-y-auto">
+          {/* Quick Actions moved from header below 480px: PaperLink AI + Mascot + Settings + Sign in */}
+          <div className="min-[480px]:hidden pb-2.5 mb-2 border-b border-zinc-200 dark:border-zinc-800 space-y-2">
+            {onRestoreChatbot && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRestoreChatbot();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)] text-xs font-bold shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+                >
+                  <Bot className="w-4 h-4 shrink-0" />
+                  <span>PaperLink AI</span>
+                </button>
+                {showMiniRobot && (
+                  <div className="shrink-0 w-11 h-11 flex items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900">
+                    <MiniAiRobot
+                      variant="topbar"
+                      hideShadow
+                      onPopupClick={() => {
+                        onRestoreChatbot();
+                        setMobileMenuOpen(false);
+                      }}
+                      onFeedbackClick={onOpenFeedback}
+                      title="PaperLink Bot mascot"
+                      sizeClassName="w-8 h-8 overflow-visible"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="flex items-center gap-2 flex-wrap">
+              {!user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onLogin();
+                    setMobileMenuOpen(false);
+                  }}
+                  disabled={isLoggingIn}
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-slate-800 dark:text-zinc-100 cursor-pointer disabled:opacity-60"
+                >
+                  <span>{isLoggingIn ? 'Connecting...' : 'Sign in with Google'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenSettings();
+                  setMobileMenuOpen(false);
+                }}
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+                <span>Settings</span>
+              </button>
+              <PWAInstallButton />
+            </div>
+          </div>
+
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.id;
             const hasExtendArrow = item.id === 'tools' || item.id === 'image-tools';
@@ -1251,7 +1317,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {key === 'tools'
                       ? PDF_NAV_CATEGORIES.map((cat) => (
                           <div key={cat.category}>
-                            <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
                               {cat.category}
                             </p>
                             <div className="grid grid-cols-2 gap-1">
@@ -1274,7 +1340,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         ))
                       : IMAGE_NAV_CATEGORIES.map((cat) => (
                           <div key={cat.category}>
-                            <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
                               {cat.category}
                             </p>
                             <div className="grid grid-cols-2 gap-1">

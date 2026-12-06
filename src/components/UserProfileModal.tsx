@@ -741,7 +741,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               {/* Concise Telemetry Row (Single-Line Monospace Stats — Clean Enterprise Hairlines) */}
               <div className="grid grid-cols-4 divide-x divide-zinc-200 dark:divide-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-center py-1.5">
                 <div className="px-2">
-                  <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">Profile</p>
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Profile</p>
                   <p className="text-xs font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
                     {user ? `${profileCompletionPct}%` : 'Guest'}
                   </p>
@@ -751,19 +751,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   onClick={() => setActiveTab('presets')}
                   className="px-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors cursor-pointer"
                 >
-                  <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">Presets</p>
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Presets</p>
                   <p className="text-xs font-mono font-bold text-amber-700 dark:text-yellow-400 tabular-nums">
                     {totalPresetCount}
                   </p>
                 </button>
                 <div className="px-2">
-                  <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">ID Vault</p>
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">ID Vault</p>
                   <p className="text-xs font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
                     {user ? `${uploadedDocsCount}/3` : 'Locked'}
                   </p>
                 </div>
                 <div className="px-2">
-                  <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">Signature</p>
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Signature</p>
                   <p className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
                     {user ? (draft?.signatureUrl ? 'Ready' : 'None') : 'Locked'}
                   </p>
@@ -1309,7 +1309,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-bold text-zinc-900 dark:text-white">{docSlot.label}</span>
-                              <span className="text-[10px] font-medium text-zinc-500">{docSlot.hint}</span>
+                              <span className="text-[11px] font-medium text-zinc-500">{docSlot.hint}</span>
                             </div>
 
                             <div className="h-32 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden flex items-center justify-center p-1.5">

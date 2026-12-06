@@ -177,7 +177,7 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
               <span>AI Cover Artwork Suggestions</span>
             </h3>
             {detectedTopic && (
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                 {detectedTopic}
               </span>
             )}
@@ -326,8 +326,17 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
       )}
 
       {errorMsg && (
-        <div className="p-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300">
-          {errorMsg}
+        <div className="p-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 flex flex-wrap items-center justify-between gap-2">
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => onGenerate({ count: suggestionCount, engine })}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry
+          </button>
         </div>
       )}
 
@@ -395,7 +404,7 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
                     <div className="p-3 text-center flex flex-col items-center justify-center gap-2">
                       <ClipingPapersLogo size="sm" layout="stacked" statusText="Painting background…" />
                       {typeof item.queuePosition === 'number' && (
-                        <span className="text-[10px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
                           Queue #{item.queuePosition}
                           {typeof item.waitTimeSec === 'number' ? ` · ~${item.waitTimeSec}s` : ''}
                         </span>
@@ -403,7 +412,7 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
                       <button
                         type="button"
                         onClick={() => handleInstantFallbackSlot(item)}
-                        className="mt-1 px-2 py-1 rounded-md text-[10px] font-semibold bg-white/90 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:border-yellow-400 cursor-pointer whitespace-nowrap"
+                        className="mt-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white/90 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:border-yellow-400 cursor-pointer whitespace-nowrap"
                       >
                         Pull from AI Art Sites
                       </button>
@@ -416,7 +425,7 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
                   )}
 
                   {item.sourceType && item.imageDataUrl && (
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/65 backdrop-blur-sm text-[9px] font-semibold text-white uppercase tracking-wider">
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/65 backdrop-blur-sm text-[11px] font-semibold text-white uppercase tracking-wider">
                       {item.sourceType === 'sd35'
                         ? 'SD 3.5 AI'
                         : item.sourceType === 'flux'
@@ -441,7 +450,7 @@ export const CoverSuggestionsCard: React.FC<CoverSuggestionsCardProps> = ({
                     <h4 className="text-xs font-bold text-zinc-900 dark:text-white line-clamp-1">
                       {item.label}
                     </h4>
-                    <p className="text-[10px] text-zinc-600 dark:text-zinc-400 line-clamp-1 mt-0.5">
+                    <p className="text-[11px] text-zinc-600 dark:text-zinc-400 line-clamp-1 mt-0.5">
                       {item.visualStyle}
                     </p>
                   </div>

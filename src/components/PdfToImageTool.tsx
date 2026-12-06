@@ -20,6 +20,7 @@ import {
   PdfToImageScale,
   convertPdfToImages,
 } from '../services/imageToolkit';
+import { validateUploadedFile } from '../services/fileValidation';
 
 interface PdfToImageToolProps {
   onError: (msg: string | null) => void;
@@ -77,11 +78,13 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
     setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
   };
 
-  const handleSelectFile = (file: File) => {
+  const handleSelectFile = async (file: File) => {
     onError(null);
     onProgress(null);
-    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-      onError('Please choose a valid .pdf document.');
+    const check = await validateUploadedFile(file, ['pdf']);
+    if (!check.ok) {
+      setPdfFile(null);
+      onError(check.error || `"${file.name}" is not a valid PDF.`);
       return;
     }
     setPdfFile(file);
@@ -189,7 +192,7 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
           <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
             PDF to High-Res Images
           </h2>
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-3 h-3 shrink-0" />
             <span>Local</span>
           </span>
@@ -277,7 +280,7 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
                 }`}
               >
                 <p className="text-xs font-bold text-zinc-900 dark:text-white">{opt.title}</p>
-                <p className="text-[10px] text-zinc-500 dark:text-zinc-400">{opt.desc}</p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{opt.desc}</p>
               </button>
             ))}
           </div>
@@ -319,7 +322,7 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({
               >
                 <span className="block text-[11px]">{item.label}</span>
                 <span
-                  className={`block text-[10px] font-mono tabular-nums ${
+                  className={`block text-[11px] font-mono tabular-nums ${
                     scale === item.s ? 'text-black/75' : 'text-zinc-500'
                   }`}
                 >

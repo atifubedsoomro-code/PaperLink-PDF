@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { validateUploadedFile, classifyPdfError } from '../services/fileValidation';
 import {
   Type,
   Image as ImageIcon,
@@ -173,6 +174,11 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
 
   const handleLoadPdf = async (file: File) => {
     onError(null);
+    const check = await validateUploadedFile(file, ['pdf']);
+    if (!check.ok) {
+      onError(check.error || `"${file.name}" is not a valid PDF.`);
+      return;
+    }
     setLastSavedStatus(null);
     setElements([]);
     setSelectedId(null);
@@ -183,7 +189,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
     try {
       await loadPdfVisualState(file, false);
     } catch (err: any) {
-      onError(err?.message || 'Failed to load PDF pages for editing.');
+      onError(classifyPdfError(err, file.name));
     } finally {
       setIsWorking(false);
       onProgress(null);
@@ -853,7 +859,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
 
             {SIDEBAR_TOOL_GROUPS.map((group) => (
               <div key={group.groupLabel} className="space-y-1">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 px-0.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 px-0.5">
                   {group.groupLabel}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -950,7 +956,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                           type="button"
                           onClick={handleCopyToAllPages}
                           title="Mirror to all pages"
-                          className="px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400 text-[10px] font-semibold cursor-pointer inline-flex items-center gap-1"
+                          className="px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-yellow-400 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"
                         >
                           <Layers className="w-3 h-3" />
                           <span>All</span>
@@ -1195,7 +1201,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                                 );
                                 markDirty(`${selectedElement.id}-colors`);
                               }}
-                              className={`px-2 py-1 rounded border text-[10px] cursor-pointer ${
+                              className={`px-2 py-1 rounded border text-[11px] cursor-pointer ${
                                 selectedElement.backgroundColor === bg.val
                                   ? 'border-yellow-400 bg-yellow-400/15 font-bold'
                                   : 'border-zinc-200 dark:border-zinc-800'
@@ -1450,7 +1456,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                               );
                               markDirty(`${selectedElement.id}-subtext`);
                             }}
-                            className="text-[10px] font-semibold text-amber-600 dark:text-yellow-400 hover:underline cursor-pointer"
+                            className="text-[11px] font-semibold text-amber-600 dark:text-yellow-400 hover:underline cursor-pointer"
                           >
                             Insert Today
                           </button>
@@ -1616,7 +1622,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
 
                 {pageElements.length > 0 && (
                   <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 space-y-1.5">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
                       Page {currentPage} Overlays ({pageElements.length})
                     </span>
                     <div className="max-h-32 overflow-y-auto space-y-1">
@@ -1640,7 +1646,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                               ? `Stamp: ${el.text}`
                               : `Shape (${el.shapeKind})`}
                           </span>
-                          <span className="text-[10px] font-mono opacity-75 uppercase shrink-0 ml-2">
+                          <span className="text-[11px] font-mono opacity-75 uppercase shrink-0 ml-2">
                             {el.kind}
                           </span>
                         </button>
@@ -1946,7 +1952,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                               {el.text.toUpperCase()}
                             </span>
                             {el.subtext && (
-                              <span className="text-[8px] font-bold opacity-85 leading-tight truncate max-w-full mt-0.5">
+                              <span className="text-[11px] font-bold opacity-85 leading-tight truncate max-w-full mt-0.5">
                                 {el.subtext.toUpperCase()}
                               </span>
                             )}
@@ -2006,7 +2012,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                           alt={`Thumbnail page ${pNum}`}
                           className="h-14 w-auto rounded-sm object-contain bg-white"
                         />
-                        <span className="block text-[10px] font-mono font-bold text-center mt-0.5 tabular-nums">
+                        <span className="block text-[11px] font-mono font-bold text-center mt-0.5 tabular-nums">
                           {pNum}
                         </span>
                       </button>

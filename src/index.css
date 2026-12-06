@@ -223,9 +223,52 @@ html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label) {
   animation: ledRainbowFlow 6.5s ease-in-out infinite;
 }
 
+/* Accessible keyboard focus-visible rings everywhere */
+button:focus-visible,
+a[href]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+.dark button:focus-visible,
+.dark a[href]:focus-visible,
+.dark input:focus-visible,
+.dark select:focus-visible,
+.dark textarea:focus-visible,
+.dark [role="button"]:focus-visible,
+.dark [tabindex]:focus-visible {
+  outline-color: #facc15;
+}
+
+/* Minimum 44x44px touch targets on touch/coarse-pointer devices */
+@media (pointer: coarse) {
+  header button,
+  header a[href],
+  nav button,
+  nav a[href],
+  [role="dialog"] button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 
   .led-rainbow-text {

@@ -460,7 +460,7 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
             <span className="text-[11px] font-bold text-zinc-700 dark:text-zinc-300">
               Official PDF Rubber Stamps
             </span>
-            <span className="text-[10px] text-zinc-500">Click to stamp Page {currentPage}</span>
+            <span className="text-[11px] text-zinc-500">Click to stamp Page {currentPage}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {STAMP_PRESETS.map((st) => (
@@ -482,7 +482,7 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
                     opacity: 0.92,
                   })
                 }
-                className="px-2.5 py-1 rounded-lg border text-[10px] font-mono font-bold cursor-pointer hover:opacity-80 disabled:opacity-40"
+                className="px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold cursor-pointer hover:opacity-80 disabled:opacity-40"
                 style={{ color: st.color, borderColor: st.color }}
               >
                 + {st.text}
@@ -596,12 +596,12 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
                   P{pg.pageNumber}
                 </span>
                 {pg.rotationDelta !== 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-yellow-400/20 text-amber-700 dark:text-yellow-300 text-[10px] font-mono tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded bg-yellow-400/20 text-amber-700 dark:text-yellow-300 text-[11px] font-mono tabular-nums">
                     +{pg.rotationDelta}°
                   </span>
                 )}
                 {pg.deleted && (
-                  <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold">
+                  <span className="text-[11px] text-red-600 dark:text-red-400 font-semibold">
                     Deleted
                   </span>
                 )}
@@ -853,7 +853,7 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-zinc-900 dark:text-white">{src.name}</p>
-                    <p className="text-[10px] font-mono text-zinc-500 tabular-nums">{src.pageCount} pages</p>
+                    <p className="text-[11px] font-mono text-zinc-500 tabular-nums">{src.pageCount} pages</p>
                   </div>
                   <button
                     type="button"
@@ -1037,7 +1037,7 @@ export const PdfEditorSidebarPanels: React.FC<PdfEditorSidebarPanelsProps> = ({
                 <button
                   type="button"
                   onClick={() => triggerDownload(item.blob, item.fileName)}
-                  className="px-2 py-1 rounded bg-yellow-400 text-black font-bold text-[10px] cursor-pointer shrink-0"
+                  className="px-2 py-1 rounded bg-yellow-400 text-black font-bold text-[11px] cursor-pointer shrink-0"
                 >
                   Download
                 </button>

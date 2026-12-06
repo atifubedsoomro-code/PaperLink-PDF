@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { validateUploadedFile } from '../services/fileValidation';
 import {
   CheckCircle2,
   Clock,
@@ -260,8 +261,9 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
 
   const handleLoadVideoFile = async (file: File) => {
     setErrorMsg(null);
-    if (!isVideoFile(file)) {
-      setErrorMsg('Please upload a supported video file (MP4, WebM, MOV, M4V, MKV).');
+    const check = await validateUploadedFile(file, ['video']);
+    if (!check.ok || !isVideoFile(file)) {
+      setErrorMsg(check.error || `"${file.name}" is not a supported video file (MP4, WebM, MOV, M4V, MKV).`);
       return;
     }
     if (videoUrl) URL.revokeObjectURL(videoUrl);
@@ -284,10 +286,11 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
     }
   };
 
-  const handleLoadWatermarkPicture = (file: File) => {
+  const handleLoadWatermarkPicture = async (file: File) => {
     setErrorMsg(null);
-    if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|bmp|svg)$/i.test(file.name)) {
-      setErrorMsg('Watermark picture must be PNG, JPG, WebP, BMP, or SVG.');
+    const check = await validateUploadedFile(file, ['image']);
+    if (!check.ok) {
+      setErrorMsg(check.error || `"${file.name}" must be a valid PNG, JPG, WebP, BMP, or SVG image.`);
       return;
     }
     if (wmOrigUrl) URL.revokeObjectURL(wmOrigUrl);
@@ -1045,7 +1048,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                       <p className="text-xs font-extrabold text-zinc-900 dark:text-white">
                         {p.label}
                       </p>
-                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">
                         {p.desc}
                       </p>
                     </button>
@@ -1194,7 +1197,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                         markDirty('trimRange');
                         setTrimStart(Number(currentTime.toFixed(1)));
                       }}
-                      className="px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 text-[10px] font-bold hover:border-[var(--pl-accent)] cursor-pointer"
+                      className="px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 text-[11px] font-bold hover:border-[var(--pl-accent)] cursor-pointer"
                     >
                       In
                     </button>
@@ -1222,7 +1225,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                         markDirty('trimRange');
                         setTrimEnd(Number(Math.max(trimStart + 0.2, currentTime).toFixed(1)));
                       }}
-                      className="px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 text-[10px] font-bold hover:border-[var(--pl-accent)] cursor-pointer"
+                      className="px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 text-[11px] font-bold hover:border-[var(--pl-accent)] cursor-pointer"
                     >
                       Out
                     </button>
@@ -1570,14 +1573,14 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                       className="pointer-events-none absolute inset-y-0 left-0 bg-black/5 backdrop-filter-none overflow-hidden border-r-2 border-yellow-400 shadow-[2px_0_12px_rgba(250,204,21,0.75)]"
                       style={{ width: `${compareSplit}%` }}
                     >
-                      <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 text-white text-[10px] font-bold">
+                      <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 text-white text-[11px] font-bold">
                         Original Region
                       </span>
                     </div>
                   )}
 
                   {activeTool === 'video-enhance' && showCompareOverlay && (
-                    <span className="pointer-events-none absolute top-3 right-3 px-2 py-0.5 rounded bg-yellow-400 text-black text-[10px] font-extrabold">
+                    <span className="pointer-events-none absolute top-3 right-3 px-2 py-0.5 rounded bg-yellow-400 text-black text-[11px] font-extrabold">
                       Enhanced ({enhance.upscaleTarget === 'original' ? 'HD' : enhance.upscaleTarget.toUpperCase()})
                     </span>
                   )}
@@ -1631,7 +1634,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                         }`}
                       >
                         <span
-                          className={`pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-zinc-950/90 text-yellow-300 text-[9px] font-bold whitespace-nowrap inline-flex items-center gap-1 transition-opacity ${
+                          className={`pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-zinc-950/90 text-yellow-300 text-[11px] font-bold whitespace-nowrap inline-flex items-center gap-1 transition-opacity ${
                             isDraggingWm ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                           }`}
                         >

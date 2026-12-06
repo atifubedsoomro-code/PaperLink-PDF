@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { User } from 'firebase/auth';
 import {
   X,
@@ -225,10 +226,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const dialogRef = useAccessibleModal(isOpen, onClose);
+
   return (
     <AnimatePresence>
       {isOpen && (
         <motion.div
+          ref={dialogRef}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -346,7 +350,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {showSheetConfig && (
                   <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
                     <div>
-                      <label className="block text-[10px] font-mono font-bold uppercase text-zinc-500 dark:text-zinc-400 mb-1">
+                      <label className="block text-[11px] font-mono font-bold uppercase text-zinc-500 dark:text-zinc-400 mb-1">
                         Google Sheet URL or Spreadsheet ID (Reads Reviews &amp; Solutions)
                       </label>
                       <input
@@ -364,7 +368,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-mono font-bold uppercase text-zinc-500 dark:text-zinc-400 mb-1">
+                      <label className="block text-[11px] font-mono font-bold uppercase text-zinc-500 dark:text-zinc-400 mb-1">
                         Apps Script Web App URL (Optional Zero-Login Write/Read Webhook)
                       </label>
                       <input
@@ -376,13 +380,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                         Deploy Apps Script with <code className="font-mono">doPost + doGet</code> &amp; Access: &ldquo;Anyone&rdquo;.
                       </span>
                       <button
                         type="button"
                         onClick={handleCopyScript}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-200/80 dark:bg-zinc-800 text-[10px] font-bold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-700 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-200/80 dark:bg-zinc-800 text-[11px] font-bold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-700 cursor-pointer shrink-0"
                       >
                         {scriptCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                         <span>{scriptCopied ? 'Copied!' : 'Copy 2-Way Script'}</span>
@@ -414,7 +418,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Group 1: Display */}
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
                   Display
                 </p>
                 <div className="divide-y divide-zinc-200/75 dark:divide-zinc-800/80">
@@ -524,7 +528,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Group 2: Studio */}
               <div className="pt-1 border-t border-zinc-200 dark:border-zinc-800">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
                   Studio
                 </p>
                 <div className="divide-y divide-zinc-200/75 dark:divide-zinc-800/80">
@@ -581,7 +585,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Group 3: PaperLink AI */}
               <div className="pt-1 border-t border-zinc-200 dark:border-zinc-800">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-0.5">
                   PaperLink AI
                 </p>
                 <div className="divide-y divide-zinc-200/75 dark:divide-zinc-800/80">

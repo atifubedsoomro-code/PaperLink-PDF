@@ -1,5 +1,12 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import type { FontStyle } from '../src/types';
+import {
+  applyCorsHeaders,
+  checkContentLength,
+  DEFAULT_MAX_BODY_BYTES,
+  enforceRateLimit,
+  readBoundedJsonBody,
+} from './_security.ts';
 
 export interface AnalyzeDocumentRequest {
   fileName?: string;
@@ -384,5 +391,27 @@ export async function executeAnalyzeDocument(req: AnalyzeDocumentRequest): Promi
   } catch (err) {
     console.warn('analyze-document Gemini fallback engaged:', err);
     return { status: 200, payload: localFallback };
+  }
+}
+
+export default async function handler(req: any, res: any) {
+  res.setHeader('Content-Type', 'application/json');
+  if (!applyCorsHeaders(req, res, 'POST, OPTIONS')) return;
+  if (req.method !== 'POST') {
+    res.statusCode = 405;
+    res.end(JSON.stringify({ error: 'Method not allowed. Use POST /api/analyze-document.' }));
+    return;
+  }
+  if (!enforceRateLimit(req, res, { bucket: 'analyze-document', max: 20, windowMs: 60_000 })) return;
+  if (!checkContentLength(req, res, DEFAULT_MAX_BODY_BYTES)) return;
+
+  try {
+    const body = await readBoundedJsonBody<AnalyzeDocumentRequest>(req, DEFAULT_MAX_BODY_BYTES);
+    const result = await executeAnalyzeDocument(body);
+    res.statusCode = result.status;
+    res.end(JSON.stringify(result.payload));
+  } catch (err: any) {
+    res.statusCode = err?.statusCode === 413 ? 413 : 400;
+    res.end(JSON.stringify({ error: err?.message || 'Invalid JSON request payload.' }));
   }
 }

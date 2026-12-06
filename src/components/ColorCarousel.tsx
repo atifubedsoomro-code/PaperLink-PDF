@@ -65,7 +65,7 @@ const CompactAccordion: React.FC<CompactAccordionProps> = ({
       </span>
       <span className="flex items-center gap-2 shrink-0">
         {badge && (
-          <span className="px-1.5 py-0.5 rounded bg-yellow-400/15 border border-yellow-400/35 text-[10px] font-bold text-amber-700 dark:text-yellow-400 tabular-nums whitespace-nowrap">
+          <span className="px-1.5 py-0.5 rounded bg-yellow-400/15 border border-yellow-400/35 text-[11px] font-bold text-amber-700 dark:text-yellow-400 tabular-nums whitespace-nowrap">
             {badge}
           </span>
         )}
@@ -630,7 +630,7 @@ export const ColorCarousel: React.FC<ColorCarouselProps> = ({
                       onChange={(e) => c.onPick(e.target.value)}
                       className="w-6 h-6 rounded border border-zinc-300 dark:border-zinc-700 bg-transparent cursor-pointer"
                     />
-                    <span className="font-mono text-[10px] text-zinc-900 dark:text-white uppercase">{c.value}</span>
+                    <span className="font-mono text-[11px] text-zinc-900 dark:text-white uppercase">{c.value}</span>
                   </div>
                 </div>
               ))}

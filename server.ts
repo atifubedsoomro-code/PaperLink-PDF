@@ -17,6 +17,11 @@ import type { SolveDocumentRequest } from './api/solve-document.ts';
 import { executeAnalyzeDocument } from './api/analyze-document.ts';
 import type { AnalyzeDocumentRequest } from './api/analyze-document.ts';
 
+import {
+  applyCorsHeaders,
+  enforceRateLimit,
+} from './api/_security.ts';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -24,33 +29,64 @@ const PORT = Number(process.env.PORT || 3000);
 
 async function createAppServer() {
   const app = express();
-  app.use(express.json({ limit: '20mb' }));
+  app.set('trust proxy', 1);
+
+  // Origin-restricted CORS & security headers on all /api routes
+  app.use('/api', (req: Request, res: Response, next) => {
+    const allowedMethods = req.path === '/feedback' ? 'GET, POST, OPTIONS' : 'POST, OPTIONS';
+    if (!applyCorsHeaders(req, res, allowedMethods)) return;
+    next();
+  });
+
+  // Align JSON body cap with Vercel's 4.5 MB limit (4.2 MB safe margin)
+  app.use('/api/feedback', express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '4.2mb' }));
+
+  // Friendly JSON error handler for oversized or malformed JSON bodies
+  app.use((err: any, _req: Request, res: Response, next: express.NextFunction) => {
+    if (err?.type === 'entity.too.large' || err?.status === 413) {
+      res.status(413).json({
+        error: 'Request payload is too large (max 4.2 MB). Try attaching fewer or smaller images/pages.',
+      });
+      return;
+    }
+    if (err instanceof SyntaxError && 'body' in err) {
+      res.status(400).json({ error: 'Invalid JSON request payload.' });
+      return;
+    }
+    next(err);
+  });
 
   app.post('/api/chat', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'chat', max: 30, windowMs: 60_000 })) return;
     const body = (req.body || {}) as ChatRequestBody;
     const result = await executePaperLinkChat(body);
     res.status(result.status).json(result.payload);
   });
 
   app.post('/api/solve-document', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'solve-document', max: 12, windowMs: 60_000 })) return;
     const body = (req.body || {}) as SolveDocumentRequest;
     const result = await executeDocumentSolve(body);
     res.status(result.status).json(result.payload);
   });
 
   app.post('/api/analyze-document', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'analyze-document', max: 20, windowMs: 60_000 })) return;
     const body = (req.body || {}) as AnalyzeDocumentRequest;
     const result = await executeAnalyzeDocument(body);
     res.status(result.status).json(result.payload);
   });
 
   app.post('/api/cover-suggestions', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'cover-suggestions', max: 15, windowMs: 60_000 })) return;
     const body = (req.body || {}) as CoverSuggestionsStartRequest;
     const result = await executeCoverSuggestions(body);
     res.status(result.status).json(result.payload);
   });
 
   app.get('/api/feedback', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'feedback-get', max: 60, windowMs: 60_000 })) return;
     const sheetUrl = typeof req.query.sheetUrl === 'string' ? req.query.sheetUrl : undefined;
     const webhookUrl = typeof req.query.webhookUrl === 'string' ? req.query.webhookUrl : undefined;
     const result = await executeFetchFeedbackEntries({ sheetUrl, webhookUrl });
@@ -58,6 +94,7 @@ async function createAppServer() {
   });
 
   app.post('/api/feedback', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'feedback-post', max: 6, windowMs: 10 * 60_000 })) return;
     const body = (req.body || {}) as FeedbackSubmissionPayload;
     if (!body?.details || String(body.details).trim().length < 2) {
       res.status(400).json({ error: 'Feedback details are required.' });

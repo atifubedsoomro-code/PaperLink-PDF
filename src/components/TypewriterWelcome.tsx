@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { typewriterAudio } from '../services/soundEffects';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { PaperLinkLogo } from './PaperLinkLogo';
@@ -149,15 +150,19 @@ export const TypewriterWelcome: React.FC<TypewriterWelcomeProps> = ({
   const progressPct = Math.max(0, Math.min(100, (remainingMs / safeDurationMs) * 100));
   const secondsLeft = Math.max(1, Math.ceil(remainingMs / 1000));
 
+  const dialogRef = useAccessibleModal(true, () => onCompleteRef.current());
+
   return (
     <motion.div
+      ref={dialogRef}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
       className="fixed inset-0 z-50 bg-white/97 dark:bg-[var(--pl-bg)]/97 backdrop-blur-md flex flex-col justify-between items-center p-4 sm:p-8 select-none font-mono"
-      role="status"
-      aria-live="polite"
+      role="dialog"
+      aria-modal="true"
+      aria-label={line1Text || 'PaperLink status'}
     >
       {/* Top Bar */}
       <div className="w-full max-w-4xl flex items-center justify-between gap-3 text-xs border-b border-slate-200 dark:border-zinc-800 pb-3.5">

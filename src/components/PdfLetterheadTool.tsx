@@ -752,7 +752,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                     }`}
                   >
                     <span
-                      className={`w-4.5 h-4.5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 tabular-nums ${
+                      className={`w-4.5 h-4.5 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0 tabular-nums ${
                         isActive
                           ? 'bg-black/75 dark:bg-black text-white dark:text-yellow-400'
                           : isCompleted
@@ -848,7 +848,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                                       <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     )}
                                   </div>
-                                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate flex items-center gap-1">
+                                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate flex items-center gap-1">
                                     {preset.userEmail ? (
                                       <Cloud className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     ) : (
@@ -935,12 +935,12 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                               style={{ backgroundColor: tpl.accentColor }}
                             />
                           </div>
-                          <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                             {tpl.category}
                           </span>
                         </div>
                         <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">{tpl.name}</p>
-                        <p className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-0.5 leading-snug">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-0.5 leading-snug">
                           {tpl.description}
                         </p>
                       </button>
@@ -973,7 +973,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                         }}
                         className="w-8 h-8 rounded border border-zinc-300 dark:border-zinc-700 cursor-pointer bg-transparent"
                       />
-                      <span className="font-mono text-[10px] text-zinc-700 dark:text-zinc-300 uppercase tabular-nums">
+                      <span className="font-mono text-[11px] text-zinc-700 dark:text-zinc-300 uppercase tabular-nums">
                         {config.primaryColor}
                       </span>
                     </div>
@@ -1002,7 +1002,7 @@ export const PdfLetterheadTool: React.FC<PdfLetterheadToolProps> = ({
                         }}
                         className="w-8 h-8 rounded border border-zinc-300 dark:border-zinc-700 cursor-pointer bg-transparent"
                       />
-                      <span className="font-mono text-[10px] text-zinc-700 dark:text-zinc-300 uppercase tabular-nums">
+                      <span className="font-mono text-[11px] text-zinc-700 dark:text-zinc-300 uppercase tabular-nums">
                         {config.accentColor}
                       </span>
                     </div>

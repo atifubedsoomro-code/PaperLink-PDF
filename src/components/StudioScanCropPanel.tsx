@@ -857,7 +857,7 @@ export const StudioScanCropPanel: React.FC<StudioScanCropPanelProps> = ({
                       }`}
                     >
                       <p className="text-xs font-bold leading-tight">{preset.label}</p>
-                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">{preset.desc}</p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">{preset.desc}</p>
                     </button>
                   ))}
                 </div>

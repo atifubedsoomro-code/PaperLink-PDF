@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   Check,
   CheckCircle2,
@@ -51,6 +52,9 @@ export const PWAInstallButton: React.FC = () => {
     }
   };
 
+  const iosSheetRef = useAccessibleModal(showIOSSheet, () => setShowIOSSheet(false));
+  const deepLinkModalRef = useAccessibleModal(showDeepLinkModal, closeDeepLinkModal);
+
   const showTopBarButton = canInstall || isIOS;
   if (!showTopBarButton && !showDeepLinkModal) return null;
 
@@ -82,18 +86,19 @@ export const PWAInstallButton: React.FC = () => {
       {/* iOS Safari Add-to-Home-Screen instruction sheet */}
       {showIOSSheet && (
         <div
+          ref={iosSheetRef}
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowIOSSheet(false);
           }}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label="Install PaperLink on iOS"
+          aria-labelledby="pwa-ios-install-title"
         >
           <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="font-bold text-zinc-900 dark:text-white text-sm">
+                <h3 id="pwa-ios-install-title" className="font-bold text-zinc-900 dark:text-white text-sm">
                   Install PaperLink
                 </h3>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -145,13 +150,14 @@ export const PWAInstallButton: React.FC = () => {
       {/* ?install=1 Shared Direct Install Link Prompt */}
       {showDeepLinkModal && (
         <div
+          ref={deepLinkModalRef}
           onClick={(e) => {
             if (e.target === e.currentTarget) closeDeepLinkModal();
           }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label="Install PaperLink App"
+          aria-labelledby="pwa-deeplink-install-title"
         >
           <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl">
             <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center justify-between gap-3">
@@ -160,7 +166,7 @@ export const PWAInstallButton: React.FC = () => {
                   <Download className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white truncate">
+                  <h3 id="pwa-deeplink-install-title" className="text-sm font-extrabold text-zinc-900 dark:text-white truncate">
                     Install PaperLink App
                   </h3>
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">

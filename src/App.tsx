@@ -1,6 +1,8 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useState, useCallback, useRef } from 'react';
 import { User } from 'firebase/auth';
 import { MotionConfig } from 'motion/react';
+import { fetchWithTimeoutAndRetry } from './services/aiReliability';
+import { ToolLoadingFallback } from './components/ToolLoadingFallback';
 import {
   initAuth,
   googleSignIn,
@@ -25,28 +27,56 @@ import {
 } from './firebase';
 import { Navbar, AppView } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { LegalPagesView } from './components/LegalPagesView';
-import { LandingPage } from './components/LandingPage';
-import { DocumentUploader } from './components/DocumentUploader';
-import { CoverSuggestionsCard } from './components/CoverSuggestionsCard';
-import { ThemeSelector } from './components/ThemeSelector';
-import { ColorCarousel } from './components/ColorCarousel';
-import { CoverPreview } from './components/CoverPreview';
-import { DriveSyncPanel } from './components/DriveSyncPanel';
-import { ExportModal } from './components/ExportModal';
-import { EmailShareModal } from './components/EmailShareModal';
-import { HistoryDashboard } from './components/HistoryDashboard';
-import { PdfToolsPanel, PdfToolTab } from './components/PdfToolsPanel';
-import { ImageToolsPanel, ImageToolTab } from './components/ImageToolsPanel';
+const CoverSuggestionsCard = lazy(() =>
+  import('./components/CoverSuggestionsCard').then((m) => ({ default: m.CoverSuggestionsCard }))
+);
+const ThemeSelector = lazy(() =>
+  import('./components/ThemeSelector').then((m) => ({ default: m.ThemeSelector }))
+);
+const ColorCarousel = lazy(() =>
+  import('./components/ColorCarousel').then((m) => ({ default: m.ColorCarousel }))
+);
+const CoverPreview = lazy(() =>
+  import('./components/CoverPreview').then((m) => ({ default: m.CoverPreview }))
+);
+const DriveSyncPanel = lazy(() =>
+  import('./components/DriveSyncPanel').then((m) => ({ default: m.DriveSyncPanel }))
+);
+import type { PdfToolTab } from './components/PdfToolsPanel';
+import type { ImageToolTab } from './components/ImageToolsPanel';
 import { TypewriterWelcome } from './components/TypewriterWelcome';
 import { TypewriterButton } from './components/TypewriterButton';
+
+const LegalPagesView = lazy(() =>
+  import('./components/LegalPagesView').then((m) => ({ default: m.LegalPagesView }))
+);
+const LandingPage = lazy(() =>
+  import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const DocumentUploader = lazy(() =>
+  import('./components/DocumentUploader').then((m) => ({ default: m.DocumentUploader }))
+);
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
+const EmailShareModal = lazy(() =>
+  import('./components/EmailShareModal').then((m) => ({ default: m.EmailShareModal }))
+);
+const HistoryDashboard = lazy(() =>
+  import('./components/HistoryDashboard').then((m) => ({ default: m.HistoryDashboard }))
+);
+const PdfToolsPanel = lazy(() =>
+  import('./components/PdfToolsPanel').then((m) => ({ default: m.PdfToolsPanel }))
+);
+const ImageToolsPanel = lazy(() =>
+  import('./components/ImageToolsPanel').then((m) => ({ default: m.ImageToolsPanel }))
+);
 import { RobotDownloadPopup, ReadyDownloadPayload } from './components/RobotDownloadPopup';
 import { RobotToastHost } from './components/RobotToastHost';
 import { MiniAiRobot } from './components/MiniAiRobot';
 import { AuthGateModal } from './components/AuthGateModal';
 import { LiquidCrystalButton, LiquidCrystalCard } from './components/LiquidCrystal';
-import {
-  SettingsModal,
+import type {
   ThemeMode,
   TextSizePreset,
   NeonGlowMode,
@@ -58,11 +88,21 @@ import {
   SettingsTab,
 } from './components/SettingsModal';
 import { OnboardingTutorial } from './components/OnboardingTutorial';
-import { PaperLinkChatbot } from './components/PaperLinkChatbot';
-import { DocumentPreviewModal, PreviewTarget } from './components/DocumentPreviewModal';
-import { UserProfileModal } from './components/UserProfileModal';
+import type { PreviewTarget } from './components/DocumentPreviewModal';
 import { COVER_THEMES } from './constants/themes';
-import { parseUploadedDocument } from './services/documentParser';
+
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+const PaperLinkChatbot = lazy(() =>
+  import('./components/PaperLinkChatbot').then((m) => ({ default: m.PaperLinkChatbot }))
+);
+const DocumentPreviewModal = lazy(() =>
+  import('./components/DocumentPreviewModal').then((m) => ({ default: m.DocumentPreviewModal }))
+);
+const UserProfileModal = lazy(() =>
+  import('./components/UserProfileModal').then((m) => ({ default: m.UserProfileModal }))
+);
 import {
   FEEDBACK_SHEET_URL_KEY,
   FEEDBACK_WEBHOOK_URL_KEY,
@@ -91,7 +131,6 @@ import {
   extractDriveFileId,
   DriveUploadError,
 } from './services/googleDrive';
-import { generateCoverPagePdf, mergeCoverWithPdf } from './services/pdfService';
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -258,12 +297,136 @@ function clearCoverDraftFromStorage() {
   }
 }
 
+const VALID_PDF_TOOLS: ReadonlySet<PdfToolTab> = new Set<PdfToolTab>([
+  'pdf-to-word',
+  'word-to-pdf',
+  'pdf-to-image',
+  'pdf-merge',
+  'pdf-compress',
+  'pdf-split',
+  'image-to-pdf',
+  'pdf-add-images',
+  'pdf-watermark-remove',
+  'pdf-watermark-add',
+  'pdf-scan-crop',
+  'pdf-organize',
+  'pdf-sign',
+  'pdf-edit',
+  'pdf-letterhead',
+  'pdf-cv',
+  'pdf-protect',
+  'ppt-to-pdf',
+  'ppt-to-image',
+  'excel-to-pdf',
+  'excel-to-image',
+  'pdf-to-excel',
+  'pdf-to-ppt',
+]);
+
+const PDF_TOOL_ALIASES: Record<string, PdfToolTab> = {
+  compress: 'pdf-compress',
+  merge: 'pdf-merge',
+  split: 'pdf-split',
+  sign: 'pdf-sign',
+  edit: 'pdf-edit',
+  protect: 'pdf-protect',
+  organize: 'pdf-organize',
+  letterhead: 'pdf-letterhead',
+  cv: 'pdf-cv',
+  resume: 'pdf-cv',
+  scan: 'pdf-scan-crop',
+  'scan-crop': 'pdf-scan-crop',
+  'watermark-add': 'pdf-watermark-add',
+  'watermark-remove': 'pdf-watermark-remove',
+  'add-images': 'pdf-add-images',
+};
+
+const VALID_IMAGE_TOOLS: ReadonlySet<ImageToolTab> = new Set<ImageToolTab>([
+  'quality-enhance',
+  'video-watermark',
+  'video-enhance',
+  'video-trim',
+  'video-compress',
+  'photo-batch',
+  'bg-remove',
+  'bulk-bg-remove',
+  'watermark-remove',
+  'blur-redact',
+  'grid-collage',
+  'pdf-to-image',
+  'resize',
+  'convert',
+  'crop',
+  'compress',
+  'filters',
+]);
+
+interface ParsedRoute {
+  view: AppView;
+  studioSection: StudioSection;
+  pdfTool: PdfToolTab;
+  imageTool: ImageToolTab;
+}
+
+function readInitialRoute(): ParsedRoute {
+  const fallback: ParsedRoute = {
+    view: 'home',
+    studioSection: 'editor',
+    pdfTool: 'pdf-edit',
+    imageTool: 'bg-remove',
+  };
+  if (typeof window === 'undefined') return fallback;
+  const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
+  const path = rawPath.toLowerCase();
+
+  if (path === '/privacy' || path === '/privacy-policy') {
+    return { ...fallback, view: 'privacy' };
+  }
+  if (path === '/terms' || path === '/terms-of-service') {
+    return { ...fallback, view: 'terms' };
+  }
+  if (path === '/studio') {
+    return { ...fallback, view: 'studio', studioSection: 'editor' };
+  }
+  if (path === '/studio/library' || path === '/library') {
+    return { ...fallback, view: 'studio', studioSection: 'library' };
+  }
+  if (path === '/batch') {
+    return { ...fallback, view: 'tools', pdfTool: 'pdf-merge' };
+  }
+  if (path === '/tools' || path.startsWith('/tools/')) {
+    const slug = path.slice('/tools'.length).replace(/^\/+/, '').split('/')[0] || '';
+    const resolved =
+      (VALID_PDF_TOOLS.has(slug as PdfToolTab) ? (slug as PdfToolTab) : undefined) ||
+      PDF_TOOL_ALIASES[slug] ||
+      'pdf-edit';
+    return { ...fallback, view: 'tools', pdfTool: resolved };
+  }
+  if (path === '/image-tools' || path.startsWith('/image-tools/')) {
+    const slug = path.slice('/image-tools'.length).replace(/^\/+/, '').split('/')[0] || '';
+    const resolved = VALID_IMAGE_TOOLS.has(slug as ImageToolTab)
+      ? (slug as ImageToolTab)
+      : 'bg-remove';
+    return { ...fallback, view: 'image-tools', imageTool: resolved };
+  }
+  return fallback;
+}
+
 function readInitialView(): AppView {
-  if (typeof window === 'undefined') return 'home';
-  const path = window.location.pathname.toLowerCase();
-  if (path === '/privacy' || path === '/privacy-policy') return 'privacy';
-  if (path === '/terms' || path === '/terms-of-service') return 'terms';
-  return 'home';
+  return readInitialRoute().view;
+}
+
+function pushRoutePath(targetPath: string, state?: Record<string, unknown>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = window.location.pathname.replace(/\/+$/, '') || '/';
+    const normalized = targetPath.replace(/\/+$/, '') || '/';
+    if (current !== normalized) {
+      window.history.pushState(state || { path: normalized }, '', normalized);
+    }
+  } catch {
+    // Ignore history restrictions in sandboxed preview environments
+  }
 }
 
 function readInitialThemeMode(): ThemeMode {
@@ -404,24 +567,35 @@ export default function App() {
   // Tracks first-time entry into Cover Studio so spotlight tutorial triggers only there
   const studioTourCheckedRef = useRef(false);
 
-  // Navigation State: supports /privacy & /terms direct routes as well as SPA views
-  const [activeView, setActiveView] = useState<AppView>(readInitialView);
-  const [studioSection, setStudioSection] = useState<StudioSection>('editor');
+  // Navigation State: initialized from URL so reload, deep links, and Back/Forward work
+  const initialRouteRef = useRef<ParsedRoute | null>(null);
+  if (!initialRouteRef.current) {
+    initialRouteRef.current = readInitialRoute();
+  }
+  const [activeView, setActiveView] = useState<AppView>(() => initialRouteRef.current!.view);
+  const [studioSection, setStudioSection] = useState<StudioSection>(() => initialRouteRef.current!.studioSection);
   const [studioSlideDir, setStudioSlideDir] = useState<1 | -1>(1);
-  const studioSectionRef = useRef<StudioSection>('editor');
+  const studioSectionRef = useRef<StudioSection>(studioSection);
   studioSectionRef.current = studioSection;
 
-  const selectStudioSection = useCallback((next: StudioSection) => {
+  const [activePdfTool, setActivePdfTool] = useState<PdfToolTab>(() => initialRouteRef.current!.pdfTool);
+  const [activeImageTool, setActiveImageTool] = useState<ImageToolTab>(() => initialRouteRef.current!.imageTool);
+  const activePdfToolRef = useRef<PdfToolTab>(activePdfTool);
+  activePdfToolRef.current = activePdfTool;
+  const activeImageToolRef = useRef<ImageToolTab>(activeImageTool);
+  activeImageToolRef.current = activeImageTool;
+
+  const selectStudioSection = useCallback((next: StudioSection, syncUrl = false) => {
     const prevIdx = STUDIO_SECTION_ORDER.indexOf(studioSectionRef.current);
     const nextIdx = STUDIO_SECTION_ORDER.indexOf(next);
     if (nextIdx !== prevIdx) {
       setStudioSlideDir(nextIdx > prevIdx ? 1 : -1);
     }
     setStudioSection(next);
+    if (syncUrl) {
+      pushRoutePath(next === 'library' ? '/studio/library' : '/studio', { view: 'studio', studioSection: next });
+    }
   }, []);
-
-  const [activePdfTool, setActivePdfTool] = useState<PdfToolTab>('pdf-edit');
-  const [activeImageTool, setActiveImageTool] = useState<ImageToolTab>('bg-remove');
 
   // Linear 5-Step Cover Studio Workflow + Compact Studio View Toggles
   const [currentStep, setCurrentStep] = useState<Step>(1);
@@ -525,6 +699,8 @@ export default function App() {
   const [suggestionsError, setSuggestionsError] = useState<string | null>(null);
   const [detectedSuggestionTopic, setDetectedSuggestionTopic] = useState<string | null>(null);
   const [isAnalyzingDoc, setIsAnalyzingDoc] = useState(false);
+  const [analyzeStatusNote, setAnalyzeStatusNote] = useState<string | null>(null);
+  const [analyzeUsedFallback, setAnalyzeUsedFallback] = useState(false);
   const lastSuggestedDocIdRef = useRef<string | null>(null);
 
   const initialDraft = useRef<{ coverData: CoverData; savedAt: number | null } | null>(null);
@@ -609,40 +785,65 @@ export default function App() {
   const [letterheadPresets, setLetterheadPresets] = useState<LetterheadPresetRecord[]>([]);
   const [pendingLetterheadPreset, setPendingLetterheadPreset] = useState<LetterheadPresetRecord | null>(null);
 
-  // Route switcher syncing /privacy & /terms URLs and nesting Library inside Cover Studio
+  // Route switcher syncing full URL paths for every view and tool
   const navigateView = useCallback((view: AppView | 'batch' | 'library') => {
     setAuthErrorMsg(null);
+    let targetPath = '/';
     if (view === 'batch') {
       setActivePdfTool('pdf-merge');
       setActiveView('tools');
+      targetPath = '/tools/pdf-merge';
     } else if (view === 'library') {
       setActiveView('studio');
       selectStudioSection('library');
+      targetPath = '/studio/library';
     } else {
       setActiveView(view);
       if (view === 'studio') {
         selectStudioSection('editor');
+        targetPath = '/studio';
+      } else if (view === 'tools') {
+        targetPath = `/tools/${activePdfToolRef.current}`;
+      } else if (view === 'image-tools') {
+        targetPath = `/image-tools/${activeImageToolRef.current}`;
+      } else if (view === 'privacy') {
+        targetPath = '/privacy';
+      } else if (view === 'terms') {
+        targetPath = '/terms';
+      } else {
+        targetPath = '/';
       }
     }
 
-    if (typeof window !== 'undefined') {
-      const targetPath = view === 'privacy' ? '/privacy' : view === 'terms' ? '/terms' : '/';
-      try {
-        if (window.location.pathname !== targetPath) {
-          window.history.pushState({ view }, '', targetPath);
-        }
-      } catch {
-        // Ignore history restriction in sandboxed preview environments
-      }
-      if (view === 'privacy' || view === 'terms') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+    pushRoutePath(targetPath, { view });
+    if (typeof window !== 'undefined' && (view === 'privacy' || view === 'terms')) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [selectStudioSection]);
 
+  const openPdfTool = useCallback((tool: PdfToolTab) => {
+    setAuthErrorMsg(null);
+    activePdfToolRef.current = tool;
+    setActivePdfTool(tool);
+    setActiveView('tools');
+    pushRoutePath(`/tools/${tool}`, { view: 'tools', pdfTool: tool });
+  }, []);
+
+  const openImageTool = useCallback((tool: ImageToolTab) => {
+    setAuthErrorMsg(null);
+    activeImageToolRef.current = tool;
+    setActiveImageTool(tool);
+    setActiveView('image-tools');
+    pushRoutePath(`/image-tools/${tool}`, { view: 'image-tools', imageTool: tool });
+  }, []);
+
   useEffect(() => {
     const handlePopState = () => {
-      setActiveView(readInitialView());
+      const parsed = readInitialRoute();
+      setActiveView(parsed.view);
+      setStudioSection(parsed.studioSection);
+      setActivePdfTool(parsed.pdfTool);
+      setActiveImageTool(parsed.imageTool);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -1055,8 +1256,7 @@ export default function App() {
 
   const handleOpenLetterheadPresetFromProfile = (preset: LetterheadPresetRecord) => {
     setPendingLetterheadPreset(preset);
-    setActivePdfTool('pdf-letterhead');
-    navigateView('tools');
+    openPdfTool('pdf-letterhead');
   };
 
   // Generate QR code whenever link or styling changes
@@ -1209,6 +1409,7 @@ export default function App() {
         });
 
         let pdfBytes: Uint8Array;
+        const { mergeCoverWithPdf, generateCoverPagePdf } = await import('./services/pdfService');
         if (currentDoc.pdfArrayBuffer) {
           pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, liveQr);
         } else {
@@ -1339,20 +1540,33 @@ export default function App() {
       setSuggestionsError(null);
 
       try {
-        const res = await fetch('/api/cover-suggestions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'start',
-            title: activeTitle,
-            subtitle: activeSubtitle,
-            documentName: targetDoc?.name || '',
-            documentText: targetDoc?.extractedText || '',
-            customPrompt: opts?.customPrompt || '',
-            count: targetCount,
-            preferredEngine: targetEngine,
-          }),
-        });
+        const res = await fetchWithTimeoutAndRetry(
+          '/api/cover-suggestions',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'start',
+              title: activeTitle.slice(0, 400),
+              subtitle: activeSubtitle.slice(0, 600),
+              documentName: (targetDoc?.name || '').slice(0, 300),
+              documentText: (targetDoc?.extractedText || '').slice(0, 24_000),
+              customPrompt: (opts?.customPrompt || '').slice(0, 800),
+              count: targetCount,
+              preferredEngine: targetEngine,
+            }),
+          },
+          {
+            timeoutMs: 28_000,
+            maxAttempts: 3,
+            baseDelayMs: 900,
+            onRetry: (attempt, maxAttempts, delayMs, reason) => {
+              setSuggestionsError(
+                `${reason}. Retrying automatically (${attempt}/${maxAttempts}) in ${(delayMs / 1000).toFixed(1)}s…`
+              );
+            },
+          }
+        );
 
         const payload = (await res.json().catch(() => ({}))) as {
           suggestions?: CoverPictureSuggestion[];
@@ -1361,9 +1575,14 @@ export default function App() {
         };
 
         if (!res.ok || !Array.isArray(payload?.suggestions)) {
-          throw new Error(payload?.error || 'Could not generate free cover background suggestions.');
+          throw new Error(
+            res.status === 413
+              ? 'Document text was too large for cover suggestions. Try with a shorter prompt.'
+              : payload?.error || 'Could not generate free cover background suggestions.'
+          );
         }
 
+        setSuggestionsError(null);
         setCoverSuggestions(payload.suggestions);
         setDetectedSuggestionTopic(payload.detectedTopic || null);
       } catch (err: any) {
@@ -1394,6 +1613,8 @@ export default function App() {
   const analyzeAndApplyDocToCover = useCallback(
     async (doc: UploadedDocInfo, overwriteUserText = true) => {
       setIsAnalyzingDoc(true);
+      setAnalyzeStatusNote(null);
+      setAnalyzeUsedFallback(false);
       try {
         const cleanFileTitle = doc.name
           .replace(/\.[^/.]+$/, '')
@@ -1413,21 +1634,41 @@ export default function App() {
         } | null = null;
 
         try {
-          const resp = await fetch('/api/analyze-document', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              fileName: doc.name,
-              extractedTitle: doc.extractedTitle,
-              documentText: doc.extractedText,
-              pageCount: doc.pageCount,
-            }),
-          });
+          const resp = await fetchWithTimeoutAndRetry(
+            '/api/analyze-document',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                fileName: doc.name.slice(0, 300),
+                extractedTitle: (doc.extractedTitle || '').slice(0, 400),
+                documentText: (doc.extractedText || '').slice(0, 40_000),
+                pageCount: doc.pageCount,
+              }),
+            },
+            {
+              timeoutMs: 18_000,
+              maxAttempts: 3,
+              baseDelayMs: 800,
+              onRetry: (attempt, maxAttempts, delayMs, reason) => {
+                setAnalyzeStatusNote(
+                  `${reason} analyzing document — retrying (${attempt}/${maxAttempts}) in ${(delayMs / 1000).toFixed(1)}s…`
+                );
+              },
+            }
+          );
           if (resp.ok) {
             analysis = (await resp.json()) as typeof analysis;
+            setAnalyzeStatusNote(null);
+            setAnalyzeUsedFallback(false);
+          } else {
+            setAnalyzeUsedFallback(true);
+            setAnalyzeStatusNote('Offline assistant - limited answers. Applied local cover heuristics.');
           }
         } catch {
           // Local heuristic fallback runs cleanly if API is unreachable
+          setAnalyzeUsedFallback(true);
+          setAnalyzeStatusNote('Offline assistant - limited answers. Applied local cover heuristics.');
         }
 
         if (!analysis) {
@@ -1558,6 +1799,7 @@ export default function App() {
     navigateView('studio');
     setIsLoadingDoc(true);
     try {
+      const { parseUploadedDocument } = await import('./services/documentParser');
       const parsed = await parseUploadedDocument(file);
       handleDocumentParsed(parsed);
     } catch (err) {
@@ -1609,6 +1851,7 @@ export default function App() {
     try {
       let pdfBytes: Uint8Array;
 
+      const { mergeCoverWithPdf, generateCoverPagePdf } = await import('./services/pdfService');
       if (currentDoc?.pdfArrayBuffer) {
         pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, qrDataUrl || '');
       } else {
@@ -1658,6 +1901,7 @@ export default function App() {
     setDownloadErrorMsg(null);
     try {
       let pdfBytes: Uint8Array;
+      const { mergeCoverWithPdf, generateCoverPagePdf } = await import('./services/pdfService');
       if (currentDoc?.pdfArrayBuffer) {
         pdfBytes = await mergeCoverWithPdf(currentDoc.pdfArrayBuffer, coverData, qrDataUrl || '');
       } else {
@@ -1814,7 +2058,11 @@ export default function App() {
           }}
         />
 
-        <DocumentPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
+        {previewTarget && (
+          <Suspense fallback={null}>
+            <DocumentPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
+          </Suspense>
+        )}
 
         <RobotToastHost />
 
@@ -1840,7 +2088,9 @@ export default function App() {
           onDismissError={() => setAuthErrorMsg(null)}
         />
 
-        <SettingsModal
+        {isSettingsOpen && (
+          <Suspense fallback={null}>
+            <SettingsModal
           isOpen={isSettingsOpen}
           initialTab={settingsInitialTab}
           onClose={() => setIsSettingsOpen(false)}
@@ -1886,10 +2136,19 @@ export default function App() {
           onChangeFeedbackWebhookUrl={setFeedbackWebhookUrl}
           onTaskComplete={triggerTaskTypewriter}
         />
+          </Suspense>
+        )}
 
       <OnboardingTutorial
         isOpen={isTutorialOpen}
-        onClose={() => setIsTutorialOpen(false)}
+        onClose={() => {
+          try {
+            localStorage.setItem(STUDIO_TOUR_SEEN_KEY, '1');
+          } catch {
+            // ignore storage errors
+          }
+          setIsTutorialOpen(false);
+        }}
         onSelectStudioStep={(step) => setCurrentStep(step)}
       />
 
@@ -1898,14 +2157,8 @@ export default function App() {
         hasDriveAccess={!!token}
         activeView={activeView}
         onNavigate={navigateView}
-        onSelectPdfTool={(tool) => {
-          setActivePdfTool(tool);
-          navigateView('tools');
-        }}
-        onSelectImageTool={(tool) => {
-          setActiveImageTool(tool);
-          navigateView('image-tools');
-        }}
+        onSelectPdfTool={openPdfTool}
+        onSelectImageTool={openImageTool}
         onLogin={handleLogin}
         onLogout={handleLogout}
         onOpenSettings={() => {
@@ -1989,29 +2242,25 @@ export default function App() {
       {/* VIEW: LANDING PAGE */}
       {activeView === 'home' ? (
         <main className="flex-1">
-          <LandingPage
-            onNavigate={navigateView}
-            onOpenPdfTool={(tool) => {
-              setActivePdfTool(tool);
-              navigateView('tools');
-            }}
-            onOpenImageTool={(tool) => {
-              setActiveImageTool(tool);
-              navigateView('image-tools');
-            }}
-            onOpenLegal={(page) => navigateView(page)}
-            neonGlowMode={neonGlowMode}
-            user={user}
-            accessToken={token}
-            onLogin={handleLogin}
-            onReconnectWithConsent={handleReconnectWithSheetsConsent}
-            isLoggingIn={isLoggingIn}
-            feedbackSheetUrl={feedbackSheetUrl}
-            onChangeFeedbackSheetUrl={setFeedbackSheetUrl}
-            feedbackWebhookUrl={feedbackWebhookUrl}
-            onChangeFeedbackWebhookUrl={setFeedbackWebhookUrl}
-            onTaskComplete={triggerTaskTypewriter}
-          />
+          <Suspense fallback={<ToolLoadingFallback label="Loading PaperLink…" />}>
+            <LandingPage
+              onNavigate={navigateView}
+              onOpenPdfTool={openPdfTool}
+              onOpenImageTool={openImageTool}
+              onOpenLegal={(page) => navigateView(page)}
+              neonGlowMode={neonGlowMode}
+              user={user}
+              accessToken={token}
+              onLogin={handleLogin}
+              onReconnectWithConsent={handleReconnectWithSheetsConsent}
+              isLoggingIn={isLoggingIn}
+              feedbackSheetUrl={feedbackSheetUrl}
+              onChangeFeedbackSheetUrl={setFeedbackSheetUrl}
+              feedbackWebhookUrl={feedbackWebhookUrl}
+              onChangeFeedbackWebhookUrl={setFeedbackWebhookUrl}
+              onTaskComplete={triggerTaskTypewriter}
+            />
+          </Suspense>
         </main>
       ) : (
         <main
@@ -2025,6 +2274,7 @@ export default function App() {
               : 'max-w-7xl lg:px-8 py-5 pb-12'
           }`}
         >
+          <Suspense fallback={<ToolLoadingFallback label="Loading tool workspace…" />}>
           {activeView === 'privacy' || activeView === 'terms' ? (
             <LegalPagesView
               page={activeView}
@@ -2034,7 +2284,7 @@ export default function App() {
           ) : activeView === 'tools' ? (
             <PdfToolsPanel
               activeTool={activePdfTool}
-              onToolChange={setActivePdfTool}
+              onToolChange={openPdfTool}
               onSendPdfToCoverStudio={handleReceivePdfFromTools}
               onTaskComplete={triggerTaskTypewriter}
               onPreviewDocument={setPreviewTarget}
@@ -2049,7 +2299,7 @@ export default function App() {
           ) : activeView === 'image-tools' ? (
             <ImageToolsPanel
               activeTool={activeImageTool}
-              onToolChange={setActiveImageTool}
+              onToolChange={openImageTool}
               userEmail={user?.email || ''}
               onUseAsCoverLogo={(dataUrl) => {
                 setCoverData((prev) => ({ ...prev, logoUrl: dataUrl }));
@@ -2116,7 +2366,7 @@ export default function App() {
                           role="tab"
                           aria-selected={isActive}
                           type="button"
-                          onClick={() => selectStudioSection(tab.id)}
+                          onClick={() => selectStudioSection(tab.id, true)}
                           className={`relative px-2.5 sm:px-3 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                             isActive
                               ? 'text-[var(--pl-cta-text)] border-[var(--pl-cta-border)]'
@@ -2455,28 +2705,47 @@ export default function App() {
                             )}
 
                             {currentStep === 3 && (
-                              <ColorCarousel
-                                coverData={coverData}
-                                onChange={setCoverData}
-                                brandKits={brandKits}
-                                onSaveBrandKit={handleSaveBrandKit}
-                                onApplyBrandKit={handleApplyBrandKit}
-                                onDeleteBrandKit={handleDeleteBrandKit}
-                                stampPresets={stampPresets}
-                                onSaveStampPreset={handleSaveStampPreset}
-                                onDeleteStampPreset={handleDeleteStampPreset}
-                                userEmail={user?.email || ''}
-                                savedSignatureUrl={userProfile?.signatureUrl}
-                                savedProfileName={userProfile?.fullName || user?.displayName || undefined}
-                                onOpenProfile={() => setIsProfileOpen(true)}
-                                hasUploadedDoc={!!currentDoc}
-                                isAnalyzingDoc={isAnalyzingDoc}
-                                onAutoAnalyzeFromFile={() =>
-                                  currentDoc && void analyzeAndApplyDocToCover(currentDoc, true)
-                                }
-                                onPreviewCover={handlePreviewMergedPdf}
-                                isPreparingPreview={isPreparingPreview}
-                              />
+                              <div className="space-y-3">
+                                {analyzeStatusNote && (
+                                  <div
+                                    role="status"
+                                    className="px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2"
+                                  >
+                                    <span>{analyzeStatusNote}</span>
+                                    {analyzeUsedFallback && currentDoc && !isAnalyzingDoc && (
+                                      <button
+                                        type="button"
+                                        onClick={() => void analyzeAndApplyDocToCover(currentDoc, true)}
+                                        className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                      >
+                                        Retry AI analysis
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                                <ColorCarousel
+                                  coverData={coverData}
+                                  onChange={setCoverData}
+                                  brandKits={brandKits}
+                                  onSaveBrandKit={handleSaveBrandKit}
+                                  onApplyBrandKit={handleApplyBrandKit}
+                                  onDeleteBrandKit={handleDeleteBrandKit}
+                                  stampPresets={stampPresets}
+                                  onSaveStampPreset={handleSaveStampPreset}
+                                  onDeleteStampPreset={handleDeleteStampPreset}
+                                  userEmail={user?.email || ''}
+                                  savedSignatureUrl={userProfile?.signatureUrl}
+                                  savedProfileName={userProfile?.fullName || user?.displayName || undefined}
+                                  onOpenProfile={() => setIsProfileOpen(true)}
+                                  hasUploadedDoc={!!currentDoc}
+                                  isAnalyzingDoc={isAnalyzingDoc}
+                                  onAutoAnalyzeFromFile={() =>
+                                    currentDoc && void analyzeAndApplyDocToCover(currentDoc, true)
+                                  }
+                                  onPreviewCover={handlePreviewMergedPdf}
+                                  isPreparingPreview={isPreparingPreview}
+                                />
+                              </div>
                             )}
 
                             {currentStep === 4 && includeQr && (
@@ -2771,8 +3040,11 @@ export default function App() {
               )}
             </div>
           )}
+          </Suspense>
         </main>
       )}
+
+      <Suspense fallback={null}>
 
       <ExportModal
         isOpen={isExportModalOpen}
@@ -2826,14 +3098,8 @@ export default function App() {
       <PaperLinkChatbot
         activeView={activeView}
         onNavigateView={navigateView}
-        onOpenPdfTool={(tool) => {
-          setActivePdfTool(tool);
-          navigateView('tools');
-        }}
-        onOpenImageTool={(tool) => {
-          setActiveImageTool(tool);
-          navigateView('image-tools');
-        }}
+        onOpenPdfTool={openPdfTool}
+        onOpenImageTool={openImageTool}
         onOpenDocInCoverStudio={handleReceivePdfFromTools}
         onUseImageAsCoverLogo={(dataUrl) => {
           setCoverData((prev) => ({ ...prev, logoUrl: dataUrl }));
@@ -2855,6 +3121,7 @@ export default function App() {
           setIsSettingsOpen(true);
         }}
       />
+      </Suspense>
       </div>
     </MotionConfig>
   );

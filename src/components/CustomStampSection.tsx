@@ -399,7 +399,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                       setColor(p.color);
                       if (!editingPresetId) setPresetName(`${p.text} Stamp`);
                     }}
-                    className="px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-yellow-400 text-[10px] font-bold text-zinc-700 dark:text-zinc-300 cursor-pointer"
+                    className="px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-yellow-400 text-[11px] font-bold text-zinc-700 dark:text-zinc-300 cursor-pointer"
                   >
                     {p.text}
                   </button>
@@ -617,7 +617,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
 
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <div className="flex justify-between items-center gap-1 text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
+              <div className="flex justify-between items-center gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
                 <span>Size · <strong className="font-mono text-zinc-900 dark:text-white">{scale}%</strong></span>
                 {onPreviewCover && (
                   <FieldPreviewButton visible={Boolean(dirtyFields.scale)} loading={isPreparingPreview} onClick={onPreviewCover} />
@@ -637,7 +637,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
               />
             </div>
             <div>
-              <div className="flex justify-between items-center gap-1 text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
+              <div className="flex justify-between items-center gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
                 <span>Opacity · <strong className="font-mono text-zinc-900 dark:text-white">{Math.round(opacity * 100)}%</strong></span>
                 {onPreviewCover && (
                   <FieldPreviewButton visible={Boolean(dirtyFields.opacity)} loading={isPreparingPreview} onClick={onPreviewCover} />
@@ -657,7 +657,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
               />
             </div>
             <div>
-              <div className="flex justify-between items-center gap-1 text-[10px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
+              <div className="flex justify-between items-center gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 mb-0.5 tabular-nums">
                 <span>Tilt · <strong className="font-mono text-zinc-900 dark:text-white">{rotationDeg}°</strong></span>
                 {onPreviewCover && (
                   <FieldPreviewButton visible={Boolean(dirtyFields.rotationDeg)} loading={isPreparingPreview} onClick={onPreviewCover} />
@@ -681,7 +681,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
 
         {/* Live Stamp Specimen Card */}
         <div className="md:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white p-3 flex flex-col items-center justify-center min-h-[150px] relative overflow-hidden">
-          <span className="text-[10px] font-semibold text-zinc-400 self-start mb-1">
+          <span className="text-[11px] font-semibold text-zinc-400 self-start mb-1">
             Stamp Preview
           </span>
           <div className="flex-1 w-full flex items-center justify-center py-2">
@@ -701,7 +701,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
               </span>
             )}
           </div>
-          <span className="text-[10px] font-mono text-zinc-400 tabular-nums">
+          <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
             {POSITION_OPTIONS.find((p) => p.value === position)?.label} ·{' '}
             {SCOPE_OPTIONS.find((s) => s.value === pageScope)?.short}
           </span>
@@ -764,7 +764,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
             <Layers className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
             <span>Saved Stamp Library ({stampPresets.length})</span>
           </span>
-          <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
             {userEmail ? `Synced to ${userEmail}` : 'Saved locally in browser'}
           </span>
         </div>
@@ -819,7 +819,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                       <p className="font-bold text-zinc-900 dark:text-white truncate text-[11px]">
                         {preset.name}
                       </p>
-                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate flex items-center gap-1">
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate flex items-center gap-1">
                         {preset.userEmail ? (
                           <Cloud className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         ) : (
@@ -852,7 +852,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                           pageScope: preset.pageScope,
                         })
                       }
-                      className={`px-2 py-1 rounded-md text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                         isApplied
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
                           : 'bg-yellow-400 hover:bg-yellow-300 text-black'
@@ -930,7 +930,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                           pageScope: e.target.value as PdfStampPageScope,
                         });
                       }}
-                      className="px-2 py-0.5 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[10px] font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
+                      className="px-2 py-0.5 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
                     >
                       {SCOPE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -946,7 +946,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                           position: e.target.value as PdfStampPlacement,
                         });
                       }}
-                      className="px-2 py-0.5 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[10px] font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
+                      className="px-2 py-0.5 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
                     >
                       {POSITION_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -965,7 +965,7 @@ export const CustomStampSection: React.FC<CustomStampSectionProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-[10px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                <div className="grid grid-cols-3 gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
                   <label className="flex items-center gap-1.5">
                     <span>Size {st.scale}%</span>
                     <input

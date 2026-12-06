@@ -1,7 +1,9 @@
 import { PDFDocument } from 'pdf-lib';
 import * as mammoth from 'mammoth';
 import { UploadedDocInfo } from '../types';
+import { getBundledPdfJs } from './pdfjsClient';
 import { convertWordToPdf, convertTextToPdf } from './pdfToolkit';
+import { validateUploadedFile, classifyPdfError } from './fileValidation';
 
 function cloneArrayBuffer(buf: ArrayBuffer): ArrayBuffer {
   if (!buf || buf.byteLength === 0) {
@@ -11,6 +13,11 @@ function cloneArrayBuffer(buf: ArrayBuffer): ArrayBuffer {
 }
 
 export async function parseUploadedDocument(file: File): Promise<UploadedDocInfo> {
+  const validation = await validateUploadedFile(file, ['pdf', 'docx', 'doc', 'text']);
+  if (!validation.ok) {
+    throw new Error(validation.error || `"${file.name}" failed file validation.`);
+  }
+
   const extension = file.name.split('.').pop()?.toLowerCase() || '';
   const arrayBuffer = new Uint8Array(await file.arrayBuffer()).slice().buffer;
 
@@ -25,8 +32,16 @@ export async function parseUploadedDocument(file: File): Promise<UploadedDocInfo
 
   try {
     if (extension === 'pdf') {
-      const pdfDoc = await PDFDocument.load(cloneArrayBuffer(arrayBuffer), { ignoreEncryption: true });
+      let pdfDoc: PDFDocument;
+      try {
+        pdfDoc = await PDFDocument.load(cloneArrayBuffer(arrayBuffer));
+      } catch (loadErr: any) {
+        throw new Error(classifyPdfError(loadErr, file.name));
+      }
       const pageCount = pdfDoc.getPageCount();
+      if (pageCount === 0) {
+        throw new Error(`"${file.name}" has 0 pages or is corrupt.`);
+      }
       const title = pdfDoc.getTitle();
 
       let renderedPagePreviews: string[] = [];
@@ -149,32 +164,13 @@ async function renderPdfPagesAndExtractText(
     return { pageImageUrls: [], extractedText: '' };
   }
 
-  if (!window.pdfjsLib) {
-    let waited = 0;
-    while (!window.pdfjsLib && waited < 10) {
-      await new Promise((r) => setTimeout(r, 100));
-      waited++;
-    }
-  }
-
-  if (!window.pdfjsLib) {
-    return { pageImageUrls: [], extractedText: '' };
-  }
-
   try {
-    try {
-      if (window.pdfjsLib.GlobalWorkerOptions) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      }
-    } catch {
-      // ignore worker setup errors
-    }
-
+    const pdfjsLib = getBundledPdfJs();
     const safeBuffer = cloneArrayBuffer(arrayBuffer);
-    const loadingTask = window.pdfjsLib.getDocument({
+    const loadingTask = pdfjsLib.getDocument({
       data: safeBuffer,
       useSystemFonts: true,
+      isEvalSupported: false,
     });
 
     const pdf = await loadingTask.promise;

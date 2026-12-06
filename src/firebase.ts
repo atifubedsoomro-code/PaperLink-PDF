@@ -1119,6 +1119,9 @@ export const isCurrentUserFeedbackAdmin = (): boolean =>
   );
 
 export const submitPublicReviewToFirestore = async (entry: FeedbackEntry): Promise<boolean> => {
+  if (!auth.currentUser || !auth.currentUser.emailVerified) {
+    return false;
+  }
   const isAdmin = isCurrentUserFeedbackAdmin();
   const payload = buildValidatedPublicReviewPayload(entry, isAdmin);
   try {

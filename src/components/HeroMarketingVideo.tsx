@@ -237,7 +237,7 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
               {/* Authentic Apple iOS Status Bar + Dynamic Island */}
               <div className="relative z-20 h-7.5 px-4 bg-[#eff4ff] flex items-center justify-between shrink-0 select-none">
                 {/* iOS Clock */}
-                <span className="text-[10px] font-bold tracking-tight text-slate-900 tabular-nums pl-0.5">
+                <span className="text-[11px] font-bold tracking-tight text-slate-900 tabular-nums pl-0.5">
                   9:41
                 </span>
 

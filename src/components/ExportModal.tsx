@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { CoverData, UploadedDocInfo } from '../types';
 import { generateCoverPagePdf, mergeCoverWithPdf } from '../services/pdfService';
 import confetti from 'canvas-confetti';
@@ -34,6 +35,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
+  const dialogRef = useAccessibleModal(isOpen, onClose);
   if (!isOpen) return null;
 
   const includeQr = coverData.includeQr !== false;
@@ -136,7 +138,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="export-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isExporting) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm"
+    >
       <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
         <div className="p-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -144,13 +155,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <Download className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="font-bold text-zinc-900 dark:text-white text-sm">Export Document</h3>
+              <h3 id="export-modal-title" className="font-bold text-zinc-900 dark:text-white text-sm">Export Document</h3>
               <p className="text-xs text-zinc-600 dark:text-zinc-400">Print-ready A4 / US Letter PDF output</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close export modal"
             className="p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

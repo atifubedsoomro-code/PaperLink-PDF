@@ -21,7 +21,7 @@ const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, langua
 
   return (
     <div className="rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 shadow-xs my-1">
-      <div className="flex items-center justify-between px-2.5 py-1 bg-zinc-900/95 border-b border-zinc-800/90 text-[10px] font-mono text-zinc-300">
+      <div className="flex items-center justify-between px-2.5 py-1 bg-zinc-900/95 border-b border-zinc-800/90 text-[11px] font-mono text-zinc-300">
         <span className="uppercase tracking-wider text-zinc-400 font-semibold">
           {language?.trim() || 'code'}
         </span>
@@ -372,7 +372,7 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
           {items.map((item, idx) => (
             <li key={idx} className="flex items-start gap-2">
               <span
-                className={`mt-0.5 min-w-[1.25rem] h-4 px-1 rounded text-[10px] font-mono font-bold inline-flex items-center justify-center shrink-0 tabular-nums ${
+                className={`mt-0.5 min-w-[1.25rem] h-4 px-1 rounded text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0 tabular-nums ${
                   isUser
                     ? 'bg-black/15 dark:bg-white/20 text-current dark:text-white'
                     : 'bg-yellow-400/20 text-amber-800 dark:text-yellow-300 border border-yellow-400/45'

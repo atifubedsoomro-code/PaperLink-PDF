@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { validateUploadedFiles, classifyPdfError } from '../services/fileValidation';
 import {
   Crop,
   ScanLine,
@@ -134,10 +135,16 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
     });
 
   const handleLoadInputFiles = async (fileList: FileList | File[]) => {
-    const files = Array.from(fileList);
-    if (files.length === 0) return;
+    const rawFiles = Array.from(fileList);
+    if (rawFiles.length === 0) return;
 
     onError(null);
+    const { valid: files, errors } = await validateUploadedFiles(rawFiles, ['pdf', 'image']);
+    if (errors.length > 0) {
+      onError(errors.join(' '));
+      if (files.length === 0) return;
+    }
+
     setScanResult(null);
     setShowScannedPreview(false);
     setScannedPageUrl(null);
@@ -160,7 +167,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
 
       const buf = await pdfFile.arrayBuffer();
       const previews = await renderPdfPages(buf, 30);
-      if (previews.length === 0) throw new Error('No pages found in this document.');
+      if (previews.length === 0) throw new Error(classifyPdfError(new Error('corrupt'), pdfFile.name));
 
       const detectedMap: Record<number, PdfCropRect> = {};
       if (autoDetectEdges) {
@@ -434,7 +441,7 @@ export const PdfScanCropTool: React.FC<PdfScanCropToolProps> = ({
                 Replace
               </button>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                 <ShieldCheck className="w-3 h-3 shrink-0" />
                 <span>Local</span>
               </span>

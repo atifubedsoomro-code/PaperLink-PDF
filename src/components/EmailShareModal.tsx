@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { User } from 'firebase/auth';
 import { Mail, Send, X, ShieldAlert, CheckCircle2, AlertCircle, ExternalLink, Copy, Check } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -32,6 +33,7 @@ export const EmailShareModal: React.FC<EmailShareModalProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState(false);
 
+  const dialogRef = useAccessibleModal(isOpen, onClose);
   if (!isOpen) return null;
 
   const fullEmailBody = `${customMessage}\n\n📄 Document: ${documentTitle || 'Document'}\n🔗 Google Drive Public Soft Copy:\n${driveLink || 'https://drive.google.com'}\n\n(Sent via PaperLink)`;
@@ -94,7 +96,16 @@ export const EmailShareModal: React.FC<EmailShareModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 dark:bg-black/85 backdrop-blur-sm overflow-y-auto">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="email-share-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 dark:bg-black/85 backdrop-blur-sm overflow-y-auto"
+    >
       <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-yellow-500/40 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-6">
         {/* Header */}
         <div className="p-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
@@ -103,7 +114,7 @@ export const EmailShareModal: React.FC<EmailShareModalProps> = ({
               <Mail className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="font-bold text-zinc-900 dark:text-white text-sm">
+              <h3 id="email-share-modal-title" className="font-bold text-zinc-900 dark:text-white text-sm">
                 Share Document via Email
               </h3>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
@@ -112,7 +123,9 @@ export const EmailShareModal: React.FC<EmailShareModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close email share modal"
             className="p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -144,19 +157,19 @@ export const EmailShareModal: React.FC<EmailShareModalProps> = ({
 
               <div className="p-3.5 bg-zinc-50 dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2 text-xs">
                 <div>
-                  <span className="font-semibold text-zinc-500 dark:text-zinc-400 block text-[10px] uppercase">
+                  <span className="font-semibold text-zinc-500 dark:text-zinc-400 block text-[11px] uppercase">
                     Subject
                   </span>
                   <span className="font-bold text-zinc-900 dark:text-white">{subject}</span>
                 </div>
                 <div>
-                  <span className="font-semibold text-zinc-500 dark:text-zinc-400 block text-[10px] uppercase">
+                  <span className="font-semibold text-zinc-500 dark:text-zinc-400 block text-[11px] uppercase">
                     Recipient
                   </span>
                   <span className="font-mono text-amber-700 dark:text-yellow-300">{recipient}</span>
                 </div>
                 <div>
-                  <span className="font-semibold text-zinc-500 dark:text-zinc-400 block text-[10px] uppercase">
+                  <span className="font-semibold text-zinc-500 dark:text-zinc-400 block text-[11px] uppercase">
                     Google Drive Public Link
                   </span>
                   <span className="font-mono text-emerald-700 dark:text-emerald-400 truncate block text-[11px]">

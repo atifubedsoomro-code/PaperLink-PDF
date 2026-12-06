@@ -1,6 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { PDFDocument as CantooPDFDocument } from '@cantoo/pdf-lib';
 import { convertImagesToPdf, convertWordToPdf } from './pdfToolkit';
+import { getBundledPdfJs } from './pdfjsClient';
 import type {
   AnswerSheetQuestionItem,
   InPlaceFillItem,
@@ -33,14 +34,7 @@ export interface SolveDocumentResult {
 }
 
 function getPdfJs(): any {
-  if (typeof window === 'undefined' || !window.pdfjsLib) {
-    throw new Error('PDF rendering engine is still loading. Please try again in a moment.');
-  }
-  if (window.pdfjsLib.GlobalWorkerOptions) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
-  return window.pdfjsLib;
+  return getBundledPdfJs();
 }
 
 function getFileExt(name: string): string {
@@ -948,8 +942,28 @@ export async function solveDocumentWithAI(
     const r = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: (() => {
+        const serialized = JSON.stringify(payload);
+        const bytes =
+          typeof TextEncoder !== 'undefined'
+            ? new TextEncoder().encode(serialized).byteLength
+            : serialized.length * 2;
+        if (bytes > Math.floor(3.8 * 1024 * 1024)) {
+          throw new Error(
+            'Rendered page batch exceeds the 3.8 MB upload limit. Please try fewer pages or a lower-resolution scan.'
+          );
+        }
+        return serialized;
+      })(),
     });
+    if (r.status === 413) {
+      return {
+        ok: false,
+        status: 413,
+        data: { error: 'Page batch exceeded the server 4.5 MB upload limit. Try a smaller file or fewer pages.' },
+        looksHtml: false,
+      };
+    }
     const txt = await r.text();
     try {
       const parsed = txt ? JSON.parse(txt) : {};
@@ -1129,9 +1143,7 @@ export async function solveDocumentWithAI(
       const srcProxy = await pdfjsLib.getDocument({
         data: new Uint8Array(rawPdfBuf).slice().buffer,
         useSystemFonts: true,
-        cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
-        cMapPacked: true,
-        standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/',
+        isEvalSupported: false,
       }).promise;
       const rebuiltDoc = await PDFDocument.create();
       for (let pn = 1; pn <= srcProxy.numPages; pn++) {

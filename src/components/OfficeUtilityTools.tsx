@@ -688,7 +688,7 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                     }`}
                   >
                     <p className="text-xs font-bold text-zinc-900 dark:text-white">{opt.title}</p>
-                    <p className="text-[10px] text-zinc-500 mt-0.5">{opt.desc}</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">{opt.desc}</p>
                   </button>
                 ))}
               </div>
@@ -785,7 +785,7 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                         className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1.5"
                       >
                         <img src={thumb} alt={`Slide ${idx + 1}`} className="w-full rounded object-contain" />
-                        <p className="text-[10px] font-mono text-zinc-500 mt-1 text-center tabular-nums">
+                        <p className="text-[11px] font-mono text-zinc-500 mt-1 text-center tabular-nums">
                           Slide {idx + 1}
                         </p>
                       </div>
@@ -1016,7 +1016,7 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                           <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
                             Slide {sl.slideNumber}: {sl.title}
                           </p>
-                          <p className="text-[10px] font-mono text-zinc-500 tabular-nums">
+                          <p className="text-[11px] font-mono text-zinc-500 tabular-nums">
                             {sl.width}×{sl.height} · {formatBytes(sl.sizeBytes)}
                           </p>
                         </div>
@@ -1283,7 +1283,7 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                     {excelPdfResult.thumbnails.map((thumb, idx) => (
                       <div key={idx} className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 bg-zinc-50 dark:bg-zinc-950">
                         <img src={thumb} alt={`Sheet page ${idx + 1}`} className="w-full rounded" />
-                        <p className="text-[10px] font-mono text-zinc-500 mt-1 text-center tabular-nums">
+                        <p className="text-[11px] font-mono text-zinc-500 mt-1 text-center tabular-nums">
                           Page {idx + 1}
                         </p>
                       </div>
@@ -1549,7 +1549,7 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                           <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
                             {pg.fileName}
                           </p>
-                          <p className="text-[10px] font-mono text-zinc-500 tabular-nums">
+                          <p className="text-[11px] font-mono text-zinc-500 tabular-nums">
                             Sheet: {pg.sheetName} · {pg.width}×{pg.height} · {formatBytes(pg.sizeBytes)}
                           </p>
                         </div>
@@ -1682,7 +1682,7 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                     }`}
                   >
                     <p className="text-xs font-bold text-zinc-900 dark:text-white">{fmt.title}</p>
-                    <p className="text-[10px] text-zinc-500 mt-0.5">{fmt.desc}</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">{fmt.desc}</p>
                   </button>
                 ))}
               </div>
@@ -1885,7 +1885,7 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                     }`}
                   >
                     <p className="text-xs font-bold text-zinc-900 dark:text-white">{s.label}</p>
-                    <p className="text-[10px] text-zinc-500 mt-0.5">{s.desc}</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">{s.desc}</p>
                   </button>
                 ))}
               </div>
@@ -1930,7 +1930,7 @@ export const OfficeUtilityTools: React.FC<OfficeUtilityToolsProps> = ({
                     {pdfPptResult.thumbnails.map((thumb, idx) => (
                       <div key={idx} className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 bg-zinc-50 dark:bg-zinc-950">
                         <img src={thumb} alt={`Slide ${idx + 1}`} className="w-full rounded" />
-                        <p className="text-[10px] font-mono text-zinc-500 mt-1 text-center tabular-nums">
+                        <p className="text-[11px] font-mono text-zinc-500 mt-1 text-center tabular-nums">
                           Slide {idx + 1}
                         </p>
                       </div>

@@ -1,5 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import fs from 'fs';
+import {
+  applyCorsHeaders,
+  checkContentLength,
+  enforceRateLimit,
+  readBoundedJsonBody,
+} from './_security.ts';
 import os from 'os';
 import path from 'path';
 
@@ -461,29 +467,14 @@ function sendJson(res: VercelResponseLike, statusCode: number, data: Record<stri
   res.end(JSON.stringify(data));
 }
 
-async function readJsonBody(req: VercelRequestLike): Promise<any> {
-  if (req.body && typeof req.body === 'object') return req.body;
-  if (typeof req.body === 'string') {
-    return req.body.trim() ? JSON.parse(req.body) : {};
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  return raw ? JSON.parse(raw) : {};
-}
+const MAX_FEEDBACK_BODY_BYTES = 64 * 1024; // 64 KB max for feedback submissions
 
 export default async function handler(req: VercelRequestLike, res: VercelResponseLike) {
   res.setHeader('Content-Type', 'application/json');
-
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 204;
-    res.end();
-    return;
-  }
+  if (!applyCorsHeaders(req, res, 'GET, POST, OPTIONS')) return;
 
   if (req.method === 'GET') {
+    if (!enforceRateLimit(req, res, { bucket: 'feedback-get', max: 60, windowMs: 60_000 })) return;
     const urlObj = new URL(req.url || '/api/feedback', 'http://localhost');
     const result = await executeFetchFeedbackEntries({
       sheetUrl: urlObj.searchParams.get('sheetUrl') || undefined,
@@ -498,8 +489,14 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
     return;
   }
 
+  if (!enforceRateLimit(req, res, { bucket: 'feedback-post', max: 6, windowMs: 10 * 60_000 })) return;
+  if (!checkContentLength(req, res, MAX_FEEDBACK_BODY_BYTES)) return;
+
   try {
-    const body = (await readJsonBody(req)) as FeedbackSubmissionPayload & { webhookUrl?: string };
+    const body = await readBoundedJsonBody<FeedbackSubmissionPayload & { webhookUrl?: string }>(
+      req,
+      MAX_FEEDBACK_BODY_BYTES
+    );
     if (!body?.details || String(body.details).trim().length < 2) {
       sendJson(res, 400, { error: 'Feedback details are required.' });
       return;
@@ -507,7 +504,8 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
     const result = await executeFeedbackSubmission(body);
     sendJson(res, result.status, result.body);
   } catch (err: any) {
-    sendJson(res, 400, {
+    const status = err?.statusCode === 413 ? 413 : 400;
+    sendJson(res, status, {
       error: err?.message || 'Invalid feedback request payload.',
     });
   }

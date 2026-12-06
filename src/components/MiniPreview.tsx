@@ -90,7 +90,7 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
     <div className="space-y-[6px] text-[12px]" style={{ color: effectiveTextColor }}>
       {(coverData.preparedBy || currentDoc?.name) && (
         <div>
-          <span className="text-[10px] uppercase font-bold opacity-60 block leading-tight">Prepared By</span>
+          <span className="text-[11px] uppercase font-bold opacity-60 block leading-tight">Prepared By</span>
           <span className="font-semibold leading-tight truncate block max-w-[220px]">
             {coverData.preparedBy || 'Author'}
           </span>
@@ -99,7 +99,7 @@ export const MiniPreview: React.FC<MiniPreviewProps> = ({
       {coverData.date && (
         <div className="text-[11px] font-medium opacity-85 leading-tight">{coverData.date}</div>
       )}
-      {includeQr && <div className="pt-[2px] text-[9px] opacity-60 font-mono">Official Soft Copy</div>}
+      {includeQr && <div className="pt-[2px] text-[11px] opacity-60 font-mono">Official Soft Copy</div>}
     </div>
   );
 

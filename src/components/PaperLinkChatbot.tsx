@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getBundledPdfJs } from '../services/pdfjsClient';
+import { validateUploadedFiles } from '../services/fileValidation';
 import {
   Bot,
   Check,
@@ -25,7 +27,14 @@ import {
   VolumeX,
   Globe,
   Square,
+  RotateCcw,
+  WifiOff,
 } from 'lucide-react';
+import {
+  MAX_AI_PAYLOAD_BYTES,
+  fitChatPayloadToBudget,
+  isFallbackModel,
+} from '../services/aiReliability';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
@@ -140,6 +149,9 @@ interface ChatMessage {
   sources?: GroundedSourceLink[];
   actionBadge?: string;
   modelUsed?: string;
+  isFallback?: boolean;
+  retryPrompt?: string;
+  payloadNotice?: string;
   isError?: boolean;
 }
 
@@ -241,16 +253,25 @@ async function createInlinePreviewBase64(file: File): Promise<{
     });
     URL.revokeObjectURL(objectUrl);
 
-    const maxDim = 640;
-    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
-    canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-    const base64Data = dataUrl.split(',')[1] || '';
+    // Start at max 1024px JPEG 0.78 and step down if base64 exceeds ~480 KB per image
+    const attempts: Array<{ maxDim: number; quality: number }> = [
+      { maxDim: 1024, quality: 0.78 },
+      { maxDim: 720, quality: 0.7 },
+      { maxDim: 512, quality: 0.62 },
+    ];
+    let base64Data = '';
+    for (const cfg of attempts) {
+      const scale = Math.min(1, cfg.maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+      canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', cfg.quality);
+      base64Data = dataUrl.split(',')[1] || '';
+      if (base64Data.length <= 650_000) break;
+    }
     return base64Data ? { name: file.name, mimeType: 'image/jpeg', base64Data } : null;
   } catch {
     return null;
@@ -268,13 +289,14 @@ async function extractAttachedFileContext(files: File[]): Promise<ExtractedDocCo
 
   for (const file of files.slice(0, 4)) {
     try {
-      if (isPdfFile(file) && typeof window !== 'undefined' && window.pdfjsLib) {
-        if (window.pdfjsLib.GlobalWorkerOptions) {
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
+      if (isPdfFile(file) && typeof window !== 'undefined') {
+        const pdfjsLib = getBundledPdfJs();
         const buf = new Uint8Array(await file.arrayBuffer()).slice().buffer;
-        const pdf = await window.pdfjsLib.getDocument({ data: buf, useSystemFonts: true }).promise;
+        const pdf = await pdfjsLib.getDocument({
+          data: buf,
+          useSystemFonts: true,
+          isEvalSupported: false,
+        }).promise;
         const maxPages = Math.min(pdf.numPages, 12);
         const pageChunks: string[] = [];
         let totalChars = 0;
@@ -1085,8 +1107,32 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
     };
   }, [typingMsgId]);
 
-  const handleAttachFiles = (list: FileList | File[]) => {
-    const incoming = Array.from(list);
+  const handleAttachFiles = async (list: FileList | File[]) => {
+    const rawIncoming = Array.from(list);
+    if (rawIncoming.length === 0) return;
+    const { valid: incoming, errors } = await validateUploadedFiles(rawIncoming, [
+      'pdf',
+      'docx',
+      'doc',
+      'pptx',
+      'ppt',
+      'xlsx',
+      'xls',
+      'text',
+      'image',
+    ]);
+    if (errors.length > 0) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err_${Date.now()}`,
+          role: 'model',
+          text: `Could not attach file(s):\n${errors.map((e) => `- ${e}`).join('\n')}`,
+          isError: true,
+        },
+      ]);
+      if (!isOpen) setIsOpen(true);
+    }
     if (incoming.length === 0) return;
     if (isSoundEnabledRef.current) {
       typewriterAudio.unlock();
@@ -2899,29 +2945,53 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
           ...extractedContext.fallbackScanImages,
         ].slice(0, 4);
 
-        const chatPayloadStr = JSON.stringify({
-          history: historySnapshot.slice(-24),
-          message: trimmed,
-          attachedFilesSummary: currentFiles.map((f) => ({
-            name: f.name,
-            sizeBytes: f.size,
-            extension: getFileExt(f.name),
-            mimeType: f.type,
-          })),
-          previousOutputsSummary: lastProducedFilesRef.current.map((f) => ({
-            name: f.name,
-            sizeBytes: f.size,
-            extension: getFileExt(f.name),
-          })),
-          documentExcerpts: extractedContext.excerpts,
-          inlineImages,
-          activeView,
-          speedMode,
-        });
+        const fitted = fitChatPayloadToBudget(
+          {
+            history: historySnapshot.slice(-24),
+            message: trimmed,
+            attachedFilesSummary: currentFiles.map((f) => ({
+              name: f.name,
+              sizeBytes: f.size,
+              extension: getFileExt(f.name),
+              mimeType: f.type,
+            })),
+            previousOutputsSummary: lastProducedFilesRef.current.map((f) => ({
+              name: f.name,
+              sizeBytes: f.size,
+              extension: getFileExt(f.name),
+            })),
+            documentExcerpts: extractedContext.excerpts,
+            inlineImages,
+            activeView,
+            speedMode,
+          },
+          MAX_AI_PAYLOAD_BYTES
+        );
+
+        if (fitted.oversized) {
+          const oversizedId = `m_${Date.now()}`;
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: oversizedId,
+              role: 'model',
+              text: 'Your message and attachments exceed the **3.5 MB** AI request limit. Please shorten your prompt or attach fewer / smaller files and try again.',
+              isError: true,
+              retryPrompt: trimmed || undefined,
+            },
+          ]);
+          return;
+        }
+
+        const payloadTrimNotice = fitted.wasTrimmed
+          ? `Trimmed ${fitted.trimReasons.join(', ')} to stay within the 3.5 MB request limit.`
+          : undefined;
+        const chatPayloadStr = fitted.payloadStr;
 
         let resp: Response | null = null;
         let rawText = '';
         let fetchedOk = false;
+        let payloadTooLargeError = false;
 
         try {
           for (let chatAttempt = 0; chatAttempt < 2; chatAttempt++) {
@@ -2940,6 +3010,11 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
               if (abortControllerRef.current === controller) {
                 abortControllerRef.current = null;
               }
+            }
+
+            if (resp.status === 413) {
+              payloadTooLargeError = true;
+              break;
             }
 
             rawText = await resp.text();
@@ -2965,10 +3040,28 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
           fetchedOk = false;
         }
 
+        if (payloadTooLargeError) {
+          const tooLargeId = `m_${Date.now()}`;
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: tooLargeId,
+              role: 'model',
+              text: 'The server rejected this request because the payload was larger than allowed (**4.5 MB** limit). Try sending smaller images or fewer attached pages.',
+              isError: true,
+              retryPrompt: trimmed || undefined,
+            },
+          ]);
+          return;
+        }
+
         if (!fetchedOk) {
           const activeFilesForBackup =
             currentFiles.length > 0 ? currentFiles : lastProducedFilesRef.current;
           data = buildLocalChatbotBackup(trimmed, activeFilesForBackup, activeView);
+        }
+        if (payloadTrimNotice) {
+          data._payloadNotice = payloadTrimNotice;
         }
       }
 
@@ -3059,6 +3152,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
       const sources: GroundedSourceLink[] | undefined =
         Array.isArray(data.sources) && data.sources.length > 0 ? data.sources : undefined;
 
+      const usedFallback = isFallbackModel(data.modelUsed);
       const replyMsgId = `m_${Date.now()}`;
       setMessages((prev) => [
         ...prev,
@@ -3070,6 +3164,9 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
           sources,
           actionBadge: badges.join(' → ') || undefined,
           modelUsed: data.modelUsed,
+          isFallback: usedFallback,
+          retryPrompt: usedFallback && trimmed ? trimmed : undefined,
+          payloadNotice: typeof data._payloadNotice === 'string' ? data._payloadNotice : undefined,
         },
       ]);
       setTypedCharCount(0);
@@ -3094,6 +3191,8 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
           text: safeText,
           isError: false,
           modelUsed: 'paperlink-local-backup',
+          isFallback: true,
+          retryPrompt: trimmed || undefined,
         },
       ]);
       setTypedCharCount(0);
@@ -3287,7 +3386,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                       onClick={() => setIsOpen(true)}
                       aria-label="Expand PaperLink AI chat"
                       title="Expand full chat"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-yellow-400/20 dark:bg-yellow-400/[0.12] hover:bg-yellow-400/35 dark:hover:bg-yellow-400/[0.22] border border-yellow-400/60 dark:border-yellow-400/30 text-[10px] font-semibold text-zinc-900 dark:text-yellow-100 transition-all cursor-pointer shrink-0 whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-yellow-400/20 dark:bg-yellow-400/[0.12] hover:bg-yellow-400/35 dark:hover:bg-yellow-400/[0.22] border border-yellow-400/60 dark:border-yellow-400/30 text-[11px] font-semibold text-zinc-900 dark:text-yellow-100 transition-all cursor-pointer shrink-0 whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
                     >
                       <Maximize2 className="w-3 h-3 text-amber-700 dark:text-yellow-400" />
                       <span>{messages.length > 1 ? `Chat (${messages.length - 1})` : 'Expand'}</span>
@@ -3311,7 +3410,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                     {attachedFiles.map((file, idx) => (
                       <div
                         key={`${file.name}_${idx}`}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-400/18 dark:bg-yellow-400/[0.12] border border-yellow-400/50 dark:border-yellow-400/30 text-[10px] font-mono text-zinc-900 dark:text-yellow-100 max-w-full shadow-xs"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-400/18 dark:bg-yellow-400/[0.12] border border-yellow-400/50 dark:border-yellow-400/30 text-[11px] font-mono text-zinc-900 dark:text-yellow-100 max-w-full shadow-xs"
                       >
                         <span className="truncate max-w-[155px] font-semibold">{file.name}</span>
                         {onPreviewDocument && (
@@ -3492,7 +3591,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
 
             {/* Live Resize Dimension Badge */}
             {activeResizeDir && activeResizeDir !== 'move' && (
-              <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 z-50 px-2.5 py-0.5 rounded-full bg-zinc-950/90 text-yellow-300 border border-yellow-400/40 text-[10px] font-mono font-bold shadow-lg whitespace-nowrap">
+              <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 z-50 px-2.5 py-0.5 rounded-full bg-zinc-950/90 text-yellow-300 border border-yellow-400/40 text-[11px] font-mono font-bold shadow-lg whitespace-nowrap">
                 {Math.round(windowRect.width)} × {Math.round(windowRect.height)} px
               </div>
             )}
@@ -3570,7 +3669,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                     <h3 className="text-xs font-bold tracking-tight text-zinc-900 dark:text-white truncate">
                       PaperLink <span className="text-amber-600 dark:text-yellow-400">AI</span>
                     </h3>
-                    <p className="hidden sm:block text-[10px] text-zinc-600 dark:text-zinc-300/80 truncate">
+                    <p className="hidden sm:block text-[11px] text-zinc-600 dark:text-zinc-300/80 truncate">
                       Multiwork pipelines · Drag corners to resize
                     </p>
                   </div>
@@ -3589,7 +3688,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                         ? 'Model: gemini-4-hydrogen (Smart Multiwork Agent)'
                         : 'Model: gemini-3.1-flash-lite (Fast Chat)'
                     }
-                    className={`px-2 sm:px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer transition-all shadow-xs ${
+                    className={`px-2 sm:px-2.5 py-1 rounded-full border text-[11px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer transition-all shadow-xs ${
                       speedMode === 'fast'
                         ? 'border-yellow-400/85 dark:border-yellow-400/45 bg-yellow-400/28 text-amber-950 dark:text-yellow-200'
                         : 'border-yellow-400/60 dark:border-yellow-400/30 bg-yellow-400/16 dark:bg-yellow-400/[0.10] text-zinc-900 dark:text-yellow-100'
@@ -3721,16 +3820,16 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                             <span className="w-4 h-4 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] dark:bg-none dark:bg-yellow-400/22 border border-[var(--pl-cta-border)] dark:border-yellow-400/40 text-[var(--pl-cta-text)] dark:text-yellow-300 flex items-center justify-center shadow-xs">
                               <Bot className="w-2.5 h-2.5 stroke-[2.25]" />
                             </span>
-                            <span className="text-[10px] font-semibold tracking-tight text-zinc-700 dark:text-zinc-300">
+                            <span className="text-[11px] font-semibold tracking-tight text-zinc-700 dark:text-zinc-300">
                               PaperLink <span className="text-amber-600 dark:text-yellow-400">AI</span>
                             </span>
                             {msg.modelUsed === 'gemini-4-hydrogen' && (
-                              <span className="text-[9px] font-mono font-semibold text-zinc-500 dark:text-zinc-400">
+                              <span className="text-[11px] font-mono font-semibold text-zinc-500 dark:text-zinc-400">
                                 · Deep Reasoning
                               </span>
                             )}
                             {msg.sources && msg.sources.length > 0 && (
-                              <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
                                 · <Globe className="w-2.5 h-2.5" /> Web Verified
                               </span>
                             )}
@@ -3741,7 +3840,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                               onClick={() => handleCopyMessage(msg.id, msg.text)}
                               aria-label="Copy message"
                               title="Copy response"
-                              className="inline-flex items-center gap-1 text-[10px] text-zinc-500 dark:text-zinc-400 hover:text-amber-700 dark:hover:text-yellow-300 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-amber-700 dark:hover:text-yellow-300 transition-colors cursor-pointer"
                             >
                               {isCopied ? (
                                 <>
@@ -3768,8 +3867,35 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                             : 'bg-white/65 dark:bg-white/[0.08] backdrop-blur-md border border-white/85 dark:border-white/[0.15] text-zinc-900 dark:text-zinc-100 rounded-bl-md shadow-[0_4px_16px_-6px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                         }`}
                       >
+                        {msg.isFallback && (
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-500/15 dark:bg-amber-400/15 border border-amber-400/50 dark:border-amber-400/35 text-amber-900 dark:text-amber-200 text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-1.5">
+                              <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                              Offline assistant - limited answers
+                            </span>
+                            {msg.retryPrompt && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleSend(msg.retryPrompt)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                Retry
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {msg.payloadNotice && (
+                          <div className="mb-2 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-sky-500/12 border border-sky-400/40 text-sky-900 dark:text-sky-200 text-[11px]">
+                            <Info className="w-3.5 h-3.5 shrink-0" />
+                            <span>{msg.payloadNotice}</span>
+                          </div>
+                        )}
+
                         {msg.actionBadge && (
-                          <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-400/22 border border-yellow-500/45 text-amber-900 dark:text-yellow-200 text-[10px] font-bold">
+                          <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-400/22 border border-yellow-500/45 text-amber-900 dark:text-yellow-200 text-[11px] font-bold">
                             <CheckCircle2 className="w-3 h-3 shrink-0 text-amber-700 dark:text-yellow-300" />
                             <span>{msg.actionBadge}</span>
                           </div>
@@ -3780,7 +3906,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                             {msg.attachedNames.map((n) => (
                               <span
                                 key={n}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/15 dark:bg-yellow-300/15 border border-current/25 dark:border-yellow-300/30 text-[10px] font-mono font-semibold text-current dark:text-yellow-50"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/15 dark:bg-yellow-300/15 border border-current/25 dark:border-yellow-300/30 text-[11px] font-mono font-semibold text-current dark:text-yellow-50"
                               >
                                 <Paperclip className="w-2.5 h-2.5 shrink-0" />
                                 <span className="truncate max-w-[200px]">{n}</span>
@@ -3794,7 +3920,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                         {/* Verified Google Search Citation Sources */}
                         {msg.sources && msg.sources.length > 0 && !isActivelyTyping && (
                           <div className="mt-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.10] space-y-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
                               <Globe className="w-2.5 h-2.5" />
                               <span>Verified Sources</span>
                             </p>
@@ -3806,7 +3932,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   title={src.title}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 dark:bg-white/[0.08] hover:bg-yellow-400/20 border border-zinc-200 dark:border-white/[0.14] text-[10px] font-medium text-zinc-700 dark:text-zinc-200 max-w-[200px] transition-colors"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 dark:bg-white/[0.08] hover:bg-yellow-400/20 border border-zinc-200 dark:border-white/[0.14] text-[11px] font-medium text-zinc-700 dark:text-zinc-200 max-w-[200px] transition-colors"
                                 >
                                   <ExternalLink className="w-2.5 h-2.5 shrink-0 text-amber-600 dark:text-yellow-300" />
                                   <span className="truncate">{src.title}</span>
@@ -3818,7 +3944,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
 
                         {isActivelyTyping && (
                           <div className="mt-1.5 flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-amber-700 dark:text-yellow-300">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-700 dark:text-yellow-300">
                               <span
                                 aria-hidden="true"
                                 className="inline-block w-1.5 h-3.5 bg-amber-600 dark:bg-yellow-300 rounded-[1px] animate-pulse"
@@ -3830,7 +3956,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                               onClick={() =>
                                 handleSkipTyping(Boolean(msg.artifacts && msg.artifacts.length > 0))
                               }
-                              className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-yellow-400/20 hover:bg-yellow-400/35 border border-yellow-500/35 text-amber-900 dark:text-yellow-200 cursor-pointer transition-colors"
+                              className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-yellow-400/20 hover:bg-yellow-400/35 border border-yellow-500/35 text-amber-900 dark:text-yellow-200 cursor-pointer transition-colors"
                             >
                               Skip →
                             </button>
@@ -3867,7 +3993,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                                     <p className="text-[11px] font-bold text-zinc-900 dark:text-white truncate">
                                       {art.fileName}
                                     </p>
-                                    <p className="text-[10px] font-mono text-emerald-700 dark:text-emerald-300">
+                                    <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
                                       {art.summary}
                                     </p>
                                   </div>
@@ -3909,7 +4035,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                                         onOpenDocInCoverStudio(art.fileObj!);
                                         setIsOpen(false);
                                       }}
-                                      className="py-1.5 px-2.5 rounded-xl bg-zinc-900/90 dark:bg-white/15 hover:bg-zinc-900 dark:hover:bg-white/25 text-white text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-all"
+                                      className="py-1.5 px-2.5 rounded-xl bg-zinc-900/90 dark:bg-white/15 hover:bg-zinc-900 dark:hover:bg-white/25 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-all"
                                     >
                                       <ExternalLink className="w-3 h-3 text-yellow-300" />
                                       <span>Cover Studio</span>
@@ -3923,7 +4049,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                                         onUseImageAsCoverLogo(art.dataUrl!);
                                         setIsOpen(false);
                                       }}
-                                      className="py-1.5 px-2.5 rounded-xl bg-zinc-900/90 dark:bg-white/15 hover:bg-zinc-900 dark:hover:bg-white/25 text-white text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-all"
+                                      className="py-1.5 px-2.5 rounded-xl bg-zinc-900/90 dark:bg-white/15 hover:bg-zinc-900 dark:hover:bg-white/25 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-all"
                                     >
                                       <ExternalLink className="w-3 h-3 text-yellow-300" />
                                       <span>Use as Logo</span>
@@ -3965,7 +4091,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleSend(chip)}
-                    className="px-2.5 py-1 rounded-full border border-yellow-400/50 dark:border-yellow-400/28 bg-yellow-400/14 dark:bg-yellow-400/[0.09] hover:bg-yellow-400/30 dark:hover:bg-yellow-400/[0.20] text-[10px] font-semibold text-zinc-900 dark:text-yellow-100 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    className="px-2.5 py-1 rounded-full border border-yellow-400/50 dark:border-yellow-400/28 bg-yellow-400/14 dark:bg-yellow-400/[0.09] hover:bg-yellow-400/30 dark:hover:bg-yellow-400/[0.20] text-[11px] font-semibold text-zinc-900 dark:text-yellow-100 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
                   >
                     {chip}
                   </button>
@@ -3978,7 +4104,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                   {attachedFiles.map((file, idx) => (
                     <div
                       key={`${file.name}_${idx}`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-yellow-400/18 dark:bg-yellow-400/[0.12] border border-yellow-400/50 dark:border-yellow-400/30 text-[10px] font-mono text-zinc-900 dark:text-yellow-100 max-w-full shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-yellow-400/18 dark:bg-yellow-400/[0.12] border border-yellow-400/50 dark:border-yellow-400/30 text-[11px] font-mono text-zinc-900 dark:text-yellow-100 max-w-full shadow-xs"
                     >
                       <span className="truncate max-w-[145px] font-semibold">{file.name}</span>
                       <span className="text-zinc-600 dark:text-zinc-300 shrink-0">
@@ -4084,7 +4210,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                   )}
                 </form>
 
-                <p className="text-[10px] text-center text-zinc-600 dark:text-zinc-400 truncate">
+                <p className="text-[11px] text-center text-zinc-600 dark:text-zinc-400 truncate">
                   Developed by <span className="font-semibold text-zinc-800 dark:text-zinc-200">Team Terminators</span> · Lead: Atif Ubed
                 </p>
               </div>

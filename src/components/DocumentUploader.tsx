@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Upload, FileText, CheckCircle2, AlertCircle, RefreshCw, Files, Eye, ShieldCheck, Info } from 'lucide-react';
 import { parseUploadedDocument } from '../services/documentParser';
+import { validateUploadedFile, classifyPdfError } from '../services/fileValidation';
 import { UploadedDocInfo } from '../types';
 import { RobotProgressBar } from './RobotProgressBar';
 
@@ -50,14 +51,24 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
 
   const handleFile = async (file: File) => {
     setParseError(null);
-    setIsLoading(true);
+    const check = await validateUploadedFile(file, ['pdf', 'docx', 'doc', 'text']);
+    if (!check.ok) {
+      setParseError(check.error || `"${file.name}" could not be accepted.`);
+      return;
+    }
 
+    setIsLoading(true);
     try {
       const parsed = await parseUploadedDocument(file);
       onDocumentParsed(parsed);
     } catch (err: any) {
       console.error('File parsing error:', err);
-      setParseError(err.message || 'Failed to parse document. Please check file format.');
+      const isPdf = file.name.toLowerCase().endsWith('.pdf');
+      setParseError(
+        isPdf
+          ? classifyPdfError(err, file.name)
+          : err?.message || `"${file.name}": Failed to parse document. Please check the file format.`
+      );
     } finally {
       setIsLoading(false);
     }
@@ -68,14 +79,15 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
     setIsDragOver(false);
     const droppedFile = e.dataTransfer.files?.[0];
     if (droppedFile) {
-      handleFile(droppedFile);
+      void handleFile(droppedFile);
     }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
+    e.target.value = '';
     if (selected) {
-      handleFile(selected);
+      void handleFile(selected);
     }
   };
 

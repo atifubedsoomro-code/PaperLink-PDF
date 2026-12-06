@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { validateUploadedFile, validateUploadedFiles, classifyPdfError } from '../services/fileValidation';
 import {
   ImagePlus,
   Upload,
@@ -159,6 +160,12 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
 
   const handleLoadPdf = async (file: File) => {
     onError(null);
+    const check = await validateUploadedFile(file, ['pdf']);
+    if (!check.ok) {
+      setSourceFile(null);
+      onError(check.error || `"${file.name}" is not a valid PDF.`);
+      return;
+    }
     setResult(null);
     setSourceFile(file);
     setPlacements([]);
@@ -172,7 +179,8 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
       if (previews.length === 0) throw new Error('No pages found in PDF.');
       setPagePreviews(previews);
     } catch (err: any) {
-      onError(err?.message || 'Could not load PDF pages.');
+      setSourceFile(null);
+      onError(classifyPdfError(err, file.name));
     } finally {
       setIsWorking(false);
       onProgress(null);
@@ -204,15 +212,13 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
     setResult(null);
   };
 
-  const handleUploadPictures = (fileList: FileList | File[]) => {
+  const handleUploadPictures = async (fileList: FileList | File[]) => {
     onError(null);
-    const files = Array.from(fileList).filter(
-      (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(f.name)
-    );
-    if (files.length === 0) {
-      onError('Select PNG, JPG, or WebP picture files.');
-      return;
+    const { valid: files, errors } = await validateUploadedFiles(fileList, ['image']);
+    if (errors.length > 0) {
+      onError(errors.join(' '));
     }
+    if (files.length === 0) return;
 
     files.forEach((file) => {
       const reader = new FileReader();
@@ -335,7 +341,7 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
             <ImagePlus className="w-4 h-4 text-amber-600 dark:text-yellow-400" />
             <span>Add Pictures to PDF</span>
           </h2>
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-3 h-3 shrink-0" />
             <span>Local</span>
           </span>
@@ -575,7 +581,7 @@ export const PdfAddImagesTool: React.FC<PdfAddImagesToolProps> = ({
                         alt={asset.name}
                         className="w-full h-14 object-contain rounded"
                       />
-                      <span className="block mt-1 text-[10px] font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                      <span className="block mt-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 truncate">
                         + Page {currentPage}
                       </span>
                     </button>

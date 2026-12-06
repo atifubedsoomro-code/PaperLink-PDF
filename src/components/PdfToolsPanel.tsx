@@ -1,4 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { ToolLoadingFallback } from './ToolLoadingFallback';
+import DOMPurify from 'dompurify';
+import {
+  validateUploadedFile,
+  validateUploadedFiles,
+  classifyPdfError,
+} from '../services/fileValidation';
 import {
   FileType2,
   FileText,
@@ -73,19 +80,41 @@ import {
   applyPdfEdits,
   PdfStampShape,
   estimateCompressedPdfSize,
+  estimateCompressedPdfSizeByTrial,
+  PdfCompressionEstimate,
   parsePageRange,
 } from '../services/pdfToolkit';
 import { renderPdfPages } from '../services/documentParser';
-import { PdfEditorTool } from './PdfEditorTool';
-import { PdfProtectTool } from './PdfProtectTool';
-import { PdfToImageTool } from './PdfToImageTool';
-import { PdfAddImagesTool } from './PdfAddImagesTool';
-import { PdfWatermarkTools } from './PdfWatermarkTools';
-import { PdfScanCropTool } from './PdfScanCropTool';
-import { PdfLetterheadTool } from './PdfLetterheadTool';
-import { PdfCvDesignerTool } from './PdfCvDesignerTool';
-import { OfficeUtilityTools, OfficeUtilityTabId } from './OfficeUtilityTools';
+import type { OfficeUtilityTabId } from './OfficeUtilityTools';
 import { LetterheadPresetRecord, UserProfileData } from '../types';
+
+const PdfEditorTool = lazy(() =>
+  import('./PdfEditorTool').then((m) => ({ default: m.PdfEditorTool }))
+);
+const PdfProtectTool = lazy(() =>
+  import('./PdfProtectTool').then((m) => ({ default: m.PdfProtectTool }))
+);
+const PdfToImageTool = lazy(() =>
+  import('./PdfToImageTool').then((m) => ({ default: m.PdfToImageTool }))
+);
+const PdfAddImagesTool = lazy(() =>
+  import('./PdfAddImagesTool').then((m) => ({ default: m.PdfAddImagesTool }))
+);
+const PdfWatermarkTools = lazy(() =>
+  import('./PdfWatermarkTools').then((m) => ({ default: m.PdfWatermarkTools }))
+);
+const PdfScanCropTool = lazy(() =>
+  import('./PdfScanCropTool').then((m) => ({ default: m.PdfScanCropTool }))
+);
+const PdfLetterheadTool = lazy(() =>
+  import('./PdfLetterheadTool').then((m) => ({ default: m.PdfLetterheadTool }))
+);
+const PdfCvDesignerTool = lazy(() =>
+  import('./PdfCvDesignerTool').then((m) => ({ default: m.PdfCvDesignerTool }))
+);
+const OfficeUtilityTools = lazy(() =>
+  import('./OfficeUtilityTools').then((m) => ({ default: m.OfficeUtilityTools }))
+);
 
 export type PdfToolTab =
   | 'pdf-to-word'
@@ -221,6 +250,34 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   const [compressResult, setCompressResult] = useState<PdfCompressResult | null>(null);
   const [compressBeforeThumb, setCompressBeforeThumb] = useState<string | null>(null);
   const [compressAfterThumb, setCompressAfterThumb] = useState<string | null>(null);
+  const [compressTrialEst, setCompressTrialEst] = useState<PdfCompressionEstimate | null>(null);
+  const [compressTrialLoading, setCompressTrialLoading] = useState(false);
+
+  useEffect(() => {
+    if (!compressFile || activeTool !== 'pdf-compress') {
+      setCompressTrialEst(null);
+      setCompressTrialLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setCompressTrialLoading(true);
+    const timer = window.setTimeout(async () => {
+      const est = await estimateCompressedPdfSizeByTrial(
+        compressFile,
+        compressQualityPct,
+        compressLevel,
+        controller.signal
+      );
+      if (!controller.signal.aborted) {
+        setCompressTrialEst(est);
+        setCompressTrialLoading(false);
+      }
+    }, 260);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [compressFile, compressQualityPct, compressLevel, activeTool]);
 
   // 5. PDF Split
   const splitInputRef = useRef<HTMLInputElement>(null);
@@ -647,19 +704,22 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
     resetFeedback();
     setMergeResult(null);
     const added: PdfMergeSource[] = [];
+    const errors: string[] = [];
     for (let i = 0; i < fileList.length; i++) {
       const file = fileList[i];
-      if (!file.name.toLowerCase().endsWith('.pdf')) {
-        setErrorMsg(`Skipped "${file.name}" — only PDF files can be merged.`);
+      const check = await validateUploadedFile(file, ['pdf']);
+      if (!check.ok) {
+        errors.push(check.error || `Skipped "${file.name}" — invalid PDF.`);
         continue;
       }
       try {
         const info = await inspectPdfSource(file);
         added.push(info);
-      } catch {
-        setErrorMsg(`Could not read "${file.name}". Ensure it is a valid PDF.`);
+      } catch (err) {
+        errors.push(classifyPdfError(err, file.name));
       }
     }
+    if (errors.length > 0) setErrorMsg(errors.join(' '));
     if (added.length > 0) setMergeSources((prev) => [...prev, ...added]);
   };
 
@@ -749,6 +809,19 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
   const handleSelectCompressFile = async (f: File) => {
     resetFeedback();
+    const check = await validateUploadedFile(f, ['pdf']);
+    if (!check.ok) {
+      setCompressFile(null);
+      setErrorMsg(check.error || `"${f.name}" is not a valid PDF.`);
+      return;
+    }
+    try {
+      await inspectPdfSource(f);
+    } catch (err) {
+      setCompressFile(null);
+      setErrorMsg(classifyPdfError(err, f.name));
+      return;
+    }
     setCompressFile(f);
     setCompressResult(null);
     setCompressBeforeThumb(null);
@@ -810,11 +883,17 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   // --- Handlers: Tool 5 Split ---
   const handleSelectSplitFile = async (f: File) => {
     resetFeedback();
-    setSplitFile(f);
+    const check = await validateUploadedFile(f, ['pdf']);
+    if (!check.ok) {
+      setSplitFile(null);
+      setErrorMsg(check.error || `"${f.name}" is not a valid PDF.`);
+      return;
+    }
     setSplitResult(null);
     setSplitPageThumbs([]);
     try {
       const info = await inspectPdfSource(f);
+      setSplitFile(f);
       setSplitPageCount(info.pageCount);
       setSplitExpr(info.pageCount > 1 ? `1-${Math.min(3, info.pageCount)}` : '1');
       try {
@@ -824,8 +903,9 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
       } catch {
         // Optional thumbnails
       }
-    } catch {
-      setErrorMsg('Could not read page count from this PDF.');
+    } catch (err) {
+      setSplitFile(null);
+      setErrorMsg(classifyPdfError(err, f.name));
     }
   };
 
@@ -908,16 +988,14 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   };
 
   // --- Handlers: Tool 6 Image to PDF ---
-  const handleAddImageFiles = (list: FileList | File[]) => {
+  const handleAddImageFiles = async (list: FileList | File[]) => {
     resetFeedback();
     setImgResult(null);
-    const valid = Array.from(list).filter((f) =>
-      /\.(jpe?g|png|webp)$/i.test(f.name) || f.type.startsWith('image/')
-    );
-    if (valid.length === 0) {
-      setErrorMsg('Select JPG, PNG, or WebP images.');
-      return;
+    const { valid, errors } = await validateUploadedFiles(list, ['image']);
+    if (errors.length > 0) {
+      setErrorMsg(errors.join(' '));
     }
+    if (valid.length === 0) return;
     setImageFiles((prev) => [...prev, ...valid]);
   };
 
@@ -965,6 +1043,12 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   // --- Handlers: Tool 7 Rotate / Delete / Reorder ---
   const handleSelectOrganizeFile = async (f: File) => {
     resetFeedback();
+    const check = await validateUploadedFile(f, ['pdf']);
+    if (!check.ok) {
+      setOrgFile(null);
+      setErrorMsg(check.error || `"${f.name}" is not a valid PDF.`);
+      return;
+    }
     setOrgFile(f);
     setOrgThumbs([]);
     setOrgInitialThumbs([]);
@@ -978,7 +1062,8 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
       setOrgThumbs(thumbs);
       setOrgInitialThumbs(thumbs.map((t) => ({ ...t })));
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Could not extract page thumbnails.');
+      setOrgFile(null);
+      setErrorMsg(classifyPdfError(err, f.name));
     } finally {
       setIsWorking(false);
       setProgress(null);
@@ -1043,6 +1128,12 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   // --- Handlers: Tool 8 Sign & Stamp ---
   const handleSelectSignFile = async (f: File) => {
     resetFeedback();
+    const check = await validateUploadedFile(f, ['pdf']);
+    if (!check.ok) {
+      setSignFile(null);
+      setErrorMsg(check.error || `"${f.name}" is not a valid PDF.`);
+      return;
+    }
     setSignFile(f);
     setSignResult(null);
     setSignTargetPage(1);
@@ -1052,7 +1143,8 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
       const previews = await renderPdfPages(buf, 12);
       setSignPagePreviews(previews);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Could not render PDF pages for placement.');
+      setSignFile(null);
+      setErrorMsg(classifyPdfError(err, f.name));
     } finally {
       setIsWorking(false);
     }
@@ -1203,7 +1295,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
         <LiquidCrystalCard accentGlow="yellow" className="h-full rounded-2xl p-3 flex flex-col gap-3 overflow-hidden">
           <div className="px-1 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
+              <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
                 PDF &amp; Office Studio
               </p>
               <h1 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight mt-0.5">
@@ -1242,7 +1334,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
 
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3">
             <div>
-              <p className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <p className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 PDF &amp; Word Core
               </p>
               <div className="space-y-0.5">
@@ -1279,7 +1371,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
             </div>
 
             <div>
-              <p className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              <p className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
                 Office Utilities
               </p>
               <div className="space-y-0.5">
@@ -1330,7 +1422,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_3px_6px_rgba(0,0,0,0.2)]"
             />
             <div className="min-w-0">
-              <p className="text-[10px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
+              <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
                 PDF &amp; Office Studio
               </p>
               <h1 className="text-base font-bold text-zinc-900 dark:text-white tracking-tight truncate">
@@ -1421,13 +1513,18 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               type="file"
               accept=".pdf"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) {
-                  setP2wFile(f);
-                  setP2wResult(null);
-                  resetFeedback();
+                e.target.value = '';
+                if (!f) return;
+                resetFeedback();
+                const check = await validateUploadedFile(f, ['pdf']);
+                if (!check.ok) {
+                  setErrorMsg(check.error || `"${f.name}" is not a valid PDF.`);
+                  return;
                 }
+                setP2wFile(f);
+                setP2wResult(null);
               }}
             />
 
@@ -1623,13 +1720,18 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               type="file"
               accept=".docx"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) {
-                  setW2pFile(f);
-                  setW2pResult(null);
-                  resetFeedback();
+                e.target.value = '';
+                if (!f) return;
+                resetFeedback();
+                const check = await validateUploadedFile(f, ['docx']);
+                if (!check.ok) {
+                  setErrorMsg(check.error || `"${f.name}" is not a valid Word (.docx) file.`);
+                  return;
                 }
+                setW2pFile(f);
+                setW2pResult(null);
               }}
             />
 
@@ -1740,7 +1842,13 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 </div>
 
                 <div className="bg-zinc-50 dark:bg-white text-zinc-900 rounded-xl p-5 max-h-64 overflow-y-auto text-xs leading-relaxed border border-zinc-200 dark:border-zinc-300 prose prose-sm max-w-none">
-                  <div dangerouslySetInnerHTML={{ __html: w2pResult.previewHtml }} />
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html: DOMPurify.sanitize(w2pResult.previewHtml, {
+                        USE_PROFILES: { html: true },
+                      }),
+                    }}
+                  />
                 </div>
 
                 <div className="flex flex-wrap gap-2.5">
@@ -2056,6 +2164,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
+                e.target.value = '';
                 if (f) void handleSelectCompressFile(f);
               }}
             />
@@ -2166,26 +2275,53 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                 />
 
                 {compressFile && (() => {
-                  const est = estimateCompressedPdfSize(
-                    compressFile.size,
-                    compressQualityPct,
-                    compressLevel
-                  );
-                  const remainingPct = Math.max(5, Math.min(100, 100 - est.reductionPct));
+                  const est =
+                    compressTrialEst ||
+                    estimateCompressedPdfSize(
+                      compressFile.size,
+                      compressQualityPct,
+                      compressLevel
+                    );
+                  const cappedEstBytes = Math.min(compressFile.size, est.estimatedBytes);
+                  const isAlreadyOptimized = est.alreadyOptimized || est.reductionPct < 3;
+                  const remainingPct = isAlreadyOptimized
+                    ? 100
+                    : Math.max(5, Math.min(100, 100 - est.reductionPct));
                   return (
                     <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-zinc-500 dark:text-zinc-400">Est. Output</span>
-                        <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums">
-                          {formatBytes(compressFile.size)} → ~{formatBytes(est.estimatedBytes)}{' '}
-                          <span className="text-emerald-600 dark:text-emerald-400">
-                            (-{est.reductionPct}%)
-                          </span>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-zinc-500 dark:text-zinc-400">
+                          {compressTrialLoading
+                            ? 'Sampling page 1…'
+                            : est.fromTrial
+                            ? 'Est. Output (page 1 trial)'
+                            : 'Est. Output'}
+                        </span>
+                        <span className="font-mono font-bold text-zinc-900 dark:text-white tabular-nums text-right">
+                          {isAlreadyOptimized ? (
+                            <>
+                              {formatBytes(compressFile.size)}{' '}
+                              <span className="text-amber-600 dark:text-amber-400 font-sans font-semibold">
+                                · Already optimized
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              {formatBytes(compressFile.size)} → ~{formatBytes(cappedEstBytes)}{' '}
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                (-{est.reductionPct}%)
+                              </span>
+                            </>
+                          )}
                         </span>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                         <div
-                          className="h-full bg-emerald-500 dark:bg-yellow-400 transition-all duration-150"
+                          className={`h-full transition-all duration-150 ${
+                            isAlreadyOptimized
+                              ? 'bg-amber-400 dark:bg-amber-500'
+                              : 'bg-emerald-500 dark:bg-yellow-400'
+                          }`}
                           style={{ width: `${remainingPct}%` }}
                         />
                       </div>
@@ -2380,6 +2516,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
+                e.target.value = '';
                 if (f) void handleSelectSplitFile(f);
               }}
             />
@@ -2630,7 +2767,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                         <div className="aspect-[3/4] rounded-md bg-white overflow-hidden border border-zinc-200 dark:border-zinc-800 flex items-center justify-center">
                           <img src={thumbUrl} alt={`Page ${pageNum}`} className="max-w-full max-h-full object-contain" />
                         </div>
-                        <p className="mt-1 text-[10px] font-mono font-bold text-center text-zinc-700 dark:text-zinc-300 tabular-nums">
+                        <p className="mt-1 text-[11px] font-mono font-bold text-center text-zinc-700 dark:text-zinc-300 tabular-nums">
                           Page {pageNum} {isSelected ? '✓' : ''}
                         </p>
                       </button>
@@ -3225,9 +3362,15 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     type="file"
                     accept="image/png,image/jpeg"
                     className="hidden"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const imgFile = e.target.files?.[0];
+                      e.target.value = '';
                       if (!imgFile) return;
+                      const check = await validateUploadedFile(imgFile, ['image']);
+                      if (!check.ok) {
+                        setErrorMsg(check.error || `"${imgFile.name}" is not a valid image.`);
+                        return;
+                      }
                       const reader = new FileReader();
                       reader.onload = (ev) => {
                         if (ev.target?.result) {
@@ -3382,7 +3525,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                           setSignResult(null);
                           markDirty('sign-stamp-preset');
                         }}
-                        className="px-2.5 py-1 rounded-lg border text-[10px] font-mono font-bold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold cursor-pointer"
                         style={{
                           color: stampText === st.text ? '#ffffff' : st.color,
                           backgroundColor: stampText === st.text ? st.color : 'transparent',
@@ -3672,7 +3815,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     top: `${sigPos.y * 100}%`,
                     width: `${sigWidthFrac * 100}%`,
                   }}
-                  className="absolute border-2 border-dashed border-amber-500 bg-yellow-400/20 rounded px-1.5 py-1 text-[10px] font-bold text-amber-900 pointer-events-none text-center"
+                  className="absolute border-2 border-dashed border-amber-500 bg-yellow-400/20 rounded px-1.5 py-1 text-[11px] font-bold text-amber-900 pointer-events-none text-center"
                 >
                   Signature Here
                 </div>
@@ -3690,6 +3833,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
         </div>
       )}
 
+      <Suspense fallback={<ToolLoadingFallback compact label="Loading tool…" />}>
       {/* TOOL 9: PDF EDITOR */}
       {activeTool === 'pdf-edit' && (
         <PdfEditorTool
@@ -3816,6 +3960,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           onPreviewDocument={onPreviewDocument}
         />
       )}
+      </Suspense>
       </div>
 
       <MergeRearrangeModal

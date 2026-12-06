@@ -594,7 +594,7 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
         <span className="font-semibold tracking-tight">
           {query.trim() ? `Results for "${query.trim()}"` : 'Quick Jump'}
         </span>
-        <span className="tabular-nums font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+        <span className="tabular-nums font-mono text-[11px] text-slate-400 dark:text-zinc-500">
           {filteredTools.length} {filteredTools.length === 1 ? 'tool' : 'tools'}
         </span>
       </div>
@@ -712,7 +712,7 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
                     <X className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <kbd className="inline-flex items-center justify-center px-1.5 h-5 text-[10px] font-mono text-slate-400 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800 rounded-md bg-slate-50 dark:bg-zinc-900 absolute right-2 pointer-events-none">
+                  <kbd className="inline-flex items-center justify-center px-1.5 h-5 text-[11px] font-mono text-slate-400 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800 rounded-md bg-slate-50 dark:bg-zinc-900 absolute right-2 pointer-events-none">
                     /
                   </kbd>
                 )}
@@ -760,7 +760,7 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
             <X className="w-3.5 h-3.5" />
           </button>
         ) : (
-          <kbd className="hidden sm:inline-flex items-center justify-center px-1.5 h-5 text-[10px] font-mono text-slate-400 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-950 absolute right-2.5 z-10 pointer-events-none select-none">
+          <kbd className="hidden sm:inline-flex items-center justify-center px-1.5 h-5 text-[11px] font-mono text-slate-400 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-950 absolute right-2.5 z-10 pointer-events-none select-none">
             /
           </kbd>
         )}

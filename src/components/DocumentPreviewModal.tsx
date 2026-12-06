@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as mammoth from 'mammoth';
+import DOMPurify from 'dompurify';
 import JSZip from 'jszip';
+import { getBundledPdfJs } from '../services/pdfjsClient';
 import {
   Archive,
   ChevronLeft,
@@ -230,23 +232,12 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
           }
           if (!cancelled) setZipEntries(list);
         } else if (detected === 'pdf') {
-          const pdfjsLib = (window as any).pdfjsLib;
-          if (!pdfjsLib) {
-            throw new Error(
-              'PDF preview engine is still initializing. Please try again in a moment.'
-            );
-          }
-          if (pdfjsLib.GlobalWorkerOptions) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc =
-              'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-          }
+          const pdfjsLib = getBundledPdfJs();
           const buf = new Uint8Array(await currentTarget.blob.arrayBuffer()).slice().buffer;
           const doc = await pdfjsLib.getDocument({
             data: buf,
             useSystemFonts: true,
-            cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
-            cMapPacked: true,
-            standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/',
+            isEvalSupported: false,
           }).promise;
           if (cancelled) {
             if (doc && typeof doc.destroy === 'function') void doc.destroy();
@@ -601,7 +592,9 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               </div>
               <div
                 className="text-sm leading-relaxed space-y-3 [&_h1]:text-xl [&_h1]:font-extrabold [&_h2]:text-lg [&_h2]:font-bold [&_h3]:text-base [&_h3]:font-bold [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-zinc-300 [&_td]:p-2 [&_th]:border [&_th]:border-zinc-300 [&_th]:p-2 [&_th]:bg-zinc-100"
-                dangerouslySetInnerHTML={{ __html: wordHtml }}
+                dangerouslySetInnerHTML={{
+                  __html: DOMPurify.sanitize(wordHtml, { USE_PROFILES: { html: true } }),
+                }}
               />
             </div>
           ) : kind === 'text' ? (

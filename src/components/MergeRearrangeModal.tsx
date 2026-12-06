@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   AlertCircle,
   ArrowLeft,
@@ -42,6 +43,9 @@ export const MergeRearrangeModal: React.FC<MergeRearrangeModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const dialogRef = useAccessibleModal(isOpen && Boolean(mergedResult), () => {
+    if (!saving) onCloseKeepCurrent();
+  });
 
   useEffect(() => {
     if (!isOpen || !mergedResult) return;
@@ -146,6 +150,7 @@ export const MergeRearrangeModal: React.FC<MergeRearrangeModalProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[65] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
@@ -296,7 +301,7 @@ export const MergeRearrangeModal: React.FC<MergeRearrangeModalProps> = ({
                         <GripVertical className="w-3 h-3" />
                       </span>
                       {page.deleted && (
-                        <span className="absolute inset-0 bg-rose-950/50 flex items-center justify-center text-[10px] font-bold text-white uppercase tracking-wider">
+                        <span className="absolute inset-0 bg-rose-950/50 flex items-center justify-center text-[11px] font-bold text-white uppercase tracking-wider">
                           Removed
                         </span>
                       )}

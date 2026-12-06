@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   X,
   UploadCloud,
@@ -95,6 +96,7 @@ export const OnboardingTutorial: React.FC<OnboardingTutorialProps> = ({
     h: typeof window !== 'undefined' ? window.innerHeight : 800,
   });
 
+  const dialogRef = useAccessibleModal(isOpen, onClose);
   const currentStep = STUDIO_TOUR_STEPS[stepIdx];
 
   const findVisibleTarget = useCallback((selectors: string[]): HTMLElement | null => {
@@ -239,6 +241,7 @@ export const OnboardingTutorial: React.FC<OnboardingTutorialProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50"
       role="dialog"
       aria-modal="true"
@@ -326,7 +329,7 @@ export const OnboardingTutorial: React.FC<OnboardingTutorialProps> = ({
               <Icon className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-700 dark:text-yellow-400">
+              <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-700 dark:text-yellow-400">
                 {currentStep.subtitle}
               </p>
               <h2

@@ -1,5 +1,12 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import type { IncomingMessage, ServerResponse } from 'http';
+import {
+  applyCorsHeaders,
+  checkContentLength,
+  DEFAULT_MAX_BODY_BYTES,
+  enforceRateLimit,
+  readBoundedJsonBody,
+} from './_security.ts';
 
 export type CoverSuggestionEngine = 'ai' | 'ai-sites';
 
@@ -1008,23 +1015,6 @@ export async function executeCoverSuggestions(
   };
 }
 
-async function readJsonBody(
-  req: IncomingMessage & { body?: any }
-): Promise<CoverSuggestionsStartRequest> {
-  if (req.body && typeof req.body === 'object') {
-    return req.body as CoverSuggestionsStartRequest;
-  }
-  if (typeof req.body === 'string') {
-    return (req.body ? JSON.parse(req.body) : {}) as CoverSuggestionsStartRequest;
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  return (raw ? JSON.parse(raw) : {}) as CoverSuggestionsStartRequest;
-}
-
 type VercelRequestLike = IncomingMessage & {
   method?: string;
   body?: any;
@@ -1050,24 +1040,23 @@ function sendJson(res: VercelResponseLike, statusCode: number, data: Record<stri
 
 export default async function handler(req: VercelRequestLike, res: VercelResponseLike) {
   res.setHeader('Content-Type', 'application/json');
-
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 204;
-    res.end();
-    return;
-  }
+  if (!applyCorsHeaders(req, res, 'POST, OPTIONS')) return;
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed. Use POST /api/cover-suggestions.' });
     return;
   }
 
+  if (!enforceRateLimit(req, res, { bucket: 'cover-suggestions', max: 15, windowMs: 60_000 })) return;
+  if (!checkContentLength(req, res, DEFAULT_MAX_BODY_BYTES)) return;
+
   try {
-    const body = await readJsonBody(req);
+    const body = await readBoundedJsonBody<CoverSuggestionsStartRequest>(req, DEFAULT_MAX_BODY_BYTES);
     const result = await executeCoverSuggestions(body);
     sendJson(res, result.status, result.payload);
   } catch (err: any) {
-    sendJson(res, 400, {
+    const status = err?.statusCode === 413 ? 413 : 400;
+    sendJson(res, status, {
       error: err?.message || 'Unable to generate free AI cover artwork suggestions.',
     });
   }

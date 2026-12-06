@@ -45,9 +45,17 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}', 'pwa-*.png', 'apple-touch-icon.png'],
+          globIgnores: [
+            'assets/aistudio/**',
+            '**/*.mp4',
+            '**/*.webm',
+            '**/*.pdf',
+            '**/ort*.js',
+            '**/pdf.worker*.mjs',
+          ],
           navigateFallbackDenylist: [/^\/google[a-z0-9]+\.html$/i, /^\/api\//, /^\/__\//],
-          maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -69,18 +77,6 @@ export default defineConfig(() => {
                 expiration: {
                   maxEntries: 30,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/cdnjs\.cloudflare\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'cdn-pdfjs-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: { statuses: [0, 200] },
               },

@@ -205,7 +205,7 @@ export const ClipingPapersLogo: React.FC<ClipingPapersLogoProps> = ({
             <span className="text-slate-900 dark:text-white">Cliping</span>
             <span className="text-blue-600 dark:text-yellow-400">Papers</span>
             {tone === 'offline' && (
-              <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[9px] font-mono uppercase tracking-wider text-amber-800 dark:text-yellow-300">
+              <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[11px] font-mono uppercase tracking-wider text-amber-800 dark:text-yellow-300">
                 Offline
               </span>
             )}

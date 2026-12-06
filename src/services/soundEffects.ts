@@ -12,6 +12,12 @@ class TypewriterAudio {
 
   private ensureAudioGraph(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return null;
+    }
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;

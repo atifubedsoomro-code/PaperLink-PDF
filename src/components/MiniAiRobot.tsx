@@ -1623,7 +1623,7 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                     <span>{activePopup.text}</span>
                     {activePopup.actionLabel && (
                       <span
-                        className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold"
+                        className="px-1.5 py-0.5 rounded-md text-[11px] font-extrabold"
                         style={{
                           backgroundColor: 'var(--pl-cta-via, #1d4ed8)',
                           color: 'var(--pl-cta-text, #ffffff)',
@@ -1653,7 +1653,7 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
                           e.stopPropagation();
                           qa.onClick();
                         }}
-                        className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 hover:border-[var(--pl-accent)] text-[10px] font-bold text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
+                        className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 hover:border-[var(--pl-accent)] text-[11px] font-bold text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         {qa.label}
                       </button>

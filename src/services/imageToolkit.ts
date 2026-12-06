@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { getBundledPdfJs } from './pdfjsClient';
 
 export type ImageOutputFormat = 'png' | 'jpg' | 'webp' | 'bmp' | 'ico';
 export type PdfToImageFormat = 'png' | 'jpg' | 'webp';
@@ -393,29 +394,14 @@ export async function convertPdfToImages(
   }
 
   onProgress?.(5, 'Initializing PDF renderer...');
-  if (!window.pdfjsLib) {
-    let waited = 0;
-    while (!window.pdfjsLib && waited < 20) {
-      await new Promise((r) => setTimeout(r, 100));
-      waited++;
-    }
-  }
-  if (!window.pdfjsLib) {
-    throw new Error('PDF.js engine is still loading or unavailable. Please check your connection and try again.');
-  }
-
-  try {
-    if (window.pdfjsLib.GlobalWorkerOptions) {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    }
-  } catch {
-    // ignore worker hint errors
-  }
-
+  const pdfjsLib = getBundledPdfJs();
   const buf = await file.arrayBuffer();
   const safeBuffer = new Uint8Array(buf).slice().buffer;
-  const pdf = await window.pdfjsLib.getDocument({ data: safeBuffer, useSystemFonts: true }).promise;
+  const pdf = await pdfjsLib.getDocument({
+    data: safeBuffer,
+    useSystemFonts: true,
+    isEvalSupported: false,
+  }).promise;
   const totalPagesInPdf: number = pdf.numPages;
 
   const selectedPages = parsePageRange(options.pageRangeExpr, totalPagesInPdf);

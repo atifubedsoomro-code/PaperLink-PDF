@@ -1,3 +1,5 @@
+import { getBundledPdfJs } from './pdfjsClient';
+import { validateUploadedFile, classifyPdfError } from './fileValidation';
 import {
   PDFDocument,
   PDFName,
@@ -124,14 +126,7 @@ export interface PdfSignResult {
 }
 
 function getPdfJs(): any {
-  if (typeof window === 'undefined' || !window.pdfjsLib) {
-    throw new Error('PDF rendering engine is still loading. Please try again in a moment.');
-  }
-  if (window.pdfjsLib.GlobalWorkerOptions) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
-  return window.pdfjsLib;
+  return getBundledPdfJs();
 }
 
 function sanitizeWinAnsi(text: string): string {
@@ -655,15 +650,28 @@ export async function convertTextToPdf(
  * Helper to inspect a PDF before adding to Merge queue
  */
 export async function inspectPdfSource(file: File): Promise<PdfMergeSource> {
+  const check = await validateUploadedFile(file, ['pdf']);
+  if (!check.ok) {
+    throw new Error(check.error || `"${file.name}" is not a valid PDF.`);
+  }
   const buffer = await file.arrayBuffer();
   const safeBuffer = new Uint8Array(buffer).slice().buffer;
-  const pdf = await PDFDocument.load(safeBuffer, { ignoreEncryption: true });
+  let pdf: PDFDocument;
+  try {
+    pdf = await PDFDocument.load(safeBuffer);
+  } catch (err) {
+    throw new Error(classifyPdfError(err, file.name));
+  }
+  const pageCount = pdf.getPageCount();
+  if (pageCount === 0) {
+    throw new Error(`"${file.name}" has 0 pages or is corrupt.`);
+  }
   return {
     id: `merge_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     file,
     name: file.name,
     size: file.size,
-    pageCount: pdf.getPageCount(),
+    pageCount,
     pageRange: '',
     buffer: safeBuffer,
   };
@@ -714,25 +722,153 @@ export async function mergeMultiplePdfs(
   };
 }
 
+export interface PdfCompressionEstimate {
+  estimatedBytes: number;
+  reductionPct: number;
+  alreadyOptimized: boolean;
+  fromTrial?: boolean;
+}
+
 /**
  * Estimate approximate compressed PDF size for live compression slider feedback.
+ * Never returns an output larger than originalBytes or fabricates a reduction
+ * when savings are below 3%.
  */
 export function estimateCompressedPdfSize(
   originalBytes: number,
   qualityPercent: number,
   level: CompressionLevel
-): { estimatedBytes: number; reductionPct: number } {
-  if (originalBytes <= 0) return { estimatedBytes: 0, reductionPct: 0 };
+): PdfCompressionEstimate {
+  if (originalBytes <= 0) {
+    return { estimatedBytes: 0, reductionPct: 0, alreadyOptimized: true };
+  }
+  // Very small PDFs are dominated by PDF header/xref overhead and rarely shrink further
+  if (originalBytes < 2048) {
+    return { estimatedBytes: originalBytes, reductionPct: 0, alreadyOptimized: true };
+  }
   const clampedQ = Math.max(15, Math.min(100, qualityPercent));
   if (clampedQ >= 96 || (level === 'lossless' && clampedQ >= 95)) {
-    const est = Math.round(originalBytes * 0.88);
-    return { estimatedBytes: est, reductionPct: 12 };
+    const est = Math.min(originalBytes, Math.round(originalBytes * 0.94));
+    const rawPct = ((originalBytes - est) / originalBytes) * 100;
+    if (rawPct < 3) {
+      return { estimatedBytes: originalBytes, reductionPct: 0, alreadyOptimized: true };
+    }
+    return { estimatedBytes: est, reductionPct: Math.round(rawPct), alreadyOptimized: false };
   }
-  // Smooth calibrated curve across 15%..95%: ~18% of original at 15% -> ~72% at 95%
-  const ratio = 0.16 + Math.pow((clampedQ - 15) / 80, 1.15) * 0.56;
-  const est = Math.max(4096, Math.min(originalBytes, Math.round(originalBytes * ratio)));
-  const reductionPct = Math.max(5, Math.round(((originalBytes - est) / originalBytes) * 100));
-  return { estimatedBytes: est, reductionPct };
+  // Smooth calibrated curve across 15%..95%: ~18% of original at 15% -> ~76% at 95%
+  const ratio = 0.18 + Math.pow((clampedQ - 15) / 80, 1.15) * 0.58;
+  const est = Math.max(0, Math.min(originalBytes, Math.round(originalBytes * ratio)));
+  const rawPct = ((originalBytes - est) / originalBytes) * 100;
+  if (est >= originalBytes || rawPct < 3) {
+    return { estimatedBytes: originalBytes, reductionPct: 0, alreadyOptimized: true };
+  }
+  return {
+    estimatedBytes: est,
+    reductionPct: Math.round(rawPct),
+    alreadyOptimized: false,
+  };
+}
+
+/**
+ * Run a fast real trial compression on page 1 (or lossless stream re-pack)
+ * and extrapolate to the full document. Strictly capped at file.size.
+ */
+export async function estimateCompressedPdfSizeByTrial(
+  file: File,
+  qualityPercent: number,
+  level: CompressionLevel,
+  signal?: AbortSignal
+): Promise<PdfCompressionEstimate> {
+  const originalSize = file.size;
+  if (originalSize <= 0) {
+    return { estimatedBytes: 0, reductionPct: 0, alreadyOptimized: true, fromTrial: true };
+  }
+
+  const clampedQ = Math.max(15, Math.min(100, qualityPercent));
+  const isLossless = clampedQ >= 96;
+
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer()).slice().buffer;
+    if (signal?.aborted) {
+      return estimateCompressedPdfSize(originalSize, qualityPercent, level);
+    }
+
+    if (isLossless) {
+      // Avoid slow full rewrite for huge files during slider drag
+      if (originalSize > 15 * 1024 * 1024) {
+        return estimateCompressedPdfSize(originalSize, qualityPercent, level);
+      }
+      const src = await PDFDocument.load(cloneArrayBuffer(buf), { ignoreEncryption: true });
+      const out = await PDFDocument.create();
+      const copied = await out.copyPages(
+        src,
+        Array.from({ length: src.getPageCount() }, (_, i) => i)
+      );
+      copied.forEach((p) => out.addPage(p));
+      const saved = await out.save({ useObjectStreams: true, addDefaultPage: false });
+      const capped = Math.min(originalSize, saved.byteLength);
+      const rawPct = ((originalSize - capped) / originalSize) * 100;
+      if (capped >= originalSize || rawPct < 3) {
+        return { estimatedBytes: originalSize, reductionPct: 0, alreadyOptimized: true, fromTrial: true };
+      }
+      return {
+        estimatedBytes: capped,
+        reductionPct: Math.round(rawPct),
+        alreadyOptimized: false,
+        fromTrial: true,
+      };
+    }
+
+    const pdfjsLib = getPdfJs();
+    const pdf = await pdfjsLib.getDocument({
+      data: cloneArrayBuffer(buf),
+      useSystemFonts: true,
+      isEvalSupported: false,
+    }).promise;
+    if (signal?.aborted) return estimateCompressedPdfSize(originalSize, qualityPercent, level);
+
+    const pageCount = Math.max(1, pdf.numPages || 1);
+    const page1 = await pdf.getPage(1);
+    const sliderQ = Math.max(15, Math.min(95, clampedQ));
+    const targetScale = Number((0.75 + ((sliderQ - 15) / 80) * 1.05).toFixed(2));
+    const jpegQuality = Number(Math.max(0.24, Math.min(0.92, sliderQ / 100)).toFixed(2));
+    const vp = page1.getViewport({ scale: targetScale });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(vp.width));
+    canvas.height = Math.max(1, Math.round(vp.height));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return estimateCompressedPdfSize(originalSize, qualityPercent, level);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page1.render({ canvasContext: ctx, viewport: vp }).promise;
+    if (signal?.aborted) return estimateCompressedPdfSize(originalSize, qualityPercent, level);
+
+    const jpgBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', jpegQuality)
+    );
+    if (!jpgBlob) return estimateCompressedPdfSize(originalSize, qualityPercent, level);
+
+    const extrapolated = Math.round((jpgBlob.size + 950) * pageCount + 1800);
+    const capped = Math.min(originalSize, extrapolated);
+    const rawPct = ((originalSize - capped) / originalSize) * 100;
+    if (capped >= originalSize || rawPct < 3) {
+      return {
+        estimatedBytes: originalSize,
+        reductionPct: 0,
+        alreadyOptimized: true,
+        fromTrial: true,
+      };
+    }
+    return {
+      estimatedBytes: capped,
+      reductionPct: Math.round(rawPct),
+      alreadyOptimized: false,
+      fromTrial: true,
+    };
+  } catch {
+    return estimateCompressedPdfSize(originalSize, qualityPercent, level);
+  }
 }
 
 /**
@@ -2619,9 +2755,7 @@ export async function scanCropAndCleanPdf(
   const pdf = await pdfjsLib.getDocument({
     data: cloneArrayBuffer(rawBuffer),
     useSystemFonts: true,
-    cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
-    cMapPacked: true,
-    standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/',
+    isEvalSupported: false,
   }).promise;
 
   const totalPages: number = pdf.numPages;

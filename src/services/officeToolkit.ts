@@ -1,6 +1,7 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
+import { getBundledPdfJs } from './pdfjsClient';
 import { ImageOutputFormat } from './imageToolkit';
 
 export type PptToPdfLayout = 'slide-fit' | 'a4-landscape' | 'a4-portrait';
@@ -89,14 +90,7 @@ export interface PdfToPptResult {
 }
 
 function getPdfJs(): any {
-  if (typeof window === 'undefined' || !window.pdfjsLib) {
-    throw new Error('PDF engine is still initializing. Please try again in a moment.');
-  }
-  if (window.pdfjsLib.GlobalWorkerOptions) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
-  return window.pdfjsLib;
+  return getBundledPdfJs();
 }
 
 function cleanBaseName(fileName: string): string {

@@ -20,6 +20,7 @@ import {
   protectPdfWithPassword,
   unlockPdfWithPassword,
 } from '../services/pdfSecurity';
+import { validateUploadedFile, classifyPdfError } from '../services/fileValidation';
 
 import { PreviewTarget } from './DocumentPreviewModal';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
@@ -115,6 +116,13 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
 
   const handleSelectFile = async (f: File) => {
     onError(null);
+    const check = await validateUploadedFile(f, ['pdf']);
+    if (!check.ok) {
+      setSourceFile(null);
+      setDocMeta(null);
+      onError(check.error || `"${f.name}" is not a valid PDF.`);
+      return;
+    }
     setSourceFile(f);
     setProtectResult(null);
     setUnlockResult(null);
@@ -126,7 +134,8 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
         setMode('unlock');
       }
     } catch (err: any) {
-      onError(err?.message || 'Could not inspect PDF file.');
+      setSourceFile(null);
+      onError(classifyPdfError(err, f.name));
     }
   };
 
@@ -294,7 +303,7 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
             <h2 className="text-sm font-bold text-zinc-900 dark:text-white">
               PDF Password &amp; Encryption
             </h2>
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
               <ShieldCheck className="w-3 h-3 shrink-0" />
               <span>Local</span>
             </span>
@@ -444,7 +453,7 @@ export const PdfProtectTool: React.FC<PdfProtectToolProps> = ({
                         style={{ width: `${strength.score}%` }}
                       />
                     </div>
-                    <span className="text-[10px] font-mono text-zinc-500">{strength.label}</span>
+                    <span className="text-[11px] font-mono text-zinc-500">{strength.label}</span>
                   </div>
                 )}
               </div>
