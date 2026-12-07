@@ -369,7 +369,7 @@ export const CertificateGeneratorTool: React.FC<CertificateGeneratorToolProps> =
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/35 text-amber-800 dark:text-yellow-300 text-[11px] font-bold">
                   <Crown className="w-3 h-3" />
-                  <span>Pro Studio · 20 Templates</span>
+                  <span>20 Templates · Single &amp; Bulk</span>
                 </span>
                 {!isPro && (
                   <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 inline-flex items-center gap-1">

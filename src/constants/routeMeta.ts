@@ -45,31 +45,31 @@ const PDF_TOOL_META: Record<PdfToolTab, RouteMeta> = {
     description: 'Build polished resumes and CVs from 20 structured templates with AI bullet rewriting and ATS scoring.',
   },
   'pdf-certificate': {
-    title: 'Single & Bulk Certificate Generator - PaperLink Pro',
+    title: 'Single & Bulk Certificate Generator - PaperLink',
     description: 'Design awards from 20+ certificate templates and font pairings, and batch-generate PDFs or ZIPs from CSV/Excel.',
   },
   'ai-linkedin': {
-    title: 'AI LinkedIn Profile Analyzer - PaperLink Pro',
+    title: 'AI LinkedIn Profile Analyzer - PaperLink',
     description: 'Score your LinkedIn profile for recruiter visibility and generate ready-to-paste headline, About, and experience edits.',
   },
   'ai-humanizer': {
-    title: 'Document Humanizer & Originality Check - PaperLink Pro',
+    title: 'Document Humanizer & Originality Check - PaperLink',
     description: 'Detect robotic phrasing and originality risk signals, then rewrite documents into natural human tone.',
   },
   'ai-grammar': {
-    title: 'AI Grammar & Style Checker - PaperLink Pro',
+    title: 'AI Grammar & Style Checker - PaperLink',
     description: 'Proofread documents for grammar, spelling, punctuation, clarity, and tone with one-click fixes.',
   },
   'ai-assignments': {
-    title: 'Bulk Assignments Checker (AI-OCR) - PaperLink Pro',
+    title: 'Bulk Assignments Checker (AI-OCR) - PaperLink',
     description: 'Grade batches of scanned or handwritten student assignments with AI-OCR and export a CSV gradebook.',
   },
   'ai-summarize': {
-    title: 'AI Document Summarizer & Cover Copywriter - PaperLink Pro',
+    title: 'AI Document Summarizer & Cover Copywriter - PaperLink',
     description: 'Summarize long documents into executive takeaways, study notes, or polished Cover Studio titles.',
   },
   'ai-translate': {
-    title: 'Multi-Language Document Translator - PaperLink Pro',
+    title: 'Multi-Language Document Translator - PaperLink',
     description: 'Translate full documents naturally into 25+ languages while preserving structure and formatting.',
   },
   'pdf-to-word': {
@@ -247,13 +247,28 @@ export function getRouteMeta(params: {
       );
     case 'pricing':
       return {
-        title: 'Pricing ($2/year Pro Plan) - PaperLink',
-        description: 'Upgrade to PaperLink Pro for $2/year via Paddle. Unlimited PaperLink AI, bulk OCR assignment grading, 20+ certificate templates, and watermark-free QR covers.',
+        title: 'Pricing (Starter, Pro & Advanced) - PaperLink',
+        description: 'Compare PaperLink Starter, Pro, and Advanced plans with localized Paddle pricing and monthly or yearly billing.',
+      };
+    case 'checkout':
+      return {
+        title: 'Checkout - PaperLink',
+        description: 'Complete your PaperLink subscription securely through Paddle Billing.',
+      };
+    case 'welcome':
+      return {
+        title: 'Welcome to PaperLink',
+        description: 'Your PaperLink subscription is confirmed. Start using AI tools, Cover Studio, and bulk certificates.',
       };
     case 'privacy':
       return {
         title: 'Privacy Policy - PaperLink',
         description: 'Learn how PaperLink handles local document processing, authentication, and data privacy.',
+      };
+    case 'extensionpolicy':
+      return {
+        title: 'PaperLink Mini Privacy Policy - PaperLink',
+        description: 'Privacy policy for the PaperLink Mini Chrome extension covering local storage, user-triggered autofill, permissions, and data control.',
       };
     case 'terms':
       return {

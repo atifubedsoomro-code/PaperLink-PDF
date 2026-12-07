@@ -53,8 +53,9 @@ import { PaperLinkLogo } from './PaperLinkLogo';
 import { SearchableToolItem, TopToolSearch } from './TopToolSearch';
 import type { PdfToolTab } from './PdfToolsPanel';
 import type { ImageToolTab } from './ImageToolsPanel';
+import { BILLING_ENABLED } from '../services/subscriptionService';
 
-export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'privacy' | 'terms' | 'refund';
+export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'checkout' | 'welcome' | 'privacy' | 'terms' | 'refund' | 'extensionpolicy';
 
 interface NavbarProps {
   user: User | null;
@@ -81,7 +82,7 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'studio', label: 'Cover Studio' },
   { id: 'tools', label: 'PDF & Office' },
   { id: 'image-tools', label: 'Image & Video Tools' },
-  { id: 'pricing', label: 'Pricing' },
+  ...(BILLING_ENABLED ? [{ id: 'pricing' as const, label: 'Pricing' }] : []),
 ];
 
 interface NavToolCategory<T extends string> {
@@ -100,13 +101,13 @@ const PDF_NAV_CATEGORIES: NavToolCategory<PdfToolTab>[] = [
       { id: 'pdf-edit', label: 'PDF Editor', icon: Edit3 },
       { id: 'pdf-letterhead', label: 'Company Letterhead', icon: Building2 },
       { id: 'pdf-cv', label: 'CV Designer (20 Templates)', icon: Briefcase },
-      { id: 'pdf-certificate', label: 'Certificates (20 · Pro)', icon: Award },
+      { id: 'pdf-certificate', label: BILLING_ENABLED ? 'Certificates (20 · Pro)' : 'Certificates (20)', icon: Award },
       { id: 'pdf-sign', label: 'Sign & Stamp', icon: PenTool },
       { id: 'pdf-add-images', label: 'Add Pictures', icon: ImagePlus },
     ],
   },
   {
-    category: 'AI Pro Power Suite',
+    category: BILLING_ENABLED ? 'AI Pro Power Suite' : 'AI Document Suite',
     items: [
       { id: 'ai-linkedin', label: 'LinkedIn Profile Analyzer', icon: Linkedin },
       { id: 'ai-humanizer', label: 'Humanizer & Plagiarism', icon: FileCheck2 },

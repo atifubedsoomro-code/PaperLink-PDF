@@ -14,11 +14,12 @@ import {
 } from 'lucide-react';
 import { MiniAiRobot } from './MiniAiRobot';
 import { LiquidCrystalCard } from './LiquidCrystal';
+import { BILLING_ENABLED } from '../services/subscriptionService';
 
 interface LegalPagesViewProps {
   page: 'privacy' | 'terms' | 'refund';
   onBack: () => void;
-  onSwitchPage: (page: 'privacy' | 'terms' | 'refund') => void;
+  onSwitchPage: (page: 'privacy' | 'terms' | 'refund' | 'extensionpolicy') => void;
 }
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -45,11 +46,12 @@ export const LegalPagesView: React.FC<LegalPagesViewProps> = ({
         </button>
 
         <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
-          {([
-            { id: 'privacy', label: 'Privacy Policy' },
-            { id: 'terms', label: 'Terms of Service' },
-            { id: 'refund', label: 'Refund Policy' },
-          ] as const).map((tab) => {
+          {[
+            { id: 'privacy' as const, label: 'Privacy Policy' },
+            { id: 'terms' as const, label: 'Terms of Service' },
+            ...(BILLING_ENABLED || isRefund ? [{ id: 'refund' as const, label: 'Refund Policy' }] : []),
+            { id: 'extensionpolicy' as const, label: 'Extension Policy' },
+          ].map((tab) => {
             const active = page === tab.id;
             return (
               <button

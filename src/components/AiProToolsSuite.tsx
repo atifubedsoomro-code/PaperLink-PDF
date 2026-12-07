@@ -450,18 +450,18 @@ export const AiProToolsSuite: React.FC<AiProToolsSuiteProps> = ({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/35 text-amber-800 dark:text-yellow-300 text-[11px] font-bold">
-                  <Crown className="w-3 h-3" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/12 dark:bg-yellow-400/15 border border-blue-500/25 dark:border-yellow-400/35 text-blue-800 dark:text-yellow-300 text-[11px] font-bold">
+                  <Sparkles className="w-3 h-3" />
                   <span>{meta.badge}</span>
                 </span>
                 {isPro ? (
                   <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    Unlocked with Pro
+                    Free &amp; Unlimited
                   </span>
                 ) : (
                   <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 inline-flex items-center gap-1">
                     <Lock className="w-3 h-3" />
-                    <span>Pro ($2/year)</span>
+                    <span>Locked</span>
                   </span>
                 )}
               </div>

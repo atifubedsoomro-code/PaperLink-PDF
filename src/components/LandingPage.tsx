@@ -51,7 +51,7 @@ interface LandingPageProps {
   onNavigate: (view: AppView | 'batch' | 'library') => void;
   onOpenPdfTool: (tool: PdfToolTab) => void;
   onOpenImageTool: (tool: ImageToolTab) => void;
-  onOpenLegal?: (page: 'privacy' | 'terms' | 'refund') => void;
+  onOpenLegal?: (page: 'privacy' | 'terms' | 'refund' | 'extensionpolicy') => void;
   onOpenConsentSettings?: () => void;
   neonGlowMode?: NeonGlowMode;
   user: User | null;
@@ -512,10 +512,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <span className="text-zinc-300 dark:text-zinc-700" aria-hidden="true">·</span>
               <button
                 type="button"
-                onClick={() => onNavigate('pricing')}
-                className="font-semibold text-amber-700 dark:text-yellow-400 hover:underline transition-colors cursor-pointer"
+                onClick={() => (onOpenLegal ? onOpenLegal('extensionpolicy') : onNavigate('extensionpolicy'))}
+                className="hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
               >
-                Pricing ($2/yr)
+                Extension Privacy
               </button>
               <button
                 type="button"
@@ -530,13 +530,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
               >
                 Terms of Service
-              </button>
-              <button
-                type="button"
-                onClick={() => (onOpenLegal ? onOpenLegal('refund') : onNavigate('refund'))}
-                className="hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Refund Policy
               </button>
               {onOpenConsentSettings && (
                 <button

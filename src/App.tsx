@@ -54,8 +54,18 @@ const LegalPagesView = lazy(() =>
 const PricingPage = lazy(() =>
   import('./components/PricingPage').then((m) => ({ default: m.PricingPage }))
 );
+const CheckoutPage = lazy(() =>
+  import('./components/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))
+);
+const WelcomePage = lazy(() =>
+  import('./components/WelcomePage').then((m) => ({ default: m.WelcomePage }))
+);
+const ExtensionPolicyPage = lazy(() =>
+  import('./components/ExtensionPolicyPage').then((m) => ({ default: m.ExtensionPolicyPage }))
+);
 import { ProUpgradeModal } from './components/ProUpgradeModal';
 import {
+  BILLING_ENABLED,
   FREE_COVER_STUDIO_DOC_LIMIT,
   PRO_PRICE_LABEL,
   SubscriptionState,
@@ -425,8 +435,17 @@ function readInitialRoute(): ParsedRoute {
   if (path === '/pricing' || path === '/pro' || path === '/plans') {
     return { ...fallback, view: 'pricing' };
   }
+  if (path === '/checkout') {
+    return { ...fallback, view: 'checkout' };
+  }
+  if (path === '/welcome') {
+    return { ...fallback, view: 'welcome' };
+  }
   if (path === '/privacy' || path === '/privacy-policy') {
     return { ...fallback, view: 'privacy' };
+  }
+  if (path === '/extensionpolicy' || path === '/extension-policy') {
+    return { ...fallback, view: 'extensionpolicy' };
   }
   if (path === '/terms' || path === '/terms-of-service') {
     return { ...fallback, view: 'terms' };
@@ -600,12 +619,12 @@ export default function App() {
 
   // PaperLink Pro Subscription & Upgrade Modal (Paddle Billing v2 — $2/year)
   const [subscription, setSubscription] = useState<SubscriptionState>({
-    tier: 'free',
-    status: 'none',
+    tier: BILLING_ENABLED ? 'free' : 'pro',
+    status: BILLING_ENABLED ? 'none' : 'active',
     priceLabel: PRO_PRICE_LABEL,
     source: 'default',
   });
-  const isPro = subscription.tier === 'pro';
+  const isPro = !BILLING_ENABLED || subscription.tier === 'pro';
   const [proModalState, setProModalState] = useState<{
     open: boolean;
     title?: string;
@@ -613,6 +632,7 @@ export default function App() {
   }>({ open: false });
 
   const openProUpgradeModal = useCallback((title?: string, description?: string) => {
+    if (!BILLING_ENABLED) return;
     setProModalState({ open: true, title, description });
   }, []);
 
@@ -914,8 +934,14 @@ export default function App() {
         targetPath = `/image-tools/${activeImageToolRef.current}`;
       } else if (view === 'pricing') {
         targetPath = '/pricing';
+      } else if (view === 'checkout') {
+        targetPath = '/checkout';
+      } else if (view === 'welcome') {
+        targetPath = '/welcome';
       } else if (view === 'privacy') {
         targetPath = '/privacy';
+      } else if (view === 'extensionpolicy') {
+        targetPath = '/extensionpolicy';
       } else if (view === 'terms') {
         targetPath = '/terms';
       } else if (view === 'refund') {
@@ -928,7 +954,7 @@ export default function App() {
     pushRoutePath(targetPath, { view });
     if (
       typeof window !== 'undefined' &&
-      (view === 'privacy' || view === 'terms' || view === 'refund' || view === 'pricing')
+      (view === 'privacy' || view === 'extensionpolicy' || view === 'terms' || view === 'refund' || view === 'pricing' || view === 'checkout' || view === 'welcome')
     ) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -2539,7 +2565,36 @@ export default function App() {
               onBack={() => navigateView('home')}
               onLogin={() => void handleLogin()}
               onOpenLegal={(page) => navigateView(page)}
+              onCheckoutComplete={() => navigateView('welcome')}
               onRefreshSubscription={refreshSubscription}
+            />
+          ) : activeView === 'checkout' ? (
+            <CheckoutPage
+              user={user}
+              subscription={subscription}
+              theme={themeMode === 'dark' ? 'dark' : 'light'}
+              onBackToPricing={() => navigateView('pricing')}
+              onOpenStudio={() => navigateView('studio')}
+              onOpenTools={() => navigateView('tools')}
+              onLogin={() => void handleLogin()}
+              onOpenLegal={(page) => navigateView(page)}
+              onCheckoutComplete={() => navigateView('welcome')}
+              onRefreshSubscription={refreshSubscription}
+            />
+          ) : activeView === 'welcome' ? (
+            <WelcomePage
+              user={user}
+              subscription={subscription}
+              onOpenStudio={() => navigateView('studio')}
+              onOpenTools={() => navigateView('tools')}
+              onOpenCertificates={() => openPdfTool('pdf-certificate')}
+              onOpenPricing={() => navigateView('pricing')}
+              onRefreshSubscription={refreshSubscription}
+            />
+          ) : activeView === 'extensionpolicy' ? (
+            <ExtensionPolicyPage
+              onBack={() => navigateView('home')}
+              onSwitchLegal={(p) => navigateView(p)}
             />
           ) : activeView === 'privacy' || activeView === 'terms' || activeView === 'refund' ? (
             <LegalPagesView

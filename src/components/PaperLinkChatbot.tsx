@@ -4122,7 +4122,8 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Daily AI Plan Quota Strip */}
+              {/* Daily AI Plan Quota Strip (shown only when billing is enabled) */}
+              {false && (
               <div className="relative px-3 py-1 border-t border-black/[0.06] dark:border-white/[0.08] bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-2 text-[11px] shrink-0">
                 {isPro ? (
                   <span className="font-bold text-emerald-700 dark:text-emerald-400">
@@ -4154,6 +4155,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                   </>
                 )}
               </div>
+              )}
 
               {/* Quick Context Frosted Yellow Chips */}
               <div className="relative px-3 py-1.5 border-t border-black/[0.06] dark:border-white/[0.10] bg-white/20 dark:bg-white/[0.02] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">

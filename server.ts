@@ -19,6 +19,7 @@ import type { AnalyzeDocumentRequest } from './api/analyze-document.ts';
 import { executeAiPro } from './api/ai-pro.ts';
 import type { AiProRequest } from './api/ai-pro.ts';
 import { executePaddleWebhook } from './api/paddle-webhook.ts';
+import { extractVisitorCountry } from './api/geo.ts';
 
 import {
   applyCorsHeaders,
@@ -36,7 +37,12 @@ async function createAppServer() {
 
   // Origin-restricted CORS & security headers on all /api routes
   app.use('/api', (req: Request, res: Response, next) => {
-    const allowedMethods = req.path === '/feedback' ? 'GET, POST, OPTIONS' : 'POST, OPTIONS';
+    const allowedMethods =
+      req.path === '/feedback'
+        ? 'GET, POST, OPTIONS'
+        : req.path === '/geo'
+          ? 'GET, OPTIONS'
+          : 'POST, OPTIONS';
     if (!applyCorsHeaders(req, res, allowedMethods)) return;
     next();
   });
@@ -109,6 +115,14 @@ async function createAppServer() {
     const signature = Array.isArray(sigHeader) ? sigHeader[0] || '' : sigHeader || '';
     const result = await executePaddleWebhook(rawBody, signature);
     res.status(result.status).json(result.payload);
+  });
+
+  app.get('/api/geo', (req: Request, res: Response) => {
+    if (!enforceRateLimit(req, res, { bucket: 'geo', max: 120, windowMs: 60_000 })) return;
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.status(200).json({
+      countryCode: extractVisitorCountry(req.headers),
+    });
   });
 
   app.get('/api/feedback', async (req: Request, res: Response) => {

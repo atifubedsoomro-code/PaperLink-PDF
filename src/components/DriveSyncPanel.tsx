@@ -383,10 +383,6 @@ export const DriveSyncPanel: React.FC<DriveSyncPanelProps> = ({
                 <span className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
                   <span>Smart Drive Auto-Name &amp; Tags</span>
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-700 dark:text-yellow-300 text-[10px] font-extrabold">
-                    <Crown className="w-2.5 h-2.5" />
-                    PRO
-                  </span>
                 </span>
                 <button
                   type="button"

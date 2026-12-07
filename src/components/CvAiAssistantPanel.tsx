@@ -210,8 +210,8 @@ export const CvAiAssistantPanel: React.FC<CvAiAssistantPanelProps> = ({
             </p>
             <p className="text-[11px] text-slate-600 dark:text-slate-300">
               {isPro
-                ? 'Pro unlocked — rewrite bullets into STAR achievements and score your CV against any job description.'
-                : 'PaperLink Pro feature ($2/year). Click any tool to preview upgrade.'}
+                ? 'Rewrite summary & bullets into STAR achievements and score your CV against any job description.'
+                : 'Click any tool to get started.'}
             </p>
           </div>
         </div>
