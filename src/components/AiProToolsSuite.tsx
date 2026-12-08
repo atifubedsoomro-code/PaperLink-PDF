@@ -203,7 +203,7 @@ export const AiProToolsSuite: React.FC<AiProToolsSuiteProps> = ({
     a.href = url;
     a.download = filename;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
   const handleSingleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

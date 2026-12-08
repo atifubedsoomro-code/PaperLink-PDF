@@ -82,7 +82,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 
       triggerCelebration();
       setExportMessage('Downloaded successfully.');
@@ -123,7 +123,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 
       triggerCelebration();
       setIsExporting(false);

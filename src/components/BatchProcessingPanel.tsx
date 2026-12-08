@@ -247,7 +247,7 @@ export const BatchProcessingPanel: React.FC<BatchProcessingPanelProps> = ({
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       updateItemStage(100, 'PDF generated & downloaded');
     } catch (err: any) {
       console.error('Download error:', err);

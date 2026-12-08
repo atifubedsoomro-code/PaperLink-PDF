@@ -62,7 +62,7 @@ function triggerDownload(blob: Blob, fileName: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 const DEFAULT_RECT: PdfCropRect = { left: 0.02, top: 0.02, right: 0.98, bottom: 0.98 };

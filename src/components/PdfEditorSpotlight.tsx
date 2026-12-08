@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   X,
@@ -191,7 +192,22 @@ export const PdfEditorSpotlight: React.FC<PdfEditorSpotlightProps> = ({
     };
   }, [isOpen, measureTarget]);
 
-  if (!isOpen || !currentStep) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setStepIdx((i) => Math.min(EDITOR_TOUR_STEPS.length - 1, i + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setStepIdx((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+
+  if (!isOpen || !currentStep || typeof document === 'undefined') return null;
 
   const Icon = currentStep.icon;
   const isLast = stepIdx === EDITOR_TOUR_STEPS.length - 1;
@@ -216,7 +232,7 @@ export const PdfEditorSpotlight: React.FC<PdfEditorSpotlightProps> = ({
     }
   }
 
-  return (
+  return createPortal(
     <div
       ref={dialogRef}
       className="fixed inset-0 z-[140]"
@@ -391,6 +407,7 @@ export const PdfEditorSpotlight: React.FC<PdfEditorSpotlightProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

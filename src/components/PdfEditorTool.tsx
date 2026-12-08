@@ -1,12 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { validateUploadedFile, classifyPdfError } from '../services/fileValidation';
-import { ToolEmptyHint } from './ToolEmptyHint';
 import {
   Type,
   Image as ImageIcon,
   Highlighter,
   Square,
-  Stamp,
   PenTool,
   Trash2,
   Copy,
@@ -29,7 +27,6 @@ import {
   Eye,
   ShieldCheck,
   History,
-  PanelLeft,
   MousePointer2,
   ZoomIn,
   ZoomOut,
@@ -39,11 +36,8 @@ import {
   GalleryHorizontalEnd,
   HelpCircle,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import { PreviewTarget } from './DocumentPreviewModal';
-import { MiniAiRobot } from './MiniAiRobot';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
-import { LiquidCrystalButton, LiquidCrystalCard } from './LiquidCrystal';
 import {
   PdfEditElement,
   PdfEditorFont,
@@ -105,7 +99,7 @@ function triggerDownload(blob: Blob, fileName: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 const STAMP_PRESETS = [
@@ -2397,8 +2391,18 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
 
       {/* Freehand Ink Drawing Modal */}
       {showDrawModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          onClick={() => {
+            isDrawingInkRef.current = false;
+            setShowDrawModal(false);
+            setHasDrawnInk(false);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
+          >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
                 Draw Freehand Annotation / Signature
@@ -2408,9 +2412,12 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                   <button
                     key={c}
                     type="button"
+                    data-compact-control="true"
+                    data-color-swatch="true"
+                    aria-label={`Ink color ${c}`}
                     onClick={() => setDrawColor(c)}
-                    className={`w-4 h-4 rounded-full cursor-pointer ${
-                      drawColor === c ? 'ring-2 ring-yellow-400' : 'border border-zinc-400'
+                    className={`w-5 h-5 rounded-full cursor-pointer shrink-0 ${
+                      drawColor === c ? 'ring-2 ring-blue-500 ring-offset-1' : 'border border-zinc-400'
                     }`}
                     style={{ backgroundColor: c }}
                   />
@@ -2427,6 +2434,11 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                 if (!canvas) return;
                 const ctx = canvas.getContext('2d');
                 if (!ctx) return;
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore unsupported pointer capture
+                }
                 const rect = canvas.getBoundingClientRect();
                 ctx.strokeStyle = drawColor;
                 ctx.lineWidth = 3;
@@ -2451,7 +2463,17 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                 ctx?.stroke();
                 setHasDrawnInk(true);
               }}
-              onPointerUp={() => {
+              onPointerUp={(e) => {
+                isDrawingInkRef.current = false;
+                try {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                } catch {
+                  // ignore
+                }
+              }}
+              onPointerCancel={() => {
                 isDrawingInkRef.current = false;
               }}
               onPointerLeave={() => {

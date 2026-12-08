@@ -57,11 +57,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { MergeRearrangeModal } from './MergeRearrangeModal';
-import { motion } from 'motion/react';
 import { PreviewTarget } from './DocumentPreviewModal';
-import { LiquidCrystalButton, LiquidCrystalCard } from './LiquidCrystal';
 import { RobotProgressBar } from './RobotProgressBar';
-import { MiniAiRobot } from './MiniAiRobot';
 import { ReadyDownloadPayload } from './RobotDownloadPopup';
 import { FieldPreviewButton } from './FieldPreviewButton';
 import { ToolEmptyHint } from './ToolEmptyHint';
@@ -207,7 +204,7 @@ function triggerBlobDownload(blob: Blob, fileName: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 const PDF_TOOL_TABS: { id: PdfToolTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -1791,14 +1788,18 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               <div
                 onClick={() => p2wInputRef.current?.click()}
                 onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
+                onDrop={async (e) => {
                   e.preventDefault();
                   const f = e.dataTransfer.files?.[0];
-                  if (f) {
-                    setP2wFile(f);
-                    setP2wResult(null);
-                    resetFeedback();
+                  if (!f) return;
+                  resetFeedback();
+                  const check = await validateUploadedFile(f, ['pdf']);
+                  if (!check.ok) {
+                    setErrorMsg(check.error || `"${f.name}" is not a valid PDF.`);
+                    return;
                   }
+                  setP2wFile(f);
+                  setP2wResult(null);
                 }}
                 className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-blue-500 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl py-9 px-5 text-center cursor-pointer transition-colors space-y-2.5"
               >
@@ -2010,14 +2011,18 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               <div
                 onClick={() => w2pInputRef.current?.click()}
                 onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
+                onDrop={async (e) => {
                   e.preventDefault();
                   const f = e.dataTransfer.files?.[0];
-                  if (f) {
-                    setW2pFile(f);
-                    setW2pResult(null);
-                    resetFeedback();
+                  if (!f) return;
+                  resetFeedback();
+                  const check = await validateUploadedFile(f, ['docx']);
+                  if (!check.ok) {
+                    setErrorMsg(check.error || `"${f.name}" is not a valid Word (.docx) file.`);
+                    return;
                   }
+                  setW2pFile(f);
+                  setW2pResult(null);
                 }}
                 className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-blue-500 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl py-9 px-5 text-center cursor-pointer transition-colors space-y-2.5"
               >

@@ -186,7 +186,7 @@ function triggerDownload(blob: Blob, fileName: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 function isImageFile(file: File): boolean {
@@ -1191,12 +1191,36 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
     sendFileToImageTool(nextFile, target);
   };
 
-  // Cleanup object URLs on unmount
+  // Track latest object URLs in a ref so unmount cleanup never uses stale initial nulls
+  const objectUrlsRef = useRef<{
+    bgOrigUrl: string | null;
+    enhPreviewUrl: string | null;
+    cropOrigUrl: string | null;
+    filterPreviewUrl: string | null;
+    bulkUrls: string[];
+  }>({
+    bgOrigUrl: null,
+    enhPreviewUrl: null,
+    cropOrigUrl: null,
+    filterPreviewUrl: null,
+    bulkUrls: [],
+  });
+  objectUrlsRef.current = {
+    bgOrigUrl,
+    enhPreviewUrl,
+    cropOrigUrl,
+    filterPreviewUrl,
+    bulkUrls: bulkItems.map((it) => it.previewUrl),
+  };
+
   useEffect(() => {
     return () => {
-      if (bgOrigUrl) URL.revokeObjectURL(bgOrigUrl);
-      if (cropOrigUrl) URL.revokeObjectURL(cropOrigUrl);
-      if (filterPreviewUrl) URL.revokeObjectURL(filterPreviewUrl);
+      const cur = objectUrlsRef.current;
+      if (cur.bgOrigUrl) URL.revokeObjectURL(cur.bgOrigUrl);
+      if (cur.enhPreviewUrl) URL.revokeObjectURL(cur.enhPreviewUrl);
+      if (cur.cropOrigUrl) URL.revokeObjectURL(cur.cropOrigUrl);
+      if (cur.filterPreviewUrl) URL.revokeObjectURL(cur.filterPreviewUrl);
+      cur.bulkUrls.forEach((u) => URL.revokeObjectURL(u));
     };
   }, []);
 
