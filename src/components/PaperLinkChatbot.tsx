@@ -104,6 +104,7 @@ import {
   convertPptToPdf,
 } from '../services/officeToolkit';
 import { solveDocumentWithAI, SolverInkStyle } from '../services/pdfSolverService';
+import { executeNewStudioTool } from '../services/chatbotToolRunner';
 import {
   FREE_DAILY_AI_CHAT_LIMIT,
   getDailyAiChatUsage,
@@ -1130,6 +1131,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
       'xls',
       'text',
       'image',
+      'video',
     ]);
     if (errors.length > 0) {
       setMessages((prev) => [
@@ -2840,7 +2842,38 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
         };
       }
 
-      default:
+      default: {
+        const delegated = await executeNewStudioTool(
+          fc.name,
+          args,
+          files,
+          (st) => setExecStatus(`${prefix}${st}`)
+        );
+        if (delegated) {
+          const mappedArtifacts: ChatArtifact[] = delegated.artifacts.map((a) => ({
+            id: a.id,
+            fileName: a.fileName,
+            summary: a.summary,
+            blob: a.blob,
+            kind:
+              a.kind === 'pdf' || a.kind === 'word' || a.kind === 'image' || a.kind === 'zip'
+                ? a.kind
+                : 'zip',
+            fileObj: a.fileObj,
+          }));
+          const normKind = (k: string): PipelineMediaKind =>
+            k === 'pdf' || k === 'image' || k === 'word' || k === 'ppt' || k === 'excel' || k === 'text'
+              ? k
+              : 'none';
+          return {
+            summaryText: delegated.summaryText,
+            artifacts: mappedArtifacts,
+            badge: delegated.badge,
+            producedFiles: delegated.producedFiles,
+            consumedKind: normKind(delegated.consumedKind),
+            producedKind: normKind(delegated.producedKind),
+          };
+        }
         return {
           summaryText: `Recognized action \`${fc.name}\`.`,
           artifacts: [],
@@ -2849,6 +2882,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
           consumedKind: 'none',
           producedKind: 'none',
         };
+      }
     }
   };
 
@@ -3294,7 +3328,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
         ref={fileInputRef}
         type="file"
         multiple
-        accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.csv,.tsv,.ods,.txt,.md,.rtf,image/*"
+        accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.csv,.tsv,.ods,.txt,.md,.rtf,image/*,video/*"
         className="hidden"
         onChange={(e) => {
           if (e.target.files) {

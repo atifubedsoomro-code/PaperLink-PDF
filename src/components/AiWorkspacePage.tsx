@@ -45,6 +45,15 @@ import {
   fitChatPayloadToBudget,
   isFallbackModel,
 } from '../services/aiReliability';
+import {
+  ChatArtifactKind,
+  ChatToolCallInput,
+  ChatToolStep,
+  executePaperLinkToolPipeline,
+} from '../services/chatbotToolRunner';
+import type { AppView } from './Navbar';
+import type { PdfToolTab } from './PdfToolsPanel';
+import type { ImageToolTab } from './ImageToolsPanel';
 
 interface AiWorkspacePageProps {
   user: User | null;
@@ -52,6 +61,11 @@ interface AiWorkspacePageProps {
   defaultSpeedMode?: 'balanced' | 'fast';
   onSpeedModeChange?: (mode: 'balanced' | 'fast') => void;
   onCloseAi: () => void;
+  onNavigateView?: (view: AppView | 'batch' | 'library') => void;
+  onOpenPdfTool?: (tool: PdfToolTab) => void;
+  onOpenImageTool?: (tool: ImageToolTab) => void;
+  onOpenDocInCoverStudio?: (file: File) => void;
+  onUseImageAsCoverLogo?: (dataUrl: string) => void;
 }
 
 interface SourceLink {
@@ -67,6 +81,16 @@ interface ExtractedBlock {
   isHtmlPreviewable: boolean;
 }
 
+interface WorkspaceGeneratedFileMeta {
+  id: string;
+  fileName: string;
+  summary: string;
+  kind: ChatArtifactKind;
+  extension: string;
+  sizeBytes: number;
+  palette?: string[];
+}
+
 interface WorkspaceMessage {
   id: string;
   role: 'user' | 'model';
@@ -79,6 +103,8 @@ interface WorkspaceMessage {
   isError?: boolean;
   retryPrompt?: string;
   payloadNotice?: string;
+  toolSteps?: ChatToolStep[];
+  generatedFiles?: WorkspaceGeneratedFileMeta[];
 }
 
 interface WorkspaceAttachedFile {
@@ -88,10 +114,11 @@ interface WorkspaceAttachedFile {
   sizeBytes: number;
   extension: string;
   mimeType: string;
-  kind: 'document' | 'image';
+  kind: 'document' | 'image' | 'video';
   excerpt?: string;
   inlineBase64?: string;
   uploadedAt: number;
+  isGeneratedOutput?: boolean;
 }
 
 type RightPanelItem =
@@ -396,6 +423,11 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
   defaultSpeedMode = 'balanced',
   onSpeedModeChange,
   onCloseAi,
+  onNavigateView,
+  onOpenPdfTool,
+  onOpenImageTool,
+  onOpenDocInCoverStudio,
+  onUseImageAsCoverLogo,
 }) => {
   // Default to dark warm-charcoal matching the reference screenshot, with instant toggle
   const [workspaceDark, setWorkspaceDark] = useState<boolean>(true);
@@ -425,6 +457,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
   const [fileError, setFileError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [execStatus, setExecStatus] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Voice dictation
@@ -461,6 +494,8 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const sessionFileUrlsRef = useRef<Map<string, string>>(new Map());
+  const sessionFileObjectsRef = useRef<Map<string, File>>(new Map());
+  const convOutputsRef = useRef<Map<string, File[]>>(new Map());
 
   // Track mobile breakpoint so only one composer is mounted at a time
   useEffect(() => {
@@ -696,14 +731,19 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
       'pdf',
       'docx',
       'doc',
+      'pptx',
+      'ppt',
+      'xlsx',
+      'xls',
       'text',
       'image',
+      'video',
     ]);
     if (errors.length > 0) {
       setFileError(errors.join(' '));
     }
     if (valid.length > 0) {
-      setAttachedFiles((prev) => [...prev, ...valid].slice(0, 6));
+      setAttachedFiles((prev) => [...prev, ...valid].slice(0, 10));
     }
   };
 
@@ -970,8 +1010,11 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
         const extension = file.name.split('.').pop()?.toLowerCase() || '';
         const mimeType = file.type || 'application/octet-stream';
 
-        // Keep an in-session object URL so PDFs & images preview live in the right-side Files panel
-        if (typeof URL !== 'undefined' && (mimeType.startsWith('image/') || extension === 'pdf')) {
+        // Keep raw File object in memory so tools can process it now AND in follow-up turns
+        sessionFileObjectsRef.current.set(fileId, file);
+
+        // Keep an in-session object URL so PDFs, images & videos preview/download live
+        if (typeof URL !== 'undefined') {
           try {
             sessionFileUrlsRef.current.set(fileId, URL.createObjectURL(file));
           } catch {
@@ -979,7 +1022,22 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           }
         }
 
-        if (mimeType.startsWith('image/')) {
+        const isVideo =
+          mimeType.startsWith('video/') ||
+          ['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi'].includes(extension);
+
+        if (isVideo) {
+          newlySavedFiles.push({
+            id: fileId,
+            name: file.name,
+            info: `Video · ${formatBytes(file.size)}`,
+            sizeBytes: file.size,
+            extension,
+            mimeType,
+            kind: 'video',
+            uploadedAt: Date.now(),
+          });
+        } else if (mimeType.startsWith('image/')) {
           try {
             const img = await fileToDownscaledBase64(file, 1400, 0.8);
             newlySavedFiles.push({
@@ -1082,6 +1140,8 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
         .slice(-14)
         .map((m) => ({ role: m.role, text: m.text }));
 
+      const priorOutputs = convOutputsRef.current.get(targetConvId) || [];
+
       const fitted = fitChatPayloadToBudget({
         history: historyPayload,
         message: effectivePrompt,
@@ -1091,7 +1151,11 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           extension: f.extension,
           mimeType: f.mimeType,
         })),
-        previousOutputsSummary: [],
+        previousOutputsSummary: priorOutputs.map((f) => ({
+          name: f.name,
+          sizeBytes: f.size,
+          extension: f.name.split('.').pop()?.toLowerCase() || '',
+        })),
         documentExcerpts,
         inlineImages,
         activeView: 'ai',
@@ -1108,6 +1172,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
         ? `Trimmed to fit upload budget: ${fitted.trimReasons.join('; ')}`
         : undefined;
 
+      setExecStatus('Thinking & planning actions…');
       const resp = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1120,10 +1185,102 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
         throw new Error(data?.error || `Server responded with status ${resp.status}.`);
       }
 
-      const replyText =
-        typeof data?.reply === 'string' && data.reply.trim()
-          ? data.reply.trim()
-          : 'I could not generate a response for that request. Please try rephrasing or retrying.';
+      const serverToolSteps: ChatToolStep[] = Array.isArray(data?.serverToolSteps)
+        ? data.serverToolSteps
+        : [];
+      const clientCalls: ChatToolCallInput[] = Array.isArray(data?.functionCalls)
+        ? data.functionCalls.filter((fc: any) => fc && typeof fc.name === 'string')
+        : [];
+
+      let allToolSteps: ChatToolStep[] = [...serverToolSteps];
+      const generatedFilesMeta: WorkspaceGeneratedFileMeta[] = [];
+      const generatedSavedFiles: WorkspaceAttachedFile[] = [];
+      let pipelineNotes: string[] = [];
+
+      if (clientCalls.length > 0) {
+        // Gather live File objects: freshly attached > all saved files in conversation > previous outputs
+        const savedLiveFiles: File[] = [];
+        for (const sf of allSavedFiles) {
+          const obj = sessionFileObjectsRef.current.get(sf.id);
+          if (obj) savedLiveFiles.push(obj);
+        }
+        const initialPool =
+          filesToSend.length > 0
+            ? filesToSend
+            : priorOutputs.length > 0 && savedLiveFiles.length === 0
+              ? priorOutputs
+              : savedLiveFiles.length > 0
+                ? savedLiveFiles
+                : priorOutputs;
+
+        const pipeRes = await executePaperLinkToolPipeline(
+          clientCalls,
+          initialPool,
+          {
+            onNavigateView,
+            onOpenPdfTool,
+            onOpenImageTool,
+            onOpenDocInCoverStudio,
+            onUseImageAsCoverLogo,
+          },
+          (st) => setExecStatus(st)
+        );
+
+        allToolSteps = [...allToolSteps, ...pipeRes.steps];
+        pipelineNotes = pipeRes.summaryLines;
+
+        if (pipeRes.producedFiles.length > 0) {
+          convOutputsRef.current.set(targetConvId, pipeRes.producedFiles);
+        }
+
+        for (const art of pipeRes.finalArtifacts) {
+          sessionFileObjectsRef.current.set(art.id, art.fileObj);
+          if (typeof URL !== 'undefined') {
+            try {
+              sessionFileUrlsRef.current.set(art.id, URL.createObjectURL(art.blob));
+            } catch {
+              // ignore
+            }
+          }
+          generatedFilesMeta.push({
+            id: art.id,
+            fileName: art.fileName,
+            summary: art.summary,
+            kind: art.kind,
+            extension: art.extension,
+            sizeBytes: art.blob.size,
+            ...(art.palette ? { palette: art.palette } : {}),
+          });
+          generatedSavedFiles.push({
+            id: art.id,
+            name: art.fileName,
+            info: art.summary,
+            sizeBytes: art.blob.size,
+            extension: art.extension,
+            mimeType: art.mimeType,
+            kind:
+              art.kind === 'image'
+                ? 'image'
+                : art.kind === 'video'
+                  ? 'video'
+                  : 'document',
+            uploadedAt: Date.now(),
+            isGeneratedOutput: true,
+          });
+        }
+      }
+
+      let replyText = typeof data?.reply === 'string' ? data.reply.trim() : '';
+      if (pipelineNotes.length > 0) {
+        const notesBlock = pipelineNotes.join('\n\n');
+        replyText = replyText ? `${replyText}\n\n${notesBlock}` : notesBlock;
+      }
+      if (!replyText) {
+        replyText =
+          allToolSteps.length > 0
+            ? 'All requested PaperLink actions are complete.'
+            : 'I could not generate a response for that request. Please try rephrasing or retrying.';
+      }
 
       const modelUsed = typeof data?.modelUsed === 'string' ? data.modelUsed : undefined;
       const fallback = isFallbackModel(modelUsed) || Boolean(data?.isFallback);
@@ -1139,25 +1296,48 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
         isFallback: fallback,
         retryPrompt: fallback ? effectivePrompt : undefined,
         payloadNotice: payloadNotice || undefined,
+        ...(allToolSteps.length > 0 ? { toolSteps: allToolSteps } : {}),
+        ...(generatedFilesMeta.length > 0 ? { generatedFiles: generatedFilesMeta } : {}),
       };
 
       setConversations((prev) =>
         prev.map((c) =>
           c.id === targetConvId
-            ? { ...c, updatedAt: Date.now(), messages: [...c.messages, modelMsg] }
+            ? {
+                ...c,
+                updatedAt: Date.now(),
+                messages: [...c.messages, modelMsg],
+                savedFiles:
+                  generatedSavedFiles.length > 0
+                    ? [...(c.savedFiles || []), ...generatedSavedFiles]
+                    : c.savedFiles,
+              }
             : c
         )
       );
 
-      // Right-side panel ONLY opens automatically for generated file/code/HTML artifacts — never duplicate plain center text
-      const blocks = extractCodeBlocks(replyText, modelMsg.id);
-      if (blocks.length > 0) {
-        const htmlBlock = blocks.find((b) => b.isHtmlPreviewable);
-        const target = htmlBlock || blocks[0];
-        setSelectedPanelItemId(target.id);
-        setOutputViewMode(target.isHtmlPreviewable ? 'preview' : 'source');
-        if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      // Right-side panel auto-opens for generated output files OR generated code/HTML artifacts
+      if (generatedSavedFiles.length > 0) {
+        const latestGen = generatedSavedFiles[generatedSavedFiles.length - 1];
+        const previewable =
+          latestGen.kind === 'image' ||
+          latestGen.kind === 'video' ||
+          latestGen.extension === 'pdf';
+        setSelectedPanelItemId(latestGen.id);
+        setOutputViewMode(previewable ? 'preview' : 'source');
+        if (typeof window !== 'undefined' && window.innerWidth >= 1024 && previewable) {
           setOutputPanelOpen(true);
+        }
+      } else {
+        const blocks = extractCodeBlocks(replyText, modelMsg.id);
+        if (blocks.length > 0) {
+          const htmlBlock = blocks.find((b) => b.isHtmlPreviewable);
+          const target = htmlBlock || blocks[0];
+          setSelectedPanelItemId(target.id);
+          setOutputViewMode(target.isHtmlPreviewable ? 'preview' : 'source');
+          if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+            setOutputPanelOpen(true);
+          }
         }
       }
     } catch (err: any) {
@@ -1184,6 +1364,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
       }
+      setExecStatus('');
       setIsBusy(false);
     }
   };
@@ -1742,7 +1923,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
         ref={fileInputRef}
         type="file"
         multiple
-        accept=".pdf,.docx,.doc,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"
+        accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.csv,.txt,.md,.rtf,.png,.jpg,.jpeg,.webp,.bmp,.gif,.mp4,.webm,.mov,.m4v"
         className="hidden"
         onChange={(e) => {
           if (e.target.files?.length) {
@@ -1758,7 +1939,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           <div className="rounded-2xl border-2 border-dashed border-sky-400 bg-[#101521]/95 px-8 py-6 text-center text-[#EEF2F7] shadow-[0_0_40px_-8px_rgba(56,189,248,0.45)]">
             <Paperclip className="mx-auto mb-2 h-7 w-7 text-yellow-400" />
             <p className="text-sm font-semibold">Drop files to attach to PaperLink AI</p>
-            <p className="mt-1 text-xs text-[#8F9BB3]">PDF, Word, Text, Markdown, CSV, or Images</p>
+            <p className="mt-1 text-xs text-[#8F9BB3]">PDF, Word, PowerPoint, Excel, Text, Images, or Videos</p>
           </div>
         </div>
       )}
@@ -1882,15 +2063,16 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
               </button>
             )}
 
-            {/* Required Red "Close AI" Button */}
+            {/* Compact Red Close AI ("X") Button */}
             <button
               type="button"
               data-compact-control="true"
               onClick={onCloseAi}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 px-3 sm:px-3.5 text-xs font-bold text-white shadow-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400"
+              aria-label="Close AI"
+              title="Close AI"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-sm transition-colors cursor-pointer"
             >
-              <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-              <span>Close AI</span>
+              <X className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -2181,6 +2363,35 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                                 <p className={`text-[11px] ${mutedText}`}>{msg.payloadNotice}</p>
                               )}
 
+                              {msg.toolSteps && msg.toolSteps.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pb-0.5">
+                                  {msg.toolSteps.map((st, sIdx) => (
+                                    <span
+                                      key={`${st.name}_${sIdx}`}
+                                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-medium ${
+                                        st.status === 'done'
+                                          ? workspaceDark
+                                            ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200'
+                                            : 'border-emerald-600/30 bg-emerald-50 text-emerald-800'
+                                          : workspaceDark
+                                            ? 'border-rose-400/30 bg-rose-500/12 text-rose-200'
+                                            : 'border-rose-600/30 bg-rose-50 text-rose-800'
+                                      }`}
+                                    >
+                                      {st.status === 'done' ? (
+                                        <Check className="w-3 h-3 shrink-0" />
+                                      ) : (
+                                        <X className="w-3 h-3 shrink-0" />
+                                      )}
+                                      <span>{st.label}</span>
+                                      {st.detail && (
+                                        <span className="opacity-75">· {st.detail}</span>
+                                      )}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
                               <div
                                 className={`text-[15px] leading-[1.7] break-words ${
                                   msg.isError
@@ -2194,6 +2405,99 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                               >
                                 <ChatMarkdown content={msg.text} dark={workspaceDark} />
                               </div>
+
+                              {/* Generated Downloadable Tool Output Files */}
+                              {msg.generatedFiles && msg.generatedFiles.length > 0 && (
+                                <div className="flex flex-col gap-2 pt-1">
+                                  {msg.generatedFiles.map((gf) => {
+                                    const liveUrl = sessionFileUrlsRef.current.get(gf.id);
+                                    const canPrev =
+                                      Boolean(liveUrl) &&
+                                      (gf.kind === 'image' ||
+                                        gf.kind === 'video' ||
+                                        gf.extension === 'pdf');
+                                    return (
+                                      <div
+                                        key={gf.id}
+                                        className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 ${
+                                          workspaceDark
+                                            ? 'border-sky-400/25 bg-[#121A2B] text-slate-100'
+                                            : 'border-blue-600/20 bg-white text-slate-900 shadow-xs'
+                                        }`}
+                                      >
+                                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                          <span
+                                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-[10px] font-bold uppercase ${
+                                              workspaceDark
+                                                ? 'border-yellow-400/30 bg-yellow-400/12 text-yellow-300'
+                                                : 'border-blue-600/20 bg-blue-50 text-blue-700'
+                                            }`}
+                                          >
+                                            {gf.extension || gf.kind}
+                                          </span>
+                                          <div className="min-w-0">
+                                            <div className="truncate text-xs font-semibold">
+                                              {gf.fileName}
+                                            </div>
+                                            <div className={`truncate text-[11px] ${mutedText}`}>
+                                              {gf.summary}
+                                            </div>
+                                            {gf.palette && gf.palette.length > 0 && (
+                                              <div className="mt-1 flex flex-wrap items-center gap-1">
+                                                {gf.palette.map((hex) => (
+                                                  <span
+                                                    key={hex}
+                                                    title={hex}
+                                                    className="inline-flex items-center gap-1 rounded border border-white/15 px-1.5 py-0.5 text-[10px] font-mono"
+                                                  >
+                                                    <span
+                                                      className="h-2.5 w-2.5 rounded-sm"
+                                                      style={{ backgroundColor: hex }}
+                                                    />
+                                                    {hex}
+                                                  </span>
+                                                ))}
+                                              </div>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          {canPrev && (
+                                            <button
+                                              type="button"
+                                              data-compact-control="true"
+                                              onClick={() => openPanelItem(gf.id, true)}
+                                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition-colors ${borderSubtle} ${hoverItem}`}
+                                            >
+                                              <Eye className="w-3.5 h-3.5" />
+                                              Preview
+                                            </button>
+                                          )}
+                                          {liveUrl ? (
+                                            <a
+                                              href={liveUrl}
+                                              download={gf.fileName}
+                                              data-compact-control="true"
+                                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                                                workspaceDark
+                                                  ? 'bg-sky-500 text-slate-950 hover:bg-sky-400'
+                                                  : 'bg-blue-600 text-white hover:bg-blue-700'
+                                              }`}
+                                            >
+                                              <Download className="w-3.5 h-3.5" />
+                                              Download
+                                            </a>
+                                          ) : (
+                                            <span className={`text-[10px] ${mutedText}`}>
+                                              Session expired
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
 
                               {/* Generated File / Artifact quick-open cards (opens right-side Files panel) */}
                               {blocks.length > 0 && (
@@ -2299,7 +2603,9 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                     {isBusy && (
                       <div className="flex items-center gap-2.5 py-2 text-sm">
                         <ClipingPapersLogo size="xs" showWordmark={false} />
-                        <span className={mutedText}>PaperLink AI is thinking…</span>
+                        <span className={mutedText}>
+                          {execStatus || 'PaperLink AI is thinking…'}
+                        </span>
                       </div>
                     )}
 
@@ -2343,8 +2649,9 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
               ? sessionFileUrlsRef.current.get(activePanelItem.id)
               : undefined;
             const isLiveImage = !isArtifact && activePanelItem.file.kind === 'image' && Boolean(liveFileUrl);
+            const isLiveVideo = !isArtifact && activePanelItem.file.kind === 'video' && Boolean(liveFileUrl);
             const isLivePdf = !isArtifact && activePanelItem.file.extension === 'pdf' && Boolean(liveFileUrl);
-            const canPreview = isArtifact ? activePanelItem.isHtmlPreviewable : isLiveImage || isLivePdf;
+            const canPreview = isArtifact ? activePanelItem.isHtmlPreviewable : isLiveImage || isLiveVideo || isLivePdf;
             const copyText = isArtifact
               ? activePanelItem.code
               : activePanelItem.file.excerpt || '';
@@ -2578,6 +2885,15 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                         src={liveFileUrl}
                         alt={activePanelItem.file.name}
                         className="max-h-full max-w-full rounded-lg object-contain shadow-lg"
+                      />
+                    </div>
+                  ) : isLiveVideo && outputViewMode === 'preview' ? (
+                    <div className="flex h-full items-center justify-center rounded-xl border border-white/10 bg-black/40 p-3">
+                      <video
+                        src={liveFileUrl}
+                        controls
+                        playsInline
+                        className="max-h-full max-w-full rounded-lg shadow-lg"
                       />
                     </div>
                   ) : isLivePdf && outputViewMode === 'preview' ? (

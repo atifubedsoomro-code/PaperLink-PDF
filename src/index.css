@@ -294,26 +294,46 @@ html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label):not
   animation: ledRainbowFlow 6.5s ease-in-out infinite;
 }
 
-/* Accessible keyboard focus-visible rings everywhere */
+/* Accessible keyboard focus-visible rings for interactive controls (excluding typing fields) */
 button:focus-visible,
 a[href]:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
 [role="button"]:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #f59e0b;
+  outline: 2px solid #38bdf8;
   outline-offset: 2px;
 }
 
 .dark button:focus-visible,
 .dark a[href]:focus-visible,
-.dark input:focus-visible,
-.dark select:focus-visible,
-.dark textarea:focus-visible,
 .dark [role="button"]:focus-visible,
 .dark [tabindex]:focus-visible {
-  outline-color: #facc15;
+  outline-color: #60a5fa;
+}
+
+/* Keep typing fields clean without harsh rectangular yellow outlines */
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+select:focus,
+select:focus-visible,
+[contenteditable]:focus,
+[contenteditable]:focus-visible {
+  outline: none;
+}
+
+#paperlink-ai-workspace *:focus-visible {
+  outline-color: rgba(148, 163, 184, 0.45);
+}
+
+#paperlink-ai-workspace input:focus,
+#paperlink-ai-workspace input:focus-visible,
+#paperlink-ai-workspace textarea:focus,
+#paperlink-ai-workspace textarea:focus-visible,
+#paperlink-ai-workspace select:focus,
+#paperlink-ai-workspace select:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* Minimum 44x44px touch targets on touch/coarse-pointer devices without stretching inline links or compact chips */

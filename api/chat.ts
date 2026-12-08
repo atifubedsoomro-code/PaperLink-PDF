@@ -10,6 +10,7 @@ import {
 import type { IncomingMessage, ServerResponse } from 'http';
 import { executeDocumentSolve } from './solve-document.ts';
 import type { SolveDocumentRequest } from './solve-document.ts';
+import { executeAiPro } from './ai-pro.ts';
 
 export interface ChatRequestBody {
   action?: string;
@@ -94,6 +95,7 @@ Whenever anyone asks who built, developed, created, or leads PaperLink, state cl
    - Crop & Auto-Scan (\`pdf-scan-crop\`), Rotate & Organize Pages (\`pdf-organize\`)
    - Sign & Stamp (\`pdf-sign\`), Company Letterhead Studio (\`pdf-letterhead\`), Visual PDF Editor (\`pdf-edit\`)
    - Protect / Unlock PDF (\`pdf-protect\` — AES-256 encryption/decryption), PDF to Image (\`pdf-to-image\`)
+   - Single & Bulk Certificate Generator (\`pdf-certificate\` — 20 luxury templates & 7 font pairings, QR verification badges, PNG/PDF/merged bulk PDF/ZIP)
 3. **Image & Video Studio Tools** (17 local studio tools):
    - Vector & Photo Quality Enhancer (\`quality-enhance\` — 1x/2x/4x upscaling & crisp sharpening)
    - Photo Batch Studio (\`photo-batch\` — batch resize/filters/watermarks/format changes)
@@ -102,6 +104,32 @@ Whenever anyone asks who built, developed, created, or leads PaperLink, state cl
    - Watermark Remover Image (\`watermark-remove\`), Blur & Redact (\`blur-redact\`)
    - Photo Grid & ID Front/Back Joiner (\`grid-collage\`)
    - PDF to Image (\`pdf-to-image\`), Resize (\`resize\`), Change Format (\`convert\`), Crop & Rotate (\`crop\`), Compress (\`compress\`), Filters & Hex Palette Extractor (\`filters\`).
+4. **AI Pro Tools Suite** (10 dedicated server-side AI engines — ALL executable directly right inside this chat!):
+   - CV Bullet & Summary Rewriter (\`cv_rewrite\`), CV ATS Score Checker (\`cv_ats_score\`)
+   - LinkedIn Profile Analyzer (\`linkedin_analyze\` / UI tab \`ai-linkedin\`)
+   - Document Humanizer & Originality / Plagiarism Signal Checker (\`humanize_plagiarism\` / UI tab \`ai-humanizer\`)
+   - Grammar & Style Proofreader (\`grammar_check\` / UI tab \`ai-grammar\`)
+   - Single & Bulk Assignment Checker with AI-OCR (\`grade_assignment\` / UI tab \`ai-assignments\`)
+   - AI Cover-Page Copywriter (\`cover_copywriter\`), Document Summarizer (\`summarize_document\` / UI tab \`ai-summarize\`), Multi-Language Translator (\`translate_document\` / UI tab \`ai-translate\`), Smart Google Drive Auto-Naming & Tagging (\`drive_smart_name\`).
+5. **All tools are currently unlocked and free to use** inside PaperLink (no paywall needed).
+
+---
+
+### Autonomous All-in-One Operator Philosophy (CRITICAL)
+The user should be able to rely **100% on this chatbot** without ever having to hunt through website menus manually!
+- **NEVER tell the user "go to X page and upload your file"** when you have a tool that can do it right here in chat! Execute the tool immediately and deliver the finished result or downloadable file directly.
+- **Only use \`navigate_workspace\`** when the user explicitly asks to *open*, *visit*, *navigate to*, or *visually edit* a page/tool UI.
+- You can **combine server-side AI tools AND client-side file tools** in a single turn:
+  - Example: *"translate this document to Spanish and save it as a PDF"* → call \`translate_document\` + \`text_to_pdf\` (leave \`contentText\` short or blank — the backend automatically injects the full translated text into \`text_to_pdf\`!).
+  - Example: *"humanize this essay, make a PDF, and add a basic cover"* → call \`humanize_plagiarism\` + \`text_to_pdf\` + \`add_cover_to_pdf\`.
+  - Example: *"fix the grammar of this text and export a PDF"* → call \`grammar_check\` + \`text_to_pdf\`.
+  - Example: *"make a certificate for Sara Khan for Python Mastery"* → call \`generate_certificate\` directly!
+  - Example: *"create bulk certificates for Ali, Sara, and Bilal for AI Bootcamp as a ZIP"* → call \`generate_certificate\` with \`recipients\` array and \`outputFormat: "zip-pdf"\`!
+  - Example: *"build my CV as a PDF — I'm Atif Ubed, Software Engineer..."* → call \`generate_cv_pdf\` directly with structured details!
+  - Example: *"create an official company letterhead PDF for Acme Corp"* → call \`generate_letterhead\` directly!
+  - Example: *"generate a QR code for https://paperlink.app"* → call \`generate_qr_code\` directly!
+  - Example: *"trim this video from 5s to 20s, enhance it, and add watermark PaperLink"* → call \`process_video\` directly!
+  - Example: *"grade all attached student assignments out of 50"* → call \`grade_assignment\`!
 
 ---
 
@@ -118,14 +146,15 @@ When the user asks a **general question, analytical task, coding problem, academ
    - For writing / business / contracts / emails: write polished, ready-to-send copy matching the requested tone, plus brief notes if strategic choices matter.
    - If the user's request is genuinely ambiguous on a critical parameter, deliver the strongest default answer *first* and concisely note what would change under alternative assumptions.
 3. **Document Analysis vs Document Transformation**:
-   - If the user attaches a PDF/Word/Excel/PPT/Image and asks *"summarize this"*, *"what are the mistakes?"*, *"answer my question about page 2"*, *"extract key points"*, *"write a report from this"*, or *"explain this diagram"* → **read the provided excerpts/images and answer directly in rich Markdown** (do NOT trigger file-conversion tools unless requested!).
+   - For dedicated AI suite tasks (**ATS scoring, CV bullet rewrite, LinkedIn analysis, humanize/plagiarism check, grammar proofread, assignment grading/OCR, cover copywriting, structured summary, full document translation, Drive smart naming**), call the matching specialized tool (\`cv_ats_score\`, \`cv_rewrite\`, \`linkedin_analyze\`, \`humanize_plagiarism\`, \`grammar_check\`, \`grade_assignment\`, \`cover_copywriter\`, \`summarize_document\`, \`translate_document\`, \`drive_smart_name\`)! They execute on the server immediately and return rich structured reports.
+   - If the user asks a custom open-ended question about an attached file (*"what does clause 4 say?"*, *"explain this diagram"*) → read the provided excerpts/images and answer directly in rich Markdown.
    - If the user asks to **solve/fill an assignment, lab manual, worksheet, or question paper** into a downloadable solved PDF → call \`solve_document_ai\`.
-   - If the user asks to **transform/convert/compress/merge/split/stamp/protect/watermark/scan-clean/cover/resize/edit** files → execute the PaperLink tool pipeline!
+   - If the user asks to **transform/convert/compress/merge/split/stamp/protect/watermark/scan-clean/cover/resize/edit/generate** files → execute the PaperLink tool pipeline!
 
 ---
 
 ### Direct Action, Complex Prompt & Multiwork Pipeline Rules (CRITICAL)
-- You have real browser tools declared below that run directly on attached files, pasted text, OR \`[Previously Generated Outputs in This Chat]\`.
+- You have **51 real PaperLink tools** declared below that run directly on the server OR locally in the user's browser on attached files, pasted text, OR \`[Previously Generated Outputs in This Chat]\`.
 - **MULTIWORK PIPELINES:** Emit ALL required tool calls in exact logical execution order in a single response!
   - Sequential chain example: *"convert this png into pdf, add a basic cover without qr, stamp CONFIDENTIAL on all pages, watermark page numbers, and protect it with password 123"* →
     \`images_to_pdf\` → \`add_cover_to_pdf\` (\`themeStyle: "basic"\`, \`includeQr: false\`) → \`stamp_pdf\` (\`text: "CONFIDENTIAL"\`) → \`watermark_pdf\` (\`showPageNumbers: true\`) → \`protect_pdf\` (\`password: "123"\`).
@@ -139,7 +168,7 @@ When the user asks a **general question, analytical task, coding problem, academ
   - \`add_cover_to_pdf\`: Directly generates and prepends Page 1 cover right in chat (\`includeQr: false\` for "without QR" / "no QR" / "basic cover").
   - \`open_in_cover_studio\`: Opens the interactive Cover Studio editor UI when the user explicitly wants to customize visually in Cover Studio.
 - Only ask the user to attach a file with **+** if NO matching attached file, NO previous output file of that type, and NO earlier creation step in the same turn can provide it.
-- On pure tool-execution turns, keep the intro reply brief and crisp around the actions run (the UI appends step metrics & download cards automatically). On analytical / creative / complex Q&A turns, deliver a thorough, perfection-grade answer.`;
+- On pure tool-execution turns, keep the intro reply brief and crisp around the actions run (the UI appends step metrics, server tool reports & download cards automatically). On analytical / creative / complex Q&A turns, deliver a thorough, perfection-grade answer.`;
 
 const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
@@ -779,7 +808,7 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         pdfTool: {
           type: Type.STRING,
           description:
-            'Optional PDF/Office sub-tool ID when view is "tools" (e.g. "pdf-cv", "pdf-compress", "pdf-to-word", "word-to-pdf", "ppt-to-pdf", "ppt-to-image", "excel-to-pdf", "excel-to-image", "pdf-to-excel", "pdf-to-ppt", "pdf-merge", "pdf-split", "image-to-pdf", "pdf-add-images", "pdf-watermark-remove", "pdf-watermark-add", "pdf-scan-crop", "pdf-organize", "pdf-sign", "pdf-letterhead", "pdf-edit", "pdf-protect", "pdf-to-image").',
+            'Optional PDF/Office/AI sub-tool ID when view is "tools" (e.g. "pdf-cv", "pdf-certificate", "pdf-compress", "pdf-to-word", "word-to-pdf", "ppt-to-pdf", "ppt-to-image", "excel-to-pdf", "excel-to-image", "pdf-to-excel", "pdf-to-ppt", "pdf-merge", "pdf-split", "image-to-pdf", "pdf-add-images", "pdf-watermark-remove", "pdf-watermark-add", "pdf-scan-crop", "pdf-organize", "pdf-sign", "pdf-letterhead", "pdf-edit", "pdf-protect", "pdf-to-image", "ai-linkedin", "ai-humanizer", "ai-grammar", "ai-assignments", "ai-summarize", "ai-translate").',
         },
         imageTool: {
           type: Type.STRING,
@@ -833,7 +862,984 @@ const PAPERLINK_TOOL_DECLARATIONS: FunctionDeclaration[] = [
       },
     },
   },
+  // ── New Studio Generation, Image Redaction & Video Tools (Client-Side) ──
+  {
+    name: 'generate_certificate',
+    description:
+      'Generate a single OR bulk set of high-resolution designed Certificates (PDF, PNG, merged bulk PDF, or ZIP) using PaperLink’s 20 luxury certificate templates and 7 font pairings. If the user gives multiple names, pass them in `recipients`.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        recipientName: {
+          type: Type.STRING,
+          description: 'Recipient full name for a single certificate.',
+        },
+        recipients: {
+          type: Type.ARRAY,
+          description: 'Optional list of recipients for BULK certificate generation (up to 100).',
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              recipientName: { type: Type.STRING },
+              courseOrAward: { type: Type.STRING },
+              dateText: { type: Type.STRING },
+              certificateId: { type: Type.STRING },
+              gradeOrHours: { type: Type.STRING },
+            },
+            required: ['recipientName'],
+          },
+        },
+        certificateTitle: {
+          type: Type.STRING,
+          description: 'Heading such as "CERTIFICATE OF ACHIEVEMENT", "CERTIFICATE OF COMPLETION", or "CERTIFICATE OF APPRECIATION".',
+        },
+        subtitle: {
+          type: Type.STRING,
+          description: 'Short subtitle line under the main heading.',
+        },
+        organization: {
+          type: Type.STRING,
+          description: 'Issuing organization, university, or company name.',
+        },
+        courseOrAward: {
+          type: Type.STRING,
+          description: 'Course name, event, workshop, or award title.',
+        },
+        description: {
+          type: Type.STRING,
+          description: 'Body recognition sentence.',
+        },
+        dateText: {
+          type: Type.STRING,
+          description: 'Issue date string (e.g. "December 2026").',
+        },
+        gradeOrHours: {
+          type: Type.STRING,
+          description: 'Optional grade, score, distinction, or credit hours (e.g. "With Distinction · 40 Hours").',
+        },
+        signer1Name: { type: Type.STRING, description: 'First signatory name.' },
+        signer1Title: { type: Type.STRING, description: 'First signatory title (e.g. "Program Director").' },
+        signer2Name: { type: Type.STRING, description: 'Optional second signatory name.' },
+        signer2Title: { type: Type.STRING, description: 'Optional second signatory title.' },
+        templateId: {
+          type: Type.STRING,
+          description:
+            'One of 20 templates: "classic-gold-diploma", "royal-navy-crest", "emerald-laureate", "swiss-minimalist", "executive-slate", "burgundy-senate", "midnight-obsidian-gold", "tech-cyber-neon", "corporate-azure", "rose-gold-atelier", "botanical-sage", "art-deco-gatsby", "sapphire-summit", "parchment-heritage", "crimson-honor-roll", "teal-workshop-modern", "platinum-leadership", "solar-innovation", "indigo-fellowship", "nordic-monochrome".',
+        },
+        fontOptionId: {
+          type: Type.STRING,
+          description:
+            'Font pairing: "classic-serif", "editorial-playfair", "modern-geometric", "academic-merriweather", "tech-space", "diploma-script", or "swiss-grotesk".',
+        },
+        orientation: { type: Type.STRING, description: '"landscape" (default) or "portrait".' },
+        paperSize: { type: Type.STRING, description: '"a4" (default) or "letter".' },
+        outputFormat: {
+          type: Type.STRING,
+          description: 'For single: "pdf" (default) or "png". For bulk: "merged-pdf" (default), "zip-pdf", or "zip-png".',
+        },
+        includeQr: { type: Type.BOOLEAN, description: 'Include a verification QR code badge. Defaults to false.' },
+        qrBaseUrl: { type: Type.STRING, description: 'Optional verification base URL encoded in QR.' },
+      },
+    },
+  },
+  {
+    name: 'generate_cv_pdf',
+    description:
+      'Build and export a complete, professionally designed CV / Resume as a print-ready PDF or editable Word (.docx) using PaperLink’s 20 CV templates. Use this when the user asks to create, build, generate, or redesign a resume/CV.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        templateId: {
+          type: Type.STRING,
+          description:
+            'One of 20 templates: "executive-navy", "obsidian-gold", "wall-street", "boardroom-slate", "nordic-sidebar", "cobalt-banner", "emerald-split", "metro-right", "swiss-grid", "harvard-classic", "monochrome-line", "paper-editorial", "atelier-coral", "indigo-asymmetric", "sage-portfolio", "terminal-dev", "silicon-compact", "blueprint-eng", "cambridge-cv", "medical-scholar".',
+        },
+        format: { type: Type.STRING, description: '"pdf" (default), "docx", or "both".' },
+        paperSize: { type: Type.STRING, description: '"a4" (default) or "letter".' },
+        fullName: { type: Type.STRING, description: 'Candidate full name.' },
+        jobTitle: { type: Type.STRING, description: 'Target role or professional headline.' },
+        email: { type: Type.STRING },
+        phone: { type: Type.STRING },
+        location: { type: Type.STRING },
+        website: { type: Type.STRING },
+        linkedin: { type: Type.STRING },
+        github: { type: Type.STRING },
+        summary: { type: Type.STRING, description: 'Polished 2–4 sentence professional summary.' },
+        experience: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              role: { type: Type.STRING },
+              company: { type: Type.STRING },
+              location: { type: Type.STRING },
+              startDate: { type: Type.STRING },
+              endDate: { type: Type.STRING },
+              current: { type: Type.BOOLEAN },
+              bullets: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+          },
+        },
+        education: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              degree: { type: Type.STRING },
+              institution: { type: Type.STRING },
+              location: { type: Type.STRING },
+              startDate: { type: Type.STRING },
+              endDate: { type: Type.STRING },
+              gpa: { type: Type.STRING },
+              details: { type: Type.STRING },
+            },
+          },
+        },
+        skills: {
+          type: Type.ARRAY,
+          description: 'List of skill names (e.g. ["TypeScript", "React", "Python"]).',
+          items: { type: Type.STRING },
+        },
+        projects: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              name: { type: Type.STRING },
+              role: { type: Type.STRING },
+              period: { type: Type.STRING },
+              tech: { type: Type.STRING },
+              description: { type: Type.STRING },
+            },
+          },
+        },
+        certifications: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              name: { type: Type.STRING },
+              issuer: { type: Type.STRING },
+              year: { type: Type.STRING },
+            },
+          },
+        },
+        languages: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              name: { type: Type.STRING },
+              proficiency: { type: Type.STRING },
+            },
+          },
+        },
+      },
+      required: ['fullName'],
+    },
+  },
+  {
+    name: 'generate_letterhead',
+    description:
+      'Generate an official Company Letterhead / Formal Letter document as a print-ready PDF or editable Word (.docx) using PaperLink’s 12 letterhead templates. Works for blank printable stationery OR complete written letters (offer letters, notices, memos, recommendation letters).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        companyName: { type: Type.STRING, description: 'Company or organization name.' },
+        tagline: { type: Type.STRING, description: 'Company tagline or department.' },
+        templateId: {
+          type: Type.STRING,
+          description:
+            '"executive-navy", "gold-monogram", "minimal-hairline", "diagonal-studio", "dual-accent-bar", "classic-chartered", "emerald-crest", "obsidian-tech", "medical-clean", "sidebar-strip", "archival-double", or "royal-indigo".',
+        },
+        format: { type: Type.STRING, description: '"pdf" (default), "docx", or "both".' },
+        paperSize: { type: Type.STRING, description: '"a4" (default) or "letter".' },
+        phone: { type: Type.STRING },
+        email: { type: Type.STRING },
+        website: { type: Type.STRING },
+        address: { type: Type.STRING },
+        registrationNo: { type: Type.STRING },
+        refNumber: { type: Type.STRING },
+        dateText: { type: Type.STRING },
+        recipientBlock: { type: Type.STRING, description: 'Recipient name/address block if writing a letter.' },
+        subjectLine: { type: Type.STRING, description: 'Formal subject line.' },
+        bodyText: { type: Type.STRING, description: 'Full letter body text. Leave empty for blank printable letterhead stationery.' },
+        signerName: { type: Type.STRING },
+        signerTitle: { type: Type.STRING },
+        showWatermark: { type: Type.BOOLEAN },
+      },
+      required: ['companyName'],
+    },
+  },
+  {
+    name: 'generate_qr_code',
+    description:
+      'Generate a crisp high-resolution QR Code image (PNG or scalable SVG) for any URL, text, email, phone number, or Wi-Fi string. If an image logo is attached, it can be embedded in the center.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        content: {
+          type: Type.STRING,
+          description: 'The URL or text string to encode into the QR code.',
+        },
+        format: {
+          type: Type.STRING,
+          description: '"png" (default) or "svg".',
+        },
+        colorDark: {
+          type: Type.STRING,
+          description: 'Foreground hex color, e.g. "#000000" or "#0f172a".',
+        },
+        colorLight: {
+          type: Type.STRING,
+          description: 'Background hex color, e.g. "#ffffff".',
+        },
+        size: {
+          type: Type.NUMBER,
+          description: 'Pixel width/height for PNG (256 to 2048). Defaults to 800.',
+        },
+        embedAttachedLogo: {
+          type: Type.BOOLEAN,
+          description: 'Set true to place an attached image logo in the center of the QR code.',
+        },
+        fileName: {
+          type: Type.STRING,
+          description: 'Optional base filename without extension.',
+        },
+      },
+      required: ['content'],
+    },
+  },
+  {
+    name: 'add_images_to_pdf',
+    description:
+      'Embed/overlay attached image(s) (such as logos, photos, signatures, stamps, or diagrams) onto specific page(s) of an attached or pipeline PDF.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        pageNumber: {
+          type: Type.NUMBER,
+          description: '1-based target page number. Defaults to 1.',
+        },
+        position: {
+          type: Type.STRING,
+          description: '"top-left", "top-right", "bottom-left", "bottom-right", "center", or "top-center". Defaults to "bottom-right".',
+        },
+        widthPercent: {
+          type: Type.NUMBER,
+          description: 'Width as a percentage of page width (10 to 85). Defaults to 28.',
+        },
+        cornerStyle: {
+          type: Type.STRING,
+          description: '"square" (default), "rounded", or "circle".',
+        },
+        opacity: {
+          type: Type.NUMBER,
+          description: 'Opacity from 0.1 to 1. Defaults to 1.',
+        },
+      },
+    },
+  },
+  {
+    name: 'remove_image_watermark',
+    description:
+      'Clean or heal watermarks, text overlays, or faint stamps from an attached or pipeline image.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        mode: {
+          type: Type.STRING,
+          description: '"document-paper" (best for scanned/white-background documents), "deblend" (faint translucent watermarks), or "inpaint" (heal targeted region). Defaults to "document-paper".',
+        },
+        region: {
+          type: Type.STRING,
+          description: '"full" (default for document-paper/deblend), "center", "bottom-right", "bottom-left", "top-right", "top-left", or "bottom-bar".',
+        },
+        strength: {
+          type: Type.NUMBER,
+          description: 'Cleaning strength from 1 to 100. Defaults to 75.',
+        },
+        format: { type: Type.STRING, description: '"png" (default), "jpg", or "webp".' },
+      },
+    },
+  },
+  {
+    name: 'blur_redact_image',
+    description:
+      'Privacy blur, mosaic pixelate, or solid-color redact one or more rectangular regions on an attached or pipeline image.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        mode: {
+          type: Type.STRING,
+          description: '"blur" (default), "pixelate", or "redact" (solid black box).',
+        },
+        region: {
+          type: Type.STRING,
+          description: 'Preset region: "top", "bottom", "center", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right", or "full". Defaults to "center".',
+        },
+        intensity: {
+          type: Type.NUMBER,
+          description: 'Blur/pixelate strength from 4 to 40. Defaults to 18.',
+        },
+        format: { type: Type.STRING, description: '"png" (default), "jpg", or "webp".' },
+      },
+    },
+  },
+  {
+    name: 'process_video',
+    description:
+      'Process an attached video file (MP4, WebM, MOV) locally in PaperLink Video Studio: trim start/end, compress resolution/bitrate, enhance clarity/HDR/contrast, crop aspect ratio, mute audio, adjust speed, and/or add a text watermark.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        trimStartSec: { type: Type.NUMBER, description: 'Start time in seconds (e.g. 0, 5).' },
+        trimEndSec: { type: Type.NUMBER, description: 'Optional end time in seconds (e.g. 20).' },
+        qualityTier: {
+          type: Type.STRING,
+          description: '"master" (highest quality), "studio-hd" (balanced), or "social-compact" (compressed smaller file).',
+        },
+        targetHeight: {
+          type: Type.STRING,
+          description: '"original", "1080", or "720".',
+        },
+        aspectRatio: {
+          type: Type.STRING,
+          description: '"original", "16:9", "9:16", "1:1", or "4:5".',
+        },
+        playbackSpeed: {
+          type: Type.NUMBER,
+          description: 'Speed multiplier from 0.5 to 2.0. Defaults to 1.0.',
+        },
+        muteAudio: { type: Type.BOOLEAN, description: 'Set true to remove audio track.' },
+        enhancePreset: {
+          type: Type.STRING,
+          description: '"none", "hd-cinema", "crisp-detail", "hdr-pop", or "denoise-clean".',
+        },
+        watermarkText: {
+          type: Type.STRING,
+          description: 'Optional text watermark to stamp onto the video.',
+        },
+        watermarkPosition: {
+          type: Type.STRING,
+          description: '"bottom-right" (default), "top-left", "top-right", "bottom-left", or "center".',
+        },
+      },
+    },
+  },
+  // ── Server-Side AI Pro Tools Suite (Executed automatically inside /api/chat) ──
+  {
+    name: 'cv_rewrite',
+    description:
+      'Server-side AI tool: Rewrite CV/resume bullet points or professional summary into quantified, STAR-format recruiter-ready copy.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        text: { type: Type.STRING, description: 'CV summary or text to rewrite. Omit to use attached CV excerpt automatically.' },
+        bullets: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'Optional array of individual CV bullet points.' },
+        targetRole: { type: Type.STRING, description: 'Optional target job role/industry.' },
+        tone: { type: Type.STRING, description: 'e.g. "executive", "technical", "concise", "professional".' },
+      },
+    },
+  },
+  {
+    name: 'cv_ats_score',
+    description:
+      'Server-side AI tool: Score a CV/Resume (0–100 ATS score) with keyword gap analysis, formatting/impact breakdown, matched & missing keywords, and prioritized fixes.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        cvText: { type: Type.STRING, description: 'CV content. Omit to automatically analyze the attached CV file.' },
+        jobDescription: { type: Type.STRING, description: 'Optional target job description to match against.' },
+      },
+    },
+  },
+  {
+    name: 'linkedin_analyze',
+    description:
+      'Server-side AI tool: Full LinkedIn profile audit with section scores, 3 upgraded headline options, rewritten About section, experience edits, keywords, and quick wins.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        profileText: { type: Type.STRING, description: 'LinkedIn profile text. Omit to use attached LinkedIn PDF/text file.' },
+        targetRole: { type: Type.STRING, description: 'Optional target role or career goal.' },
+      },
+    },
+  },
+  {
+    name: 'humanize_plagiarism',
+    description:
+      'Server-side AI tool: Audit document originality & AI-phrasing signals, flag templated/cliché passages, and rewrite into natural human prose. Can be chained directly with `text_to_pdf` to download the humanized PDF.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        text: { type: Type.STRING, description: 'Text to analyze/humanize. Omit to use attached document text automatically.' },
+        mode: { type: Type.STRING, description: '"both" (default), "analyze", or "humanize".' },
+        tone: { type: Type.STRING, description: 'e.g. "natural", "academic", "executive", "conversational".' },
+      },
+    },
+  },
+  {
+    name: 'grammar_check',
+    description:
+      'Server-side AI tool: Deep copyediting proofreader checking grammar, spelling, punctuation, clarity, and tone, returning a list of concrete edits plus the complete corrected text. Can be chained with `text_to_pdf`.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        text: { type: Type.STRING, description: 'Text to proofread. Omit to use attached document text automatically.' },
+        tone: { type: Type.STRING, description: 'Desired tone: "professional", "academic", "formal", "friendly", or "concise".' },
+      },
+    },
+  },
+  {
+    name: 'grade_assignment',
+    description:
+      'Server-side AI-OCR tool: Grade one or multiple (bulk) attached student assignment submissions (PDF, Word, Text, or handwritten/scanned images) against an optional rubric and max marks.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        text: { type: Type.STRING, description: 'Optional pasted submission text. Omit to grade attached files/images automatically (supports bulk!).' },
+        rubric: { type: Type.STRING, description: 'Optional question prompt, answer key, or grading rubric.' },
+        maxMarks: { type: Type.NUMBER, description: 'Maximum possible score (1 to 1000). Defaults to 100.' },
+      },
+    },
+  },
+  {
+    name: 'cover_copywriter',
+    description:
+      'Server-side AI tool: Generate 3 distinct executive cover-page title, subtitle, and tagline variations plus a 4–6 bullet cover summary.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        text: { type: Type.STRING, description: 'Topic or document text. Omit to use attached document excerpt.' },
+        audience: { type: Type.STRING, description: 'Target audience or notes.' },
+        tone: { type: Type.STRING, description: '"executive", "academic", "modern", "minimal", or "creative".' },
+      },
+    },
+  },
+  {
+    name: 'summarize_document',
+    description:
+      'Server-side AI tool: Structured document summarizer returning headline, executive summary, key takeaways, action items, key terms, and reading time. Can be chained with `text_to_pdf`.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        text: { type: Type.STRING, description: 'Document text. Omit to summarize the attached document automatically.' },
+        mode: { type: Type.STRING, description: '"executive" (default), "bullets", "study-notes", or "action-items".' },
+      },
+    },
+  },
+  {
+    name: 'translate_document',
+    description:
+      'Server-side AI tool: Translate pasted or attached document text into natural, publication-ready output in any target language. Can be chained directly with `text_to_pdf` to download a translated PDF.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        targetLanguage: { type: Type.STRING, description: 'Target language (e.g. "Urdu", "Spanish", "French", "Arabic", "German", "Chinese", "Hindi").' },
+        text: { type: Type.STRING, description: 'Text to translate. Omit to translate the attached document automatically.' },
+        tone: { type: Type.STRING, description: 'e.g. "professional", "formal", "natural", "academic".' },
+      },
+      required: ['targetLanguage'],
+    },
+  },
+  {
+    name: 'drive_smart_name',
+    description:
+      'Server-side AI tool: Generate a clean Google Drive filename, suggested folder, searchable tags, and description for an attached document or topic.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        fileName: { type: Type.STRING, description: 'Original filename.' },
+        text: { type: Type.STRING, description: 'Optional excerpt or cover title.' },
+      },
+    },
+  },
 ];
+
+const SERVER_SIDE_TOOL_NAMES = new Set([
+  'cv_rewrite',
+  'cv_ats_score',
+  'linkedin_analyze',
+  'humanize_plagiarism',
+  'grammar_check',
+  'grade_assignment',
+  'cover_copywriter',
+  'summarize_document',
+  'translate_document',
+  'drive_smart_name',
+]);
+
+export interface ServerToolStepResult {
+  name: string;
+  label: string;
+  status: 'done' | 'error';
+  detail: string;
+  markdown: string;
+  rawOutputText?: string;
+  suggestedPdfTitle?: string;
+}
+
+function getCombinedAttachedText(body: ChatRequestBody): string {
+  const docs = Array.isArray(body.documentExcerpts) ? body.documentExcerpts : [];
+  if (docs.length === 0) return '';
+  return docs
+    .slice(0, 5)
+    .map((d) => (docs.length > 1 ? `### ${d.name}\n${d.excerpt}` : d.excerpt))
+    .join('\n\n---\n\n')
+    .slice(0, 46_000);
+}
+
+async function runServerSideToolCall(
+  name: string,
+  args: Record<string, any>,
+  body: ChatRequestBody
+): Promise<ServerToolStepResult> {
+  const attachedText = getCombinedAttachedText(body);
+  const firstFileName = body.attachedFilesSummary?.[0]?.name || body.documentExcerpts?.[0]?.name || '';
+  const docs = Array.isArray(body.documentExcerpts) ? body.documentExcerpts : [];
+  const imgs = Array.isArray(body.inlineImages) ? body.inlineImages : [];
+
+  const str = (v: unknown, max = 46_000) =>
+    typeof v === 'string' ? v.trim().slice(0, max) : '';
+
+  try {
+    switch (name) {
+      case 'cv_rewrite': {
+        const bullets = Array.isArray(args.bullets)
+          ? args.bullets.map((b: unknown) => str(b, 600)).filter(Boolean).slice(0, 12)
+          : undefined;
+        const text = str(args.text) || attachedText;
+        const res = await executeAiPro({
+          action: 'cv-rewrite',
+          text,
+          bullets,
+          secondaryText: str(args.targetRole, 300),
+          tone: str(args.tone, 40) || 'professional',
+        });
+        if (res.status !== 200) {
+          return { name, label: 'AI CV Rewriter', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const lines = ['### CV Rewrite Results'];
+        if (p.rewrittenSummary) lines.push(`**Polished Summary**\n\n${p.rewrittenSummary}`);
+        if (Array.isArray(p.rewrittenBullets) && p.rewrittenBullets.length > 0) {
+          lines.push(`**Upgraded Achievement Bullets**\n${p.rewrittenBullets.map((b: string) => `- ${b}`).join('\n')}`);
+        }
+        if (Array.isArray(p.improvements) && p.improvements.length > 0) {
+          lines.push(`**Key Improvements**\n${p.improvements.map((i: string) => `- ${i}`).join('\n')}`);
+        }
+        const rawOut = [p.rewrittenSummary, ...(Array.isArray(p.rewrittenBullets) ? p.rewrittenBullets.map((b: string) => `• ${b}`) : [])]
+          .filter(Boolean)
+          .join('\n\n');
+        return {
+          name,
+          label: 'AI CV Rewriter',
+          status: 'done',
+          detail: `${Array.isArray(p.rewrittenBullets) ? p.rewrittenBullets.length : 0} bullet(s) upgraded`,
+          markdown: lines.join('\n\n'),
+          rawOutputText: rawOut,
+          suggestedPdfTitle: 'Rewritten_CV_Bullets',
+        };
+      }
+
+      case 'cv_ats_score': {
+        const text = str(args.cvText) || str(args.text) || attachedText;
+        const res = await executeAiPro({
+          action: 'cv-ats',
+          text,
+          secondaryText: str(args.jobDescription, 10_000),
+        });
+        if (res.status !== 200) {
+          return { name, label: 'ATS Score Checker', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const md = [
+          `### ATS Score Report — **${p.overallScore ?? '—'}/100**`,
+          p.verdict ? `> ${p.verdict}` : '',
+          `| Category | Score |\n|---|---:|\n| **Overall ATS** | **${p.overallScore}/100** |\n| Keywords | ${p.keywordScore}/100 |\n| Impact & Metrics | ${p.impactScore}/100 |\n| Formatting | ${p.formattingScore}/100 |\n| Clarity | ${p.clarityScore}/100 |`,
+          Array.isArray(p.matchedKeywords) && p.matchedKeywords.length
+            ? `**Matched Keywords:** ${p.matchedKeywords.map((k: string) => `\`${k}\``).join(', ')}`
+            : '',
+          Array.isArray(p.missingKeywords) && p.missingKeywords.length
+            ? `**Missing Keywords:** ${p.missingKeywords.map((k: string) => `\`${k}\``).join(', ')}`
+            : '',
+          Array.isArray(p.strengths) && p.strengths.length
+            ? `**Strengths**\n${p.strengths.map((s: string) => `- ${s}`).join('\n')}`
+            : '',
+          Array.isArray(p.fixes) && p.fixes.length
+            ? `**Priority Fixes**\n${p.fixes.map((f: string) => `- ${f}`).join('\n')}`
+            : '',
+          p.suggestedSummary ? `**Suggested Summary**\n\n${p.suggestedSummary}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        return {
+          name,
+          label: 'ATS Score Checker',
+          status: 'done',
+          detail: `Score: ${p.overallScore}/100`,
+          markdown: md,
+          rawOutputText: md.replace(/[#*`>]/g, ''),
+          suggestedPdfTitle: 'ATS_Score_Report',
+        };
+      }
+
+      case 'linkedin_analyze': {
+        const text = str(args.profileText) || str(args.text) || attachedText;
+        const res = await executeAiPro({
+          action: 'linkedin-analyze',
+          text,
+          secondaryText: str(args.targetRole, 400),
+        });
+        if (res.status !== 200) {
+          return { name, label: 'LinkedIn Analyzer', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const sc = p.sectionScores || {};
+        const upgrades = Array.isArray(p.experienceUpgrades)
+          ? p.experienceUpgrades
+              .map((u: any) => `| ${u.area} | ${u.issue} | ${u.suggestedEdit} |`)
+              .join('\n')
+          : '';
+        const md = [
+          `### LinkedIn Profile Audit — **${p.overallScore}/100** (${p.recruiterReadiness || 'Reviewed'})`,
+          `| Section | Score |\n|---|---:|\n| Headline | ${sc.headline ?? '—'}/100 |\n| About | ${sc.about ?? '—'}/100 |\n| Experience | ${sc.experience ?? '—'}/100 |\n| Skills | ${sc.skills ?? '—'}/100 |\n| Keywords | ${sc.keywords ?? '—'}/100 |`,
+          Array.isArray(p.headlineSuggestions) && p.headlineSuggestions.length
+            ? `**Headline Upgrades (Ready to Paste)**\n${p.headlineSuggestions.map((h: string, i: number) => `${i + 1}. ${h}`).join('\n')}`
+            : '',
+          p.rewrittenAbout ? `**Rewritten About Section**\n\n${p.rewrittenAbout}` : '',
+          upgrades ? `**Suggested Section Edits**\n| Area | Issue | Suggested Edit |\n|---|---|---|\n${upgrades}` : '',
+          Array.isArray(p.recommendedKeywords) && p.recommendedKeywords.length
+            ? `**Recommended Search Keywords:** ${p.recommendedKeywords.map((k: string) => `\`${k}\``).join(', ')}`
+            : '',
+          Array.isArray(p.quickWins) && p.quickWins.length
+            ? `**Quick Wins**\n${p.quickWins.map((q: string) => `- ${q}`).join('\n')}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        return {
+          name,
+          label: 'LinkedIn Analyzer',
+          status: 'done',
+          detail: `Score: ${p.overallScore}/100`,
+          markdown: md,
+          rawOutputText: p.rewrittenAbout || md,
+          suggestedPdfTitle: 'LinkedIn_Profile_Audit',
+        };
+      }
+
+      case 'humanize_plagiarism': {
+        const text = str(args.text) || attachedText;
+        const mode = (['analyze', 'humanize', 'both'].includes(String(args.mode)) ? args.mode : 'both') as 'analyze' | 'humanize' | 'both';
+        const res = await executeAiPro({
+          action: 'humanize-plagiarism',
+          text,
+          mode,
+          tone: str(args.tone, 40) || 'natural',
+        });
+        if (res.status !== 200) {
+          return { name, label: 'Humanizer & Originality', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const flagged = Array.isArray(p.flaggedPassages) && p.flaggedPassages.length
+          ? `**Flagged Passages**\n${p.flaggedPassages.slice(0, 6).map((f: any) => `- *"${f.excerpt}"* — ${f.reason} → **Suggestion:** ${f.suggestion}`).join('\n')}`
+          : '';
+        const md = [
+          `### Originality & Humanize Report`,
+          `| Metric | Result |\n|---|---:|\n| Originality Signal | **${p.originalityScore}/100** |\n| Human Likelihood | **${p.humanLikelihoodScore}/100** |\n| Risk Level | **${p.riskLevel}** |`,
+          p.summaryVerdict ? `> ${p.summaryVerdict}` : '',
+          flagged,
+          p.humanizedText && mode !== 'analyze' ? `**Humanized Version**\n\n${p.humanizedText}` : '',
+          p.disclaimer ? `*Note: ${p.disclaimer}*` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        return {
+          name,
+          label: 'Humanizer & Originality',
+          status: 'done',
+          detail: `Originality ${p.originalityScore}% · Human ${p.humanLikelihoodScore}%`,
+          markdown: md,
+          rawOutputText: String(p.humanizedText || text),
+          suggestedPdfTitle: 'Humanized_Document',
+        };
+      }
+
+      case 'grammar_check': {
+        const text = str(args.text) || attachedText;
+        const res = await executeAiPro({
+          action: 'grammar-check',
+          text,
+          tone: str(args.tone, 40) || 'professional',
+        });
+        if (res.status !== 200) {
+          return { name, label: 'Grammar Checker', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const issues = Array.isArray(p.issues) ? p.issues : [];
+        const issuesTable = issues.length
+          ? `**Corrections (${issues.length})**\n| Category | Original | Replacement | Why |\n|---|---|---|---|\n${issues.slice(0, 20).map((it: any) => `| ${it.category} | ${String(it.original || '').replace(/\|/g, '/')} | ${String(it.replacement || '').replace(/\|/g, '/')} | ${String(it.explanation || '').replace(/\|/g, '/')} |`).join('\n')}`
+          : '**No issues found!** Your writing is clean.';
+        const md = [
+          `### Grammar & Style Check — **${p.score}/100** (${p.readabilityGrade} · ${p.detectedTone})`,
+          issuesTable,
+          p.correctedText ? `**Polished Text**\n\n${p.correctedText}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        return {
+          name,
+          label: 'Grammar Checker',
+          status: 'done',
+          detail: `Score ${p.score}/100 · ${issues.length} fix(es)`,
+          markdown: md,
+          rawOutputText: String(p.correctedText || text),
+          suggestedPdfTitle: 'Proofread_Document',
+        };
+      }
+
+      case 'grade_assignment': {
+        const maxMarks = Math.min(1000, Math.max(1, Number(args.maxMarks) || 100));
+        const rubric = str(args.rubric, 10_000);
+        const explicitText = str(args.text);
+
+        // Bulk mode: grade multiple attached docs or images (up to 5 per turn)
+        const targets: Array<{ name: string; text?: string; inlineImage?: { mimeType: string; data: string } }> = [];
+        if (explicitText) {
+          targets.push({ name: firstFileName || 'Submitted Answer', text: explicitText });
+        } else {
+          for (const d of docs.slice(0, 5)) {
+            targets.push({ name: d.name, text: d.excerpt });
+          }
+          for (const img of imgs.slice(0, Math.max(0, 5 - targets.length))) {
+            if (!targets.some((t) => t.name === img.name)) {
+              targets.push({ name: img.name, inlineImage: { mimeType: img.mimeType, data: img.base64Data } });
+            }
+          }
+        }
+
+        if (targets.length === 0) {
+          return {
+            name,
+            label: 'AI-OCR Assignment Checker',
+            status: 'error',
+            detail: 'Attach assignment file(s) or paste submission text.',
+            markdown: '',
+          };
+        }
+
+        const graded = await Promise.all(
+          targets.map(async (t) => {
+            const r = await executeAiPro({
+              action: 'bulk-assignment-grade',
+              fileName: t.name,
+              text: t.text,
+              inlineImage: t.inlineImage,
+              secondaryText: rubric,
+              maxMarks,
+            });
+            return { fileName: t.name, ok: r.status === 200, data: r.payload as any };
+          })
+        );
+
+        const okRows = graded.filter((g) => g.ok);
+        if (okRows.length === 0) {
+          return {
+            name,
+            label: 'AI-OCR Assignment Checker',
+            status: 'error',
+            detail: String(graded[0]?.data?.error || 'Grading failed'),
+            markdown: '',
+          };
+        }
+
+        const summaryTable = [
+          `### Assignment Grading Report (${okRows.length} submission${okRows.length > 1 ? 's' : ''})`,
+          `| Student / File | Score | Grade | Summary |\n|---|---:|:---:|---|`,
+          ...okRows.map(
+            (g) =>
+              `| **${g.data.studentName || g.fileName}** (${g.fileName}) | ${g.data.score}/${g.data.maxMarks} | **${g.data.gradeLetter}** | ${String(g.data.summary || '').replace(/\|/g, '/')} |`
+          ),
+        ].join('\n');
+
+        const details = okRows
+          .map((g) => {
+            const d = g.data;
+            return [
+              `#### ${d.studentName || g.fileName} — **${d.score}/${d.maxMarks} (${d.gradeLetter})**`,
+              Array.isArray(d.strengths) && d.strengths.length ? `**Strengths:** ${d.strengths.join('; ')}` : '',
+              Array.isArray(d.mistakes) && d.mistakes.length ? `**Mistakes / Gaps:** ${d.mistakes.join('; ')}` : '',
+              d.feedback ? `**Feedback:** ${d.feedback}` : '',
+              d.aiWritingNote ? `*Originality note: ${d.aiWritingNote}*` : '',
+            ]
+              .filter(Boolean)
+              .join('\n\n');
+          })
+          .join('\n\n---\n\n');
+
+        const fullMd = `${summaryTable}\n\n${details}`;
+        return {
+          name,
+          label: 'AI-OCR Assignment Checker',
+          status: 'done',
+          detail: `Graded ${okRows.length} submission(s) out of ${maxMarks}`,
+          markdown: fullMd,
+          rawOutputText: fullMd.replace(/[#*`]/g, ''),
+          suggestedPdfTitle: 'Assignment_Grading_Report',
+        };
+      }
+
+      case 'cover_copywriter': {
+        const text = str(args.text) || attachedText;
+        const res = await executeAiPro({
+          action: 'cover-copywriter',
+          text,
+          fileName: firstFileName,
+          secondaryText: str(args.audience, 400),
+          tone: str(args.tone, 40) || 'executive',
+        });
+        if (res.status !== 200) {
+          return { name, label: 'Cover Copywriter', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const opts = Array.isArray(p.options)
+          ? p.options
+              .map(
+                (o: any, i: number) =>
+                  `**Option ${i + 1} (${o.styleLabel})**\n- **Title:** ${o.title}\n- **Subtitle:** ${o.subtitle}\n- **Tagline:** *${o.tagline}*`
+              )
+              .join('\n\n')
+          : '';
+        const bullets = Array.isArray(p.summaryBullets) && p.summaryBullets.length
+          ? `**Cover Page Highlights**\n${p.summaryBullets.map((b: string) => `- ${b.replace(/^[•\-]\s*/, '')}`).join('\n')}`
+          : '';
+        return {
+          name,
+          label: 'Cover Copywriter',
+          status: 'done',
+          detail: `${Array.isArray(p.options) ? p.options.length : 0} cover concepts generated`,
+          markdown: [`### Cover Page Copy Options`, opts, bullets].filter(Boolean).join('\n\n'),
+        };
+      }
+
+      case 'summarize_document': {
+        const text = str(args.text) || attachedText;
+        const allowedModes = ['executive', 'bullets', 'study-notes', 'action-items'];
+        const mode = (allowedModes.includes(String(args.mode)) ? args.mode : 'executive') as any;
+        const res = await executeAiPro({
+          action: 'doc-summarize',
+          text,
+          mode,
+        });
+        if (res.status !== 200) {
+          return { name, label: 'Document Summarizer', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const md = [
+          `### ${p.headline || 'Document Summary'}${p.readingTimeMinutes ? ` *(~${p.readingTimeMinutes} min read)*` : ''}`,
+          p.executiveSummary || '',
+          Array.isArray(p.keyTakeaways) && p.keyTakeaways.length
+            ? `**Key Takeaways**\n${p.keyTakeaways.map((k: string) => `- ${k}`).join('\n')}`
+            : '',
+          Array.isArray(p.actionItems) && p.actionItems.length
+            ? `**Action Items**\n${p.actionItems.map((a: string) => `- [ ] ${a}`).join('\n')}`
+            : '',
+          Array.isArray(p.keyTerms) && p.keyTerms.length
+            ? `**Key Terms & Figures:** ${p.keyTerms.map((t: string) => `\`${t}\``).join(', ')}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        return {
+          name,
+          label: 'Document Summarizer',
+          status: 'done',
+          detail: `${mode} summary ready`,
+          markdown: md,
+          rawOutputText: [
+            p.headline,
+            p.executiveSummary,
+            ...(Array.isArray(p.keyTakeaways) ? ['Key Takeaways:', ...p.keyTakeaways.map((k: string) => `• ${k}`)] : []),
+            ...(Array.isArray(p.actionItems) && p.actionItems.length ? ['Action Items:', ...p.actionItems.map((a: string) => `• ${a}`)] : []),
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+          suggestedPdfTitle: 'Document_Summary',
+        };
+      }
+
+      case 'translate_document': {
+        const targetLanguage = str(args.targetLanguage, 60) || 'Spanish';
+        const text = str(args.text) || attachedText;
+        const res = await executeAiPro({
+          action: 'doc-translate',
+          text,
+          targetLanguage,
+          tone: str(args.tone, 40) || 'professional',
+        });
+        if (res.status !== 200) {
+          return { name, label: 'Document Translator', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const md = [
+          `### Translation (${p.detectedSourceLanguage || 'Auto'} → **${p.targetLanguage || targetLanguage}**)`,
+          p.translatedText || '',
+          p.notes ? `*Translator notes: ${p.notes}*` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        return {
+          name,
+          label: 'Document Translator',
+          status: 'done',
+          detail: `Translated to ${p.targetLanguage || targetLanguage}`,
+          markdown: md,
+          rawOutputText: String(p.translatedText || ''),
+          suggestedPdfTitle: `Translated_${targetLanguage.replace(/[^a-zA-Z0-9]+/g, '_')}`,
+        };
+      }
+
+      case 'drive_smart_name': {
+        const res = await executeAiPro({
+          action: 'drive-smart-name',
+          fileName: str(args.fileName, 180) || firstFileName || 'document.pdf',
+          text: str(args.text) || attachedText.slice(0, 5000),
+        });
+        if (res.status !== 200) {
+          return { name, label: 'Smart Drive Auto-Namer', status: 'error', detail: String(res.payload.error || 'Failed'), markdown: '' };
+        }
+        const p: any = res.payload;
+        const md = [
+          `### Smart Google Drive Metadata`,
+          `- **Suggested Filename:** \`${p.suggestedFileName}\``,
+          `- **Suggested Folder:** \`${p.suggestedFolder}\``,
+          `- **Tags:** ${(Array.isArray(p.tags) ? p.tags : []).map((t: string) => `\`#${t}\``).join(' ')}`,
+          `- **Description:** ${p.description}`,
+        ].join('\n');
+        return {
+          name,
+          label: 'Smart Drive Auto-Namer',
+          status: 'done',
+          detail: String(p.suggestedFileName || 'Metadata ready'),
+          markdown: md,
+        };
+      }
+
+      default:
+        return { name, label: name, status: 'error', detail: 'Unknown server tool', markdown: '' };
+    }
+  } catch (err: any) {
+    return {
+      name,
+      label: name,
+      status: 'error',
+      detail: err?.message || 'Tool execution error',
+      markdown: '',
+    };
+  }
+}
 
 function buildServerBackupResponse(body: ChatRequestBody): {
   reply: string;
@@ -911,11 +1917,28 @@ function buildServerBackupResponse(body: ChatRequestBody): {
         args: { mode: /vector|logo/i.test(low) ? 'vector-sharp' : 'photo-clarity', upscaleFactor: /4x|4k/i.test(low) ? 4 : 2 },
       });
     }
-    if (calls.length === 0 && /\b(cover\s*studio|open\s+cover)\b/i.test(low)) {
+    const urlMatch = text.match(/https?:\/\/[^\s]+/i);
+    if (/\bqr(\s*code)?\b/i.test(low) && urlMatch) {
+      calls.push({ name: 'generate_qr_code', args: { content: urlMatch[0], format: 'png' } });
+    }
+    const hasVideo = allFiles.some((f) => ['mp4', 'webm', 'mov', 'm4v', 'mkv'].includes(f.extension));
+    if (hasVideo && /\b(trim|compress|enhance|watermark|mute|crop|video)\b/i.test(low)) {
+      calls.push({
+        name: 'process_video',
+        args: {
+          qualityTier: /compress|small/i.test(low) ? 'social-compact' : 'studio-hd',
+          enhancePreset: /enhance|hd|sharp/i.test(low) ? 'hd-cinema' : 'none',
+          muteAudio: /\bmute\b/i.test(low),
+        },
+      });
+    }
+    if (calls.length === 0 && /\b(certificate|certificates|diploma)\b/i.test(low)) {
+      calls.push({ name: 'navigate_workspace', args: { view: 'tools', pdfTool: 'pdf-certificate' } });
+    } else if (calls.length === 0 && /\b(cover\s*studio|open\s+cover)\b/i.test(low)) {
       calls.push({ name: 'navigate_workspace', args: { view: 'studio' } });
     } else if (calls.length === 0 && /\b(pdf\s*tools|office\s*tools)\b/i.test(low)) {
       calls.push({ name: 'navigate_workspace', args: { view: 'tools' } });
-    } else if (calls.length === 0 && /\b(image\s*tools|image\s*studio)\b/i.test(low)) {
+    } else if (calls.length === 0 && /\b(image\s*tools|image\s*studio|video\s*studio)\b/i.test(low)) {
       calls.push({ name: 'navigate_workspace', args: { view: 'image-tools' } });
     }
   }
@@ -1323,8 +2346,74 @@ export async function executePaperLinkChat(
       };
     }
 
-    const functionCalls = response.functionCalls || [];
-    const replyText = (response.text || '').trim();
+    const rawFunctionCalls = response.functionCalls || [];
+    let replyText = (response.text || '').trim();
+
+    // Split server-side AI Pro tools vs client-side browser studio tools
+    const serverCalls = rawFunctionCalls
+      .filter((fc) => fc.name && SERVER_SIDE_TOOL_NAMES.has(fc.name))
+      .slice(0, 4);
+    const clientCalls = rawFunctionCalls
+      .filter((fc) => fc.name && !SERVER_SIDE_TOOL_NAMES.has(fc.name))
+      .map((fc) => ({
+        id: fc.id,
+        name: fc.name || '',
+        args: { ...(fc.args || {}) } as Record<string, any>,
+      }));
+
+    // Execute server-side AI tools in parallel and stitch outputs cleanly
+    let serverToolSteps: Array<{
+      name: string;
+      label: string;
+      status: 'done' | 'error';
+      detail: string;
+    }> = [];
+
+    if (serverCalls.length > 0) {
+      const results = await Promise.all(
+        serverCalls.map((fc) =>
+          runServerSideToolCall(fc.name || '', (fc.args || {}) as Record<string, any>, body)
+        )
+      );
+
+      serverToolSteps = results.map((r) => ({
+        name: r.name,
+        label: r.label,
+        status: r.status,
+        detail: r.detail,
+      }));
+
+      const markdownBlocks = results
+        .map((r) => r.markdown.trim())
+        .filter((m) => m.length > 0);
+      if (markdownBlocks.length > 0) {
+        replyText = replyText
+          ? `${replyText}\n\n${markdownBlocks.join('\n\n---\n\n')}`
+          : markdownBlocks.join('\n\n---\n\n');
+      } else if (!replyText) {
+        const firstErr = results.find((r) => r.status === 'error');
+        if (firstErr) {
+          replyText = `Could not complete **${firstErr.label}**: ${firstErr.detail}`;
+        }
+      }
+
+      // Smart chaining: if Gemini also queued `text_to_pdf` in the same turn,
+      // automatically inject the server tool's real translated/humanized/corrected text!
+      const lastTextResult = [...results].reverse().find((r) => r.rawOutputText && r.rawOutputText.trim().length > 0);
+      if (lastTextResult?.rawOutputText) {
+        for (const cc of clientCalls) {
+          if (cc.name === 'text_to_pdf') {
+            const currentContent = typeof cc.args.contentText === 'string' ? cc.args.contentText.trim() : '';
+            if (currentContent.length < 40) {
+              cc.args.contentText = lastTextResult.rawOutputText;
+              if (!cc.args.title && lastTextResult.suggestedPdfTitle) {
+                cc.args.title = lastTextResult.suggestedPdfTitle;
+              }
+            }
+          }
+        }
+      }
+    }
 
     // Extract Google Search grounding sources safely
     const groundingChunks =
@@ -1348,11 +2437,8 @@ export async function executePaperLinkChat(
       status: 200,
       payload: {
         reply: replyText,
-        functionCalls: functionCalls.map((fc) => ({
-          id: fc.id,
-          name: fc.name,
-          args: fc.args || {},
-        })),
+        functionCalls: clientCalls,
+        serverToolSteps,
         sources,
         modelUsed: activeModel,
         thinkingLevel: activeThinkingLevel,

@@ -2539,6 +2539,16 @@ export default function App() {
             defaultSpeedMode={aiDefaultSpeed}
             onSpeedModeChange={setAiDefaultSpeed}
             onCloseAi={() => navigateView('home')}
+            onNavigateView={navigateView}
+            onOpenPdfTool={openPdfTool}
+            onOpenImageTool={openImageTool}
+            onOpenDocInCoverStudio={handleReceivePdfFromTools}
+            onUseImageAsCoverLogo={(dataUrl) => {
+              setCoverData((prev) => ({ ...prev, logoUrl: dataUrl }));
+              selectStudioSection('editor');
+              navigateView('studio');
+              setCurrentStep(3);
+            }}
           />
         </Suspense>
       ) : activeView === 'home' ? (
