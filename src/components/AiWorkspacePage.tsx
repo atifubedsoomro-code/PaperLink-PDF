@@ -1494,6 +1494,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
               >
                 <button
                   type="button"
+                  data-compact-control="true"
                   onClick={() => openPanelItem(sf.id, hasLivePreview)}
                   title={`Open ${sf.name} in right panel`}
                   className="inline-flex items-center gap-1.5 min-w-0 hover:underline cursor-pointer"
@@ -1507,10 +1508,11 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                 </button>
                 <button
                   type="button"
+                  data-compact-control="true"
                   onClick={() => handleRemoveSavedFile(activeConversation.id, sf.id)}
                   aria-label={`Remove ${sf.name} from conversation context`}
                   title="Remove from follow-up context"
-                  className={`${mutedText} hover:text-red-400 cursor-pointer shrink-0`}
+                  className={`${mutedText} hover:text-red-400 cursor-pointer shrink-0 p-0.5`}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -1612,7 +1614,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
             }}
             placeholder="Ask PaperLink AI to analyze, write, rewrite, or build…"
             aria-label="Message PaperLink AI"
-            className={`w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-[15px] leading-relaxed focus:outline-none max-h-[180px] overflow-y-auto ${
+            className={`w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-base sm:text-[15px] leading-relaxed focus:outline-none max-h-[180px] overflow-y-auto ${
               workspaceDark ? 'placeholder:text-[#8E9DB6]' : 'placeholder:text-[#64748B]'
             }`}
           />
@@ -1695,7 +1697,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
   return (
     <div
       id="paperlink-ai-workspace"
-      className={`${workspaceDark ? 'dark ' : ''}fixed inset-0 z-50 flex h-dvh w-screen overflow-hidden ${bgCanvas} ${
+      className={`${workspaceDark ? 'dark ' : ''}fixed inset-0 z-50 flex h-dvh w-full max-w-full overflow-hidden ${bgCanvas} ${
         isResizingSplit || isResizingSidebar ? 'select-none cursor-col-resize' : ''
       }`}
       onDragOver={(e) => {
@@ -1778,7 +1780,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
       {/* Main Workspace Area (No PaperLink Navbar — only floating sidebar reopen, output toggle & red Close AI button) */}
       <div className="relative flex flex-1 min-w-0 flex-col h-full">
         {/* Minimal Corner Action Controls (NO full top bar) */}
-        <div className="pointer-events-none absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2">
+        <div className="pointer-events-none absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 z-30 flex items-center justify-between gap-2">
           <div className="pointer-events-auto flex items-center gap-1.5">
             <button
               type="button"
@@ -2204,7 +2206,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                 </div>
 
                 {/* Bottom Docked Composer */}
-                <div className="shrink-0 px-4 pb-4 pt-2 sm:px-6">
+                <div className="shrink-0 px-3 sm:px-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2">
                   {renderComposer(false)}
                 </div>
               </>

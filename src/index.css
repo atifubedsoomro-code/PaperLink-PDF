@@ -176,13 +176,54 @@ html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label):not
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
   }
 
   body {
     background-color: var(--pl-bg);
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #root {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+
+  pre {
+    max-width: 100%;
   }
 
   h1,
@@ -194,6 +235,15 @@ html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label):not
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Prevent iOS Safari & mobile browsers from auto-zooming when focusing inputs smaller than 16px */
+@media (max-width: 767px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]):not(#printable-cover-sheet input),
+  textarea:not(#printable-cover-sheet textarea),
+  select:not(#printable-cover-sheet select) {
+    font-size: 16px !important;
   }
 }
 
@@ -266,16 +316,18 @@ textarea:focus-visible,
   outline-color: #facc15;
 }
 
-/* Minimum 44x44px touch targets on touch/coarse-pointer devices */
+/* Minimum 44x44px touch targets on touch/coarse-pointer devices without stretching inline links or compact chips */
 @media (pointer: coarse) {
   button:not([data-compact-control="true"]),
-  a[href],
-  [role="button"],
-  [role="tab"],
+  [role="button"]:not([data-compact-control="true"]),
+  [role="tab"]:not([data-compact-control="true"]),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]) {
     min-height: 44px;
-    min-width: 44px;
+  }
+
+  a[href]:not(p a):not(li a):not(span a):not([data-compact-control="true"]) {
+    min-height: 44px;
   }
 
   /* Keep thin 4px progress bar buttons visually slim while preserving comfortable vertical tap target */

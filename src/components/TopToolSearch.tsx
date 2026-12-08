@@ -681,7 +681,7 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
           <div
             id="paperlink-tool-search-list"
             role="listbox"
-            className="absolute right-0 mt-2.5 w-[340px] sm:w-[400px] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] z-50 overflow-hidden"
+            className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2.5 sm:w-[400px] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] z-50 overflow-hidden"
           >
             <div className="p-2.5 border-b border-slate-100 dark:border-zinc-800/80 bg-slate-50/75 dark:bg-zinc-900/50">
               <div className="relative flex items-center">
