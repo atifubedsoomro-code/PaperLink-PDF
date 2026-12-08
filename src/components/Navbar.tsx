@@ -659,7 +659,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     if (currentStage.kind === 'spiderman-tools' && (engageToggle || roamingHovered)) {
       return engageToggle && onOpenFeedback
         ? { text: 'Are you loving PaperLink? Tell us!', isFeedback: true, actionLabel: 'Feedback' }
-        : { text: 'Try 21+ PDF & Office Tools!', actionLabel: 'Explore' };
+        : { text: `Try ${PDF_NAV_CATEGORIES.reduce((n, c) => n + c.items.length, 0)} PDF & Office Tools!`, actionLabel: 'Explore' };
     }
     if (!roamingHovered) {
       return null;
@@ -932,8 +932,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-zinc-400">
                       {openDropdown === 'tools'
-                        ? '22 document utilities organized by workflow'
-                        : '17 photo, batch & video tools organized by workflow'}
+                        ? `${PDF_NAV_CATEGORIES.reduce((n, c) => n + c.items.length, 0)} document utilities organized by workflow`
+                        : `${IMAGE_NAV_CATEGORIES.reduce((n, c) => n + c.items.length, 0)} photo, batch & video tools organized by workflow`}
                     </p>
                   </div>
                   <button
@@ -975,34 +975,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                       ))}
                     </div>
 
-                    <div>
-                      {(() => {
-                        const convCat = PDF_NAV_CATEGORIES[3];
-                        return (
-                          <div>
-                            <h4 className="px-2 pb-1 mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
-                              {convCat.category}
-                            </h4>
-                            <div className="space-y-0.5">
-                              {convCat.items.map((tool) => {
-                                const Icon = tool.icon;
-                                return (
-                                  <button
-                                    key={tool.id}
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => handleSelectPdfMenuTool(tool.id)}
-                                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/85 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-                                  >
-                                    <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
-                                    <span className="truncate">{tool.label}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
+                    <div className="space-y-3">
+                      {PDF_NAV_CATEGORIES.slice(3).map((cat) => (
+                        <div key={cat.category}>
+                          <h4 className="px-2 pb-1 mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-zinc-800/75">
+                            {cat.category}
+                          </h4>
+                          <div className="space-y-0.5">
+                            {cat.items.map((tool) => {
+                              const Icon = tool.icon;
+                              return (
+                                <button
+                                  key={tool.id}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => handleSelectPdfMenuTool(tool.id)}
+                                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/85 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                                >
+                                  <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+                                  <span className="truncate">{tool.label}</span>
+                                </button>
+                              );
+                            })}
                           </div>
-                        );
-                      })()}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ) : (

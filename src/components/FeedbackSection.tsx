@@ -458,16 +458,14 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
       window.dispatchEvent(new Event('paperlink-feedback-updated'));
 
       setSubmitBanner(
-        syncedToSheet
-          ? `Thank you! Feedback ${pendingEntry.feedbackId} is live in Google Sheets & Reviews.`
-          : persistedOnline
+        persistedOnline
           ? `Thank you! Feedback ${pendingEntry.feedbackId} is now live in Reviews.`
           : `Thank you! Feedback ${pendingEntry.feedbackId} has been saved locally.`
       );
       onTaskComplete?.({
-        headline: syncedToSheet ? 'Synced to Google Sheet' : 'Feedback Published',
+        headline: 'Feedback Published',
         subtext: `Thank you! ${pendingEntry.feedbackId} (${pendingEntry.rating}/5★) is now visible in Reviews.`,
-        statusLabel: syncedToSheet ? 'Google Sheet Synced' : 'Live Review Published',
+        statusLabel: 'Review Published',
       });
 
       setDetails('');
@@ -797,13 +795,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
           className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 hover:underline cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className={`w-3 h-3 ${isRefreshingFeed ? 'animate-spin' : ''}`} />
-          <span>
-            {feedSource === 'google-sheet'
-              ? 'Sheet Sync'
-              : feedSource === 'firestore'
-              ? 'Live Sync'
-              : 'Refresh'}
-          </span>
+          <span>Refresh</span>
         </button>
       </div>
 
@@ -1000,7 +992,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
                       Help improve PaperLink
                     </h2>
                     <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      Submit anonymous feedback and track live team solutions synced with Google Sheets.
+                      Submit anonymous feedback and track live team solutions.
                     </p>
                   </div>
                 </div>

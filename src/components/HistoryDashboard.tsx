@@ -75,7 +75,7 @@ export const HistoryDashboard: React.FC<HistoryDashboardProps> = ({
           <div>
             <h2 className="text-base font-bold text-zinc-900 dark:text-white">Document Library</h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5 tabular-nums">
-              {documents.length} saved {documents.length === 1 ? 'document' : 'documents'} · Synced with your browser & Google account
+              {documents.length} saved {documents.length === 1 ? 'document' : 'documents'}
             </p>
           </div>
         </div>

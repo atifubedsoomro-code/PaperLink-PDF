@@ -193,17 +193,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-yellow-400" />
                   100% browser-private processing
                 </span>
-                <span aria-hidden="true">·</span>
-                <a
-                  href={CHROME_EXTENSION_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-200 hover:text-amber-700 dark:hover:text-yellow-400 hover:underline transition-colors"
-                >
-                  <Puzzle className="w-3.5 h-3.5 text-amber-700 dark:text-yellow-400" />
-                  <span>Add Chrome Extension on PC</span>
-                  <ExternalLink className="w-3 h-3 opacity-75" />
-                </a>
               </div>
             </div>
 
@@ -332,7 +321,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 </h3>
                                 <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 leading-snug line-clamp-2">
                                   {isFeaturedEdit
-                                    ? 'Work on a single PDF with every editing, watermark, scan/crop, organize, compress, security & export tool in one unified sidebar.'
+                                    ? 'Work on a single PDF with every editing, watermark, scan/crop, organize, compress, security & export tool in one unified workspace.'
                                     : tool.desc}
                                 </p>
                               </div>

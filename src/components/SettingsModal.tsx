@@ -35,7 +35,6 @@ import { FeedbackSection } from './FeedbackSection';
 import { MiniAiRobot } from './MiniAiRobot';
 import { GOOGLE_APPS_SCRIPT_TEMPLATE } from '../services/feedbackSheets';
 import { FEEDBACK_ADMIN_EMAIL, saveSharedFeedbackSheetUrl } from '../firebase';
-import { AppInstallMiniButton } from './PWAInstallButton';
 
 export type ThemeMode = 'studio' | 'green' | 'light' | 'dark';
 export type TextSizePreset = 'small' | 'medium' | 'large';
@@ -293,7 +292,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
                 <div className="min-w-0">
                   <h3 id="settings-modal-title" className="font-extrabold text-zinc-950 dark:text-white text-sm tracking-tight truncate">
-                    {activeTab === 'feedback' ? 'Feedback & Sheet Sync' : 'Settings'}
+                    {activeTab === 'feedback' ? 'Feedback' : 'Settings'}
                   </h3>
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                     {activeTab === 'feedback' ? 'Reviews & live updates' : 'Themes, studio defaults & AI'}
@@ -349,7 +348,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="px-4 py-3.5 overflow-y-auto flex-1">
           {activeTab === 'feedback' ? (
             <div className="space-y-3">
-              {/* Compact 2-Way Google Sheets Sync Connection Bar */}
+              {/* Admin-only 2-Way Google Sheets Sync Connection Bar */}
+              {user?.email?.toLowerCase() === FEEDBACK_ADMIN_EMAIL.toLowerCase() && (
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/60 p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -417,6 +417,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 )}
               </div>
+              )}
 
               <FeedbackSection
                 variant="settings"
@@ -437,7 +438,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <Palette className="w-3 h-3 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)]" />
                     <span>Appearance</span>
                   </p>
-                  <AppInstallMiniButton />
                 </div>
 
                 {/* Interactive Theme Swatch Cards */}
@@ -741,9 +741,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                         {user
                           ? accessToken
-                            ? 'Auto sign-in on · Drive connected'
-                            : 'Auto sign-in on · Drive connects in Studio'
-                          : 'Sign in once to stay remembered'}
+                            ? 'Google Drive connected'
+                            : 'Signed in'
+                          : 'Sign in to sync your profile & presets'}
                       </p>
                     </div>
                   </div>
@@ -839,11 +839,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Cookie &amp; privacy settings</span>
                   </button>
-                  {consentChoice && (
-                    <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 shrink-0">
-                      Optional: {consentChoice === 'accepted' ? 'Accepted' : 'Declined'}
-                    </span>
-                  )}
                 </div>
               )}
             </div>

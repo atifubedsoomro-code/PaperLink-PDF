@@ -1301,7 +1301,7 @@ export const PassportPhotoMakerTool: React.FC<PassportPhotoMakerToolProps> = ({
                       htmlFor="step1-size-preset"
                       className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
                     >
-                      Target photo size (remembered automatically)
+                      Target photo size
                     </label>
                     <select
                       id="step1-size-preset"
