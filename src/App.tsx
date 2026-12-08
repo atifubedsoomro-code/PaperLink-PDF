@@ -1028,6 +1028,29 @@ export default function App() {
     upsertMeta('name', 'description', meta.description);
     upsertMeta('property', 'og:title', meta.title);
     upsertMeta('property', 'og:description', meta.description);
+    upsertMeta('name', 'robots', isNotFound ? 'noindex, nofollow' : 'index, follow');
+
+    const canonicalOrigin = 'https://paperlink-pdf.vercel.app';
+    let canonicalPath = '/';
+    if (activeView === 'studio') {
+      canonicalPath = studioSection === 'library' ? '/studio/library' : '/studio';
+    } else if (activeView === 'tools') {
+      canonicalPath = `/tools/${activePdfTool}`;
+    } else if (activeView === 'image-tools') {
+      canonicalPath = `/image-tools/${activeImageTool}`;
+    } else if (activeView !== 'home') {
+      canonicalPath = `/${activeView}`;
+    }
+    const canonicalUrl = `${canonicalOrigin}${canonicalPath}`;
+    upsertMeta('property', 'og:url', canonicalUrl);
+
+    let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.setAttribute('href', canonicalUrl);
   }, [activeView, studioSection, activePdfTool, activeImageTool, isNotFound]);
 
   // Sync 3-mode Theme (Default Studio Cobalt, Light Gold, Dark Gold) to document root

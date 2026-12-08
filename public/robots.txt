@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://paperlink-pdf.vercel.app/sitemap.xml

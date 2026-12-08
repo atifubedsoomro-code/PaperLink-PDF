@@ -51,10 +51,24 @@ export default defineConfig(() => {
             '**/*.mp4',
             '**/*.webm',
             '**/*.pdf',
-            '**/ort*.js',
+            '**/*.wasm',
+            '**/ort*',
             '**/pdf.worker*.mjs',
+            '**/xlsx-*.js',
+            '**/pdfSecurity-*.js',
+            '**/pdfService-*.js',
+            '**/pdfjsClient-*.js',
+            '**/pdfToolkit-*.js',
+            '**/es-*.js',
+            '**/lib-*.js',
           ],
-          navigateFallbackDenylist: [/^\/google[a-z0-9]+\.html$/i, /^\/api\//, /^\/__\//],
+          navigateFallbackDenylist: [
+            /^\/google[a-z0-9]+\.html$/i,
+            /^\/sitemap\.xml$/i,
+            /^\/robots\.txt$/i,
+            /^\/api\//,
+            /^\/__\//,
+          ],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -89,6 +103,29 @@ export default defineConfig(() => {
         },
       }),
     ],
+    build: {
+      target: 'es2020',
+      cssCodeSplit: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+              return 'react-vendor';
+            }
+            if (id.includes('/firebase/') || id.includes('/@firebase/')) {
+              return 'firebase-vendor';
+            }
+            if (id.includes('/motion/') || id.includes('/framer-motion/')) {
+              return 'motion-vendor';
+            }
+            if (id.includes('/lucide-react/')) {
+              return 'icons-vendor';
+            }
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
