@@ -392,6 +392,7 @@ const PDF_TOOL_ALIASES: Record<string, PdfToolTab> = {
 };
 
 const VALID_IMAGE_TOOLS: ReadonlySet<ImageToolTab> = new Set<ImageToolTab>([
+  'passport-photo',
   'quality-enhance',
   'video-watermark',
   'video-enhance',

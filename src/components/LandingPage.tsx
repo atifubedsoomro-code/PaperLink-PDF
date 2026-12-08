@@ -34,6 +34,7 @@ import {
   Building2,
   Briefcase,
   Wand2,
+  UserSquare2,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AppView } from './Navbar';
@@ -111,6 +112,7 @@ const DESIGNER_IMAGE_TOOLS: Array<{
   { id: 'video-enhance', title: 'Video Quality Enhancer', desc: 'Boost sharpness, HDR contrast & up to 4K HD.', icon: Film },
   { id: 'video-trim', title: 'Trim, Crop & Speed Video', desc: 'Lightweight clip cutter, 9:16 crop & speed.', icon: Scissors },
   { id: 'video-compress', title: 'Video Compress & Convert', desc: 'Master bitrate or shrink clips without blur.', icon: Minimize2 },
+  { id: 'passport-photo', title: 'Passport Photo Maker', desc: 'Auto face crop, outfits, blue/white BG & 300 DPI sheets.', icon: UserSquare2 },
   { id: 'quality-enhance', title: 'Vector & Photo Enhancer', desc: '2x/4x HD upscale, edge sharpen & denoise.', icon: Wand2 },
   { id: 'bg-remove', title: 'Background Remover', desc: 'Strip backgrounds cleanly with split preview.', icon: Eraser },
   { id: 'bulk-bg-remove', title: 'Bulk BG Remover', desc: 'Batch-cut product shots into one ZIP.', icon: Layers },

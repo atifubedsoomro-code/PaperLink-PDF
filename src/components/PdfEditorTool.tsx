@@ -30,6 +30,14 @@ import {
   ShieldCheck,
   History,
   PanelLeft,
+  MousePointer2,
+  ZoomIn,
+  ZoomOut,
+  PanelRightClose,
+  PanelRightOpen,
+  FileUp,
+  GalleryHorizontalEnd,
+  HelpCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PreviewTarget } from './DocumentPreviewModal';
@@ -54,6 +62,10 @@ import {
   SidebarToolSection,
 } from './PdfEditorSidebarPanels';
 import { FieldPreviewButton } from './FieldPreviewButton';
+import {
+  PdfEditorSpotlight,
+  PDF_EDITOR_TOUR_STORAGE_KEY,
+} from './PdfEditorSpotlight';
 
 interface PdfEditorToolProps {
   externalFile?: File | null;
@@ -142,6 +154,48 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
   const [lastSavedStatus, setLastSavedStatus] = useState<string | null>(null);
   const [dirtyFields, setDirtyFields] = useState<Record<string, boolean>>({});
   const [isPreviewingField, setIsPreviewingField] = useState(false);
+  const [canvasZoom, setCanvasZoom] = useState<number>(100);
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
+  const [showFilmstrip, setShowFilmstrip] = useState<boolean>(true);
+  const [showEditorTour, setShowEditorTour] = useState<boolean>(false);
+  const [toolbarTooltip, setToolbarTooltip] = useState<{
+    label: string;
+    hint?: string;
+    top: number;
+    left: number;
+  } | null>(null);
+
+  // Show one-time toolbar spotlight guide automatically for first-time PDF Editor users
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(PDF_EDITOR_TOUR_STORAGE_KEY) === '1') return;
+    } catch {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setShowEditorTour(true);
+    }, 420);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const showToolTip = (
+    e: React.MouseEvent<HTMLElement>,
+    label: string,
+    hint?: string
+  ) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clampedLeft = Math.max(
+      76,
+      Math.min(window.innerWidth - 76, rect.left + rect.width / 2)
+    );
+    setToolbarTooltip({
+      label,
+      hint,
+      top: rect.bottom + 8,
+      left: clampedLeft,
+    });
+  };
+  const hideToolTip = () => setToolbarTooltip(null);
 
   const markDirty = (key: string) =>
     setDirtyFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -705,8 +759,13 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
     }
   };
 
+  const activeToolMeta =
+    SIDEBAR_TOOL_GROUPS.flatMap((g) => g.items).find((it) => it.id === sidebarSection) ??
+    SIDEBAR_TOOL_GROUPS[0].items[0];
+  const ActiveToolIcon = activeToolMeta.icon;
+
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col flex-1 min-h-0 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#14161c] overflow-hidden shadow-sm">
       {/* Hidden global inputs */}
       <input
         ref={pdfInputRef}
@@ -731,174 +790,514 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
         }}
       />
 
-      {/* Parent Workspace Master Header */}
-      <LiquidCrystalCard accentGlow="yellow" className="rounded-2xl p-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <MiniAiRobot
-              variant="topbar"
-              popupPlacement="below-left"
-              externalPopup={null}
-              quickActions={[
-                { label: sourceFile ? 'Switch PDF' : 'Open PDF', onClick: () => pdfInputRef.current?.click() },
-                ...(sourceFile ? [{ label: 'Download', onClick: () => void handleExportOrSavePdf('download') }] : []),
-              ]}
-              title="Click to say hi or hover for quick PDF actions!"
-              sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]"
-            />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                <span className="font-bold uppercase tracking-wider text-amber-700 dark:text-yellow-400 flex items-center gap-1">
-                  <PanelLeft className="w-3.5 h-3.5" />
-                  <span>PDF Studio</span>
-                </span>
-                {sourceFile && (
-                  <>
-                    <span className="text-zinc-400" aria-hidden="true">·</span>
-                    <span className="text-zinc-600 dark:text-zinc-400 truncate max-w-xs sm:max-w-md tabular-nums">
-                      {sourceFile.name} · {pagePreviews.length}p · {formatBytes(sourceFile.size)}
-                    </span>
-                  </>
-                )}
-              </div>
-              <h2 className="text-sm font-bold text-zinc-950 dark:text-white mt-0.5 truncate">
-                All-in-One PDF Editor
-              </h2>
-            </div>
-          </div>
+      {/* ==================== TOP APPLICATION BAR (PHOTOSHOP / FIGMA STYLE) ==================== */}
+      <header className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#16181f]">
+        {/* Zone 1: Document Title & Open/Switch */}
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            data-compact-control="true"
+            data-pdf-tour="open-pdf"
+            onClick={() => pdfInputRef.current?.click()}
+            title={sourceFile ? 'Switch PDF document' : 'Open PDF document'}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-800 dark:text-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <FileUp className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>{sourceFile ? 'Open' : 'Open PDF'}</span>
+          </button>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {revisionHistory.length > 0 && (
-              <LiquidCrystalButton
-                variant="neutral"
-                disabled={isWorking}
-                onClick={handleUndoPdfRevision}
-                title={`Undo: ${revisionHistory[revisionHistory.length - 1]?.label}`}
-                className="px-3 py-2 rounded-xl text-xs whitespace-nowrap"
-              >
-                <History className="w-3.5 h-3.5 text-amber-500" />
-                <span>Undo PDF ({revisionHistory.length})</span>
-              </LiquidCrystalButton>
-            )}
-
-            <LiquidCrystalButton
-              variant="neutral"
-              onClick={() => pdfInputRef.current?.click()}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap"
-            >
-              <Upload className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-              <span>{sourceFile ? 'Switch PDF' : 'Open PDF'}</span>
-            </LiquidCrystalButton>
-
+          <div className="min-w-0 flex items-center gap-1.5 text-xs">
+            <span className="font-semibold text-zinc-900 dark:text-zinc-100 truncate max-w-[140px] sm:max-w-[240px]">
+              {sourceFile ? sourceFile.name : 'PDF Editor'}
+            </span>
             {sourceFile && (
-              <>
-                {onPreviewDocument && (
-                  <LiquidCrystalButton
-                    variant="neutral"
-                    disabled={isWorking}
-                    onClick={() => void handleExportOrSavePdf('preview')}
-                    className="px-3 py-2 rounded-xl text-xs whitespace-nowrap"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Preview</span>
-                  </LiquidCrystalButton>
-                )}
-
-                <LiquidCrystalButton
-                  variant="primary"
-                  disabled={isWorking}
-                  onClick={() => void handleExportOrSavePdf('download')}
-                  className="px-3.5 py-2 rounded-xl text-xs whitespace-nowrap"
-                >
-                  {isWorking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                  <span>
-                    Download PDF{elements.length > 0 ? ` (+${elements.length})` : ''}
-                  </span>
-                </LiquidCrystalButton>
-
-                <LiquidCrystalButton
-                  variant="secondary"
-                  disabled={isWorking}
-                  onClick={() => void handleExportOrSavePdf('cover')}
-                  className="px-3 py-2 rounded-xl text-xs whitespace-nowrap"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>QR Cover</span>
-                </LiquidCrystalButton>
-              </>
+              <span className="hidden sm:inline text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                · {pagePreviews.length}p · {formatBytes(sourceFile.size)}
+              </span>
             )}
           </div>
         </div>
 
-        {lastSavedStatus && (
-          <div className="mt-3 pt-2.5 border-t border-zinc-200 dark:border-zinc-800 flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{lastSavedStatus}</span>
+        {/* Zone 2: Center Zoom & Page Controls (when document loaded) */}
+        {sourceFile && (
+          <div className="hidden md:flex items-center gap-1 bg-zinc-100/90 dark:bg-[#0e1015] border border-zinc-200/80 dark:border-zinc-800 rounded-lg p-0.5">
+            <button
+              type="button"
+              data-compact-control="true"
+              onClick={() => setCanvasZoom((z) => Math.max(50, z - 15))}
+              title="Zoom out"
+              aria-label="Zoom out"
+              className="w-6 h-6 rounded flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              data-compact-control="true"
+              onClick={() => setCanvasZoom(100)}
+              title="Reset zoom to 100%"
+              className="px-1.5 h-6 rounded text-[11px] font-mono tabular-nums text-zinc-700 dark:text-zinc-200 hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              {canvasZoom}%
+            </button>
+            <button
+              type="button"
+              data-compact-control="true"
+              onClick={() => setCanvasZoom((z) => Math.min(180, z + 15))}
+              title="Zoom in"
+              aria-label="Zoom in"
+              className="w-6 h-6 rounded flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+
+            <div className="w-px h-4 bg-zinc-300 dark:bg-zinc-700 mx-0.5" aria-hidden="true" />
+
+            <button
+              type="button"
+              data-compact-control="true"
+              disabled={currentPage <= 1}
+              onClick={() => {
+                setCurrentPage((p) => Math.max(1, p - 1));
+                setSelectedId(null);
+              }}
+              aria-label="Previous page"
+              title="Previous page"
+              className="w-6 h-6 rounded flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <span className="px-1.5 text-[11px] font-mono tabular-nums text-zinc-700 dark:text-zinc-200 whitespace-nowrap">
+              {currentPage} / {pagePreviews.length}
+            </span>
+            <button
+              type="button"
+              data-compact-control="true"
+              disabled={currentPage >= pagePreviews.length}
+              onClick={() => {
+                setCurrentPage((p) => Math.min(pagePreviews.length, p + 1));
+                setSelectedId(null);
+              }}
+              aria-label="Next page"
+              title="Next page"
+              className="w-6 h-6 rounded flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 disabled:opacity-35 cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
-      </LiquidCrystalCard>
 
-      {/* Main Split Workspace: Left Proper Sidebar + Right Interactive PDF Stage */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT ALL-IN-ONE SIDEBAR */}
-        <aside className="lg:col-span-4 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-3 lg:sticky lg:top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">
-                PDF &amp; Office Tools
-              </span>
-              {selectedElement && sidebarSection !== 'canvas' && (
+        {/* Zone 3: History, Export Actions & Inspector Toggle */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {revisionHistory.length > 0 && (
+            <button
+              type="button"
+              data-compact-control="true"
+              disabled={isWorking}
+              onClick={handleUndoPdfRevision}
+              title={`Undo last PDF transform: ${revisionHistory[revisionHistory.length - 1]?.label}`}
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer whitespace-nowrap disabled:opacity-50"
+            >
+              <History className="w-3.5 h-3.5 text-amber-500" />
+              <span className="hidden sm:inline tabular-nums">Undo ({revisionHistory.length})</span>
+            </button>
+          )}
+
+          {sourceFile && (
+            <>
+              {onPreviewDocument && (
                 <button
                   type="button"
-                  onClick={() => setSidebarSection('canvas')}
-                  className="text-[11px] font-bold text-amber-600 dark:text-yellow-400 hover:underline cursor-pointer"
+                  data-compact-control="true"
+                  disabled={isWorking}
+                  onClick={() => void handleExportOrSavePdf('preview')}
+                  title="Preview final PDF"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
-                  Edit Selected Layer
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Preview</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                data-compact-control="true"
+                disabled={isWorking}
+                onClick={() => void handleExportOrSavePdf('cover')}
+                title="Send to QR Cover Studio"
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>QR Cover</span>
+              </button>
+
+              <button
+                type="button"
+                data-compact-control="true"
+                disabled={isWorking}
+                onClick={() => void handleExportOrSavePdf('download')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                {isWorking ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  Export PDF{elements.length > 0 ? ` (${elements.length})` : ''}
+                </span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            data-compact-control="true"
+            onClick={() => setShowEditorTour(true)}
+            onMouseEnter={(e) => showToolTip(e, 'Toolbar Guide', 'Replay quick spotlight tour')}
+            onMouseLeave={hideToolTip}
+            aria-label="Open PDF editor toolbar guide"
+            className="inline-flex w-8 h-8 rounded-lg items-center justify-center border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:text-blue-600 dark:hover:text-blue-400 text-zinc-500 dark:text-zinc-400 transition-colors cursor-pointer shrink-0"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-compact-control="true"
+            onClick={() => setInspectorOpen((v) => !v)}
+            title={inspectorOpen ? 'Hide properties panel' : 'Show properties panel'}
+            aria-label={inspectorOpen ? 'Hide properties panel' : 'Show properties panel'}
+            className="hidden lg:inline-flex w-8 h-8 rounded-lg items-center justify-center border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+          >
+            {inspectorOpen ? (
+              <PanelRightClose className="w-4 h-4" />
+            ) : (
+              <PanelRightOpen className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {lastSavedStatus && (
+        <div className="shrink-0 px-3 py-1.5 border-b border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{lastSavedStatus}</span>
+        </div>
+      )}
+
+      {/* ==================== TOP HORIZONTAL PRO TOOLBAR (PHOTOSHOP / ILLUSTRATOR STYLE) ==================== */}
+      <nav
+        aria-label="PDF editor tools toolbar"
+        onScroll={hideToolTip}
+        className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 bg-zinc-50/95 dark:bg-[#1a1c24] border-b border-zinc-200 dark:border-zinc-800 overflow-x-auto no-scrollbar"
+      >
+        {/* Group 1: Direct Canvas Authoring Tools (always visible so users see full toolkit) */}
+        <div data-pdf-tour="canvas-tools" className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            data-compact-control="true"
+            aria-label="Select & Move"
+            onMouseEnter={(e) => showToolTip(e, 'Select & Move', 'Canvas Inspector')}
+            onMouseLeave={hideToolTip}
+            onClick={() => {
+              setSidebarSection('canvas');
+              setInspectorOpen(true);
+            }}
+            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all duration-150 cursor-pointer hover:scale-105 ${
+              sidebarSection === 'canvas'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-zinc-600 dark:text-zinc-300 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-700 dark:hover:text-blue-300'
+            }`}
+          >
+            <MousePointer2 className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-compact-control="true"
+            aria-label="Add Text"
+            disabled={!sourceFile}
+            onMouseEnter={(e) =>
+              showToolTip(e, 'Add Text', sourceFile ? 'Insert editable text box' : 'Open a PDF first')
+            }
+            onMouseLeave={hideToolTip}
+            onClick={() => {
+              if (!sourceFile) return;
+              handleAddText();
+              setSidebarSection('canvas');
+              setInspectorOpen(true);
+            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-zinc-700 dark:text-zinc-200 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-700 dark:hover:text-blue-300 hover:scale-105 transition-all duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-transparent"
+          >
+            <Type className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-compact-control="true"
+            aria-label="Insert Image"
+            disabled={!sourceFile}
+            onMouseEnter={(e) =>
+              showToolTip(e, 'Insert Image', sourceFile ? 'Place photo or logo' : 'Open a PDF first')
+            }
+            onMouseLeave={hideToolTip}
+            onClick={() => {
+              if (!sourceFile) return;
+              picInputRef.current?.click();
+            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-zinc-700 dark:text-zinc-200 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-700 dark:hover:text-blue-300 hover:scale-105 transition-all duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-transparent"
+          >
+            <ImageIcon className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-compact-control="true"
+            aria-label="Highlight"
+            disabled={!sourceFile}
+            onMouseEnter={(e) =>
+              showToolTip(e, 'Highlight', sourceFile ? 'Add translucent highlight' : 'Open a PDF first')
+            }
+            onMouseLeave={hideToolTip}
+            onClick={() => {
+              if (!sourceFile) return;
+              handleAddShape('highlight');
+              setSidebarSection('canvas');
+              setInspectorOpen(true);
+            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:scale-105 transition-all duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-transparent"
+          >
+            <Highlighter className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-compact-control="true"
+            aria-label="Whiteout & Redact"
+            disabled={!sourceFile}
+            onMouseEnter={(e) =>
+              showToolTip(e, 'Whiteout / Redact', sourceFile ? 'Cover text or area' : 'Open a PDF first')
+            }
+            onMouseLeave={hideToolTip}
+            onClick={() => {
+              if (!sourceFile) return;
+              handleAddShape('redact');
+              setSidebarSection('canvas');
+              setInspectorOpen(true);
+            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-zinc-700 dark:text-zinc-200 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-700 dark:hover:text-blue-300 hover:scale-105 transition-all duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-transparent"
+          >
+            <Square className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-compact-control="true"
+            aria-label="Outline Box"
+            disabled={!sourceFile}
+            onMouseEnter={(e) =>
+              showToolTip(e, 'Rectangle Box', sourceFile ? 'Draw bordered frame' : 'Open a PDF first')
+            }
+            onMouseLeave={hideToolTip}
+            onClick={() => {
+              if (!sourceFile) return;
+              handleAddShape('outline');
+              setSidebarSection('canvas');
+              setInspectorOpen(true);
+            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:scale-105 transition-all duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-transparent"
+          >
+            <Maximize2 className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            data-compact-control="true"
+            aria-label="Freehand Ink"
+            disabled={!sourceFile}
+            onMouseEnter={(e) =>
+              showToolTip(e, 'Draw Ink / Sign', sourceFile ? 'Freehand pen annotation' : 'Open a PDF first')
+            }
+            onMouseLeave={hideToolTip}
+            onClick={() => {
+              if (!sourceFile) return;
+              setShowDrawModal(true);
+            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:scale-105 transition-all duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-transparent"
+          >
+            <PenTool className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="w-px h-5 bg-zinc-300 dark:bg-zinc-700 mx-1 shrink-0" aria-hidden="true" />
+
+        {/* Group 2+: All PDF & Office Utility Tools */}
+        {SIDEBAR_TOOL_GROUPS.map((group, gIdx) => {
+          const nonCanvasItems = group.items.filter((it) => it.id !== 'canvas');
+          if (nonCanvasItems.length === 0) return null;
+          return (
+            <React.Fragment key={group.groupLabel}>
+              {gIdx > 0 && (
+                <div
+                  className="w-px h-5 bg-zinc-200 dark:bg-zinc-700/80 mx-1 shrink-0"
+                  aria-hidden="true"
+                />
+              )}
+              <div data-pdf-tour={`group-${gIdx}`} className="flex items-center gap-0.5 shrink-0">
+                {nonCanvasItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = sidebarSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-compact-control="true"
+                      aria-label={item.label}
+                      onMouseEnter={(e) => showToolTip(e, item.label, group.groupLabel)}
+                      onMouseLeave={hideToolTip}
+                      onClick={() => {
+                        setSidebarSection(item.id);
+                        setInspectorOpen(true);
+                      }}
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all duration-150 cursor-pointer hover:scale-105 ${
+                        active
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'text-zinc-600 dark:text-zinc-300 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-700 dark:hover:text-blue-300'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                    </button>
+                  );
+                })}
+              </div>
+            </React.Fragment>
+          );
+        })}
+
+        {/* Right-aligned quick canvas actions (Undo Layer, Pages strip toggle, Field Preview) */}
+        {sourceFile && (
+          <div className="ml-auto flex items-center gap-1 pl-2 shrink-0">
+            <FieldPreviewButton
+              visible={Boolean(dirtyFields['canvas-stage']) && Boolean(onPreviewDocument)}
+              loading={isPreviewingField}
+              onClick={() => void handlePreviewCanvasEdits()}
+            />
+            {elements.length > 0 && (
+              <button
+                type="button"
+                data-compact-control="true"
+                aria-label="Undo last layer"
+                onMouseEnter={(e) => showToolTip(e, 'Undo Layer', 'Remove last added overlay')}
+                onMouseLeave={hideToolTip}
+                onClick={() => {
+                  setElements((prev) => prev.slice(0, -1));
+                  setSelectedId(null);
+                }}
+                className="inline-flex items-center gap-1 px-2 h-8 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Undo</span>
+              </button>
+            )}
+            {pagePreviews.length > 1 && (
+              <button
+                type="button"
+                data-compact-control="true"
+                aria-label={showFilmstrip ? 'Hide page strip' : 'Show page strip'}
+                onMouseEnter={(e) =>
+                  showToolTip(e, showFilmstrip ? 'Hide Pages Strip' : 'Show Pages Strip')
+                }
+                onMouseLeave={hideToolTip}
+                onClick={() => setShowFilmstrip((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 h-8 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  showFilmstrip
+                    ? 'border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                    : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300'
+                }`}
+              >
+                <GalleryHorizontalEnd className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Pages</span>
+              </button>
+            )}
+          </div>
+        )}
+      </nav>
+
+      {/* Instant Floating Hover Tooltip for Top Toolbar */}
+      {toolbarTooltip && (
+        <div
+          role="tooltip"
+          style={{ top: toolbarTooltip.top, left: toolbarTooltip.left }}
+          className="fixed -translate-x-1/2 z-[120] pointer-events-none px-2.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-lg whitespace-nowrap text-center"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute left-1/2 -top-1 -translate-x-1/2 w-2 h-2 rotate-45 bg-zinc-900 dark:bg-zinc-100"
+          />
+          <p className="relative text-[11px] font-semibold leading-tight">
+            {toolbarTooltip.label}
+          </p>
+          {toolbarTooltip.hint && (
+            <p className="relative text-[10px] text-zinc-300 dark:text-zinc-600 leading-tight mt-0.5">
+              {toolbarTooltip.hint}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ==================== 2-COLUMN EDITOR BODY (WIDE CANVAS + RIGHT INSPECTOR) ==================== */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden">
+        {/* DOCKED RIGHT: PROPERTIES, LAYERS & ACTIVE TOOL INSPECTOR */}
+        <aside
+          aria-label="Properties and tool inspector"
+          className={`lg:order-2 shrink-0 bg-white dark:bg-[#16181f] border-t lg:border-t-0 lg:border-l border-zinc-200 dark:border-zinc-800 flex flex-col lg:h-full lg:overflow-hidden ${
+            inspectorOpen ? 'lg:w-[308px] xl:w-[328px]' : 'lg:hidden'
+          }`}
+        >
+          {/* Compact Inspector Header with Tool Switcher Dropdown */}
+          <div className="shrink-0 px-3 py-2.5 border-b border-zinc-200 dark:border-zinc-800 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <ActiveToolIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                  {sidebarSection === 'canvas' ? 'Properties & Layers' : activeToolMeta.label}
+                </span>
+              </div>
+              {sidebarSection !== 'canvas' && (
+                <button
+                  type="button"
+                  data-compact-control="true"
+                  onClick={() => setSidebarSection('canvas')}
+                  className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+                >
+                  {selectedElement ? 'Edit Layer' : 'Inspector'}
                 </button>
               )}
             </div>
 
-            {SIDEBAR_TOOL_GROUPS.map((group) => (
-              <div key={group.groupLabel} className="space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 px-0.5">
-                  {group.groupLabel}
-                </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const active = sidebarSection === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setSidebarSection(item.id)}
-                        className={`relative flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-[11px] font-semibold text-left border transition-colors cursor-pointer ${
-                          active
-                            ? 'text-black border-yellow-400 font-bold'
-                            : 'bg-zinc-50/85 dark:bg-zinc-950/75 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-yellow-400/70'
-                        }`}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="pdfSidebarActiveDroplet"
-                            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                            className="absolute inset-0 rounded-[11px] bg-gradient-to-b from-yellow-300 to-yellow-400 shadow-[0_4px_12px_-3px_rgba(var(--pl-accent-rgb),0.45),inset_0_1px_0_rgba(255,255,255,0.7)]"
-                          />
-                        )}
-                        <Icon className="w-3.5 h-3.5 shrink-0 relative z-10" />
-                        <span className="truncate relative z-10">{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+            <select
+              aria-label="Switch active PDF utility panel"
+              value={sidebarSection}
+              onChange={(e) => setSidebarSection(e.target.value as SidebarToolSection)}
+              className="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-50 dark:bg-[#0e1015] border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 cursor-pointer focus:border-blue-500"
+            >
+              {SIDEBAR_TOOL_GROUPS.map((group) => (
+                <optgroup key={group.groupLabel} label={group.groupLabel}>
+                  {group.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.id === 'canvas' ? 'Canvas Inspector & Layers' : item.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
           </div>
 
-          <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-3">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
             {!sourceFile && sidebarSection !== 'import-office' && sidebarSection !== 'canvas' && (
-              <div className="p-2.5 rounded-xl border border-amber-300/70 dark:border-yellow-400/35 bg-amber-50/80 dark:bg-yellow-400/[0.08] text-[11px] text-amber-900 dark:text-yellow-200 leading-snug">
-                Open or drop a PDF on the right stage first to run this tool directly on your file.
+              <div className="p-2.5 rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/80 dark:bg-blue-950/30 text-[11px] text-blue-900 dark:text-blue-200 leading-snug">
+                Open or drop a PDF on the canvas first to run this tool directly on your document.
               </div>
             )}
             {sidebarSection !== 'canvas' ? (
@@ -986,23 +1385,41 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                         : 'Open a PDF to start editing, or pick "Word / Img / PPT / XLS" above to convert & open another file format straight into this workspace.'}
                     </p>
                     {!sourceFile && (
-                      <>
-                        <ToolEmptyHint
-                          steps={[
-                            'Open a PDF or convert a Word, image, PPT, or Excel file.',
-                            'Add text, images, highlights, whiteout, or freehand ink right on any page.',
-                            'Export your edited PDF locally with zero watermarks.',
-                          ]}
-                        />
+                      <div className="space-y-3 pt-1">
+                        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/50 p-3 space-y-2.5">
+                          <p className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
+                            Quick Start Guide
+                          </p>
+                          <ol className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400 leading-snug">
+                            <li className="flex items-start gap-2.5">
+                              <span className="w-5 h-5 rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                                1
+                              </span>
+                              <span>Open a PDF or convert a Word, image, PPT, or Excel file.</span>
+                            </li>
+                            <li className="flex items-start gap-2.5">
+                              <span className="w-5 h-5 rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                                2
+                              </span>
+                              <span>Hover any tool in the top toolbar to add text, images, highlights, whiteout, or ink.</span>
+                            </li>
+                            <li className="flex items-start gap-2.5">
+                              <span className="w-5 h-5 rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                                3
+                              </span>
+                              <span>Export your edited PDF locally with zero watermarks.</span>
+                            </li>
+                          </ol>
+                        </div>
                         <button
                           type="button"
                           onClick={() => pdfInputRef.current?.click()}
-                          className="w-full py-2 px-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                          className="w-full py-2.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors shadow-xs"
                         >
                           <Upload className="w-3.5 h-3.5" />
                           <span>Open PDF Document</span>
                         </button>
-                      </>
+                      </div>
                     )}
                   </div>
                 ) : selectedElement.kind === 'text' ? (
@@ -1643,8 +2060,8 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                           onClick={() => setSelectedId(el.id)}
                           className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between cursor-pointer ${
                             el.id === selectedId
-                              ? 'bg-yellow-400/20 border border-yellow-400 font-bold text-zinc-900 dark:text-white'
-                              : 'bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
+                              ? 'bg-blue-50 dark:bg-blue-950/40 border border-blue-500 font-semibold text-blue-900 dark:text-blue-100'
+                              : 'bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
                           }`}
                         >
                           <span className="truncate">
@@ -1656,7 +2073,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                               ? `Stamp: ${el.text}`
                               : `Shape (${el.shapeKind})`}
                           </span>
-                          <span className="text-[11px] font-mono opacity-75 uppercase shrink-0 ml-2">
+                          <span className="text-[10px] font-mono opacity-75 shrink-0 ml-2">
                             {el.kind}
                           </span>
                         </button>
@@ -1670,10 +2087,10 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                     type="button"
                     disabled={isWorking}
                     onClick={() => void handleExportOrSavePdf('bake')}
-                    className="w-full py-2 px-3 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 text-yellow-300 font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+                    className="w-full py-2 px-3 rounded-lg bg-zinc-900 dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-100 text-white dark:text-zinc-950 font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Commit {elements.length} Overlay(s) into Active PDF</span>
+                    <span>Commit {elements.length} Overlay(s) into PDF</span>
                   </button>
                 )}
               </div>
@@ -1681,175 +2098,81 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
           </div>
         </aside>
 
-        {/* RIGHT STAGE: CANVAS DROPZONE OR INTERACTIVE PAGE EDITOR */}
-        <section className="lg:col-span-8 space-y-3">
+        {/* MAIN STAGE: INTERACTIVE DARKROOM PASTEBOARD */}
+        <section className="lg:order-1 flex-1 min-w-0 flex flex-col bg-[#e5e7ec] dark:bg-[#0d0f14] lg:h-full lg:overflow-hidden">
           {!sourceFile ? (
-            <div
-              onClick={() => pdfInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f) void handleLoadPdf(f);
-              }}
-              className="bg-white dark:bg-[var(--pl-surface)] border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-colors"
-            >
-              <Upload className="w-9 h-9 text-amber-600 dark:text-yellow-400 mx-auto mb-2.5" />
-              <h3 className="text-sm font-bold text-zinc-950 dark:text-white">
-                Select or drop a PDF to start editing
-              </h3>
-              <p className="mt-2.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center justify-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>100% browser-private</span>
-              </p>
+            <div className="flex-1 flex items-center justify-center p-6 sm:p-10 min-h-[380px]">
+              <div
+                onClick={() => pdfInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) void handleLoadPdf(f);
+                }}
+                className="w-full max-w-md bg-white dark:bg-[#16181f] border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-blue-500 dark:hover:border-blue-500 rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-colors shadow-sm"
+              >
+                <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3.5">
+                  <Upload className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-white">
+                  Open or drop a PDF to start editing
+                </h3>
+                <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  Add text, images, highlights, whiteout, signatures, or run PDF tools right on your canvas.
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">
+                    <FileUp className="w-3.5 h-3.5" />
+                    Choose PDF
+                  </span>
+                  <button
+                    type="button"
+                    data-compact-control="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSidebarSection('import-office');
+                      setInspectorOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer"
+                  >
+                    Import Word / Image / PPT
+                  </button>
+                </div>
+                <p className="mt-4 text-[11px] text-zinc-500 dark:text-zinc-400 inline-flex items-center justify-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>100% browser-private · Never uploaded</span>
+                </p>
+              </div>
             </div>
           ) : (
-            <div className="bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
-              {/* Quick Visual Canvas Toolbar */}
-              <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={handleAddText}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 text-yellow-300 text-xs font-bold cursor-pointer whitespace-nowrap"
-                >
-                  <Type className="w-3.5 h-3.5" />
-                  <span>+ Text</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => picInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 text-yellow-300 text-xs font-bold cursor-pointer whitespace-nowrap"
-                >
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  <span>+ Picture</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAddShape('highlight')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                >
-                  <Highlighter className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Highlight</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAddShape('redact')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                >
-                  <Square className="w-3.5 h-3.5" />
-                  <span>Whiteout</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAddShape('outline')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                >
-                  <Maximize2 className="w-3.5 h-3.5 text-red-500" />
-                  <span>Box</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowDrawModal(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-yellow-400 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                >
-                  <PenTool className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
-                  <span>Draw Ink</span>
-                </button>
-
-                {elements.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setElements((prev) => prev.slice(0, -1));
-                      setSelectedId(null);
-                    }}
-                    className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white border border-zinc-200 dark:border-zinc-800 cursor-pointer whitespace-nowrap"
-                  >
-                    <Undo2 className="w-3.5 h-3.5" />
-                    <span>Undo Layer</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Page Controls Bar */}
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono text-zinc-600 dark:text-zinc-400 truncate tabular-nums">
-                    {pageElements.length} pending overlay(s) on page {currentPage}
-                  </span>
-                  <FieldPreviewButton
-                    visible={Boolean(dirtyFields['canvas-stage']) && Boolean(onPreviewDocument)}
-                    loading={isPreviewingField}
-                    onClick={() => void handlePreviewCanvasEdits()}
-                  />
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={currentPage <= 1}
-                    onClick={() => {
-                      setCurrentPage((p) => Math.max(1, p - 1));
-                      setSelectedId(null);
-                    }}
-                    className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 disabled:opacity-35 cursor-pointer"
-                    aria-label="Previous page"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  {pagePreviews.length > 2 ? (
-                    <select
-                      aria-label="Jump to PDF page"
-                      value={currentPage}
-                      onChange={(e) => {
-                        setCurrentPage(Number(e.target.value));
-                        setSelectedId(null);
-                      }}
-                      className="px-2 py-1 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 font-mono font-bold text-xs tabular-nums cursor-pointer"
-                    >
-                      {pagePreviews.map((_, idx) => (
-                        <option key={idx + 1} value={idx + 1}>
-                          Page {idx + 1} / {pagePreviews.length}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="font-mono font-bold px-2 tabular-nums">
-                      Page {currentPage} / {pagePreviews.length}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    disabled={currentPage >= pagePreviews.length}
-                    onClick={() => {
-                      setCurrentPage((p) => Math.min(pagePreviews.length, p + 1));
-                      setSelectedId(null);
-                    }}
-                    className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 disabled:opacity-35 cursor-pointer"
-                    aria-label="Next page"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Interactive Visual Page Stage */}
-              <div className="bg-zinc-100 dark:bg-zinc-950 rounded-xl p-3 sm:p-4 flex justify-center overflow-hidden">
+            <div className="flex-1 min-h-0 flex flex-col">
+              {/* Scrollable Darkroom Drafting Canvas */}
+              <div
+                className="flex-1 min-h-0 overflow-auto p-4 sm:p-6 flex items-start justify-center"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle, rgba(100,116,139,0.22) 1px, transparent 1px)',
+                  backgroundSize: '18px 18px',
+                }}
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setSelectedId(null);
+                }}
+              >
                 <div
                   ref={canvasHostRef}
                   onClick={(e) => {
                     if (e.target === e.currentTarget) setSelectedId(null);
                   }}
-                  className="relative inline-block max-w-full shadow-xl border border-zinc-300 dark:border-zinc-700 bg-white select-none touch-none"
+                  className="relative inline-block shadow-[0_20px_50px_-15px_rgba(0,0,0,0.45)] ring-1 ring-black/10 dark:ring-white/10 bg-white select-none touch-none my-auto"
                 >
                   <img
                     src={pagePreviews[currentPage - 1]}
                     alt={`PDF page ${currentPage}`}
-                    className="max-h-[640px] w-auto block pointer-events-none select-none"
+                    style={{
+                      maxHeight: `${Math.round(620 * (canvasZoom / 100))}px`,
+                    }}
+                    className="w-auto max-w-none block pointer-events-none select-none"
                   />
 
                   {pageElements.map((el) => {
@@ -1888,8 +2211,8 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                         }}
                         className={`absolute cursor-move transition-shadow ${
                           isSelected
-                            ? 'ring-2 ring-yellow-400 shadow-md z-20'
-                            : 'hover:ring-1 hover:ring-amber-400/70 z-10'
+                            ? 'ring-2 ring-blue-500 shadow-md z-20'
+                            : 'hover:ring-1 hover:ring-blue-400/80 z-10'
                         }`}
                       >
                         {el.kind === 'text' && (
@@ -1988,7 +2311,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                               };
                             }}
                             title="Drag corner to resize"
-                            className="absolute -right-2 -bottom-2 w-4 h-4 rounded-sm bg-yellow-400 border-2 border-black cursor-nwse-resize shadow"
+                            className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-[3px] bg-white border-2 border-blue-600 cursor-nwse-resize shadow-sm"
                           />
                         )}
                       </div>
@@ -1998,8 +2321,8 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
               </div>
 
               {/* Horizontal Thumbnail Filmstrip for Multi-Page Jump */}
-              {pagePreviews.length > 1 && (
-                <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex items-center gap-2 overflow-x-auto pb-1">
+              {pagePreviews.length > 1 && showFilmstrip && (
+                <div className="shrink-0 px-3 py-2 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#16181f] flex items-center gap-2 overflow-x-auto no-scrollbar">
                   {pagePreviews.map((thumbUrl, idx) => {
                     const pNum = idx + 1;
                     const active = currentPage === pNum;
@@ -2007,22 +2330,23 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                       <button
                         key={pNum}
                         type="button"
+                        data-compact-control="true"
                         onClick={() => {
                           setCurrentPage(pNum);
                           setSelectedId(null);
                         }}
-                        className={`shrink-0 rounded-lg border p-1 transition-all cursor-pointer ${
+                        className={`shrink-0 rounded-md border p-0.5 transition-all cursor-pointer ${
                           active
-                            ? 'border-yellow-400 bg-yellow-400/15 ring-1 ring-yellow-400'
-                            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 hover:border-zinc-400'
+                            ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40 ring-1 ring-blue-600'
+                            : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-zinc-400'
                         }`}
                       >
                         <img
                           src={thumbUrl}
                           alt={`Thumbnail page ${pNum}`}
-                          className="h-14 w-auto rounded-sm object-contain bg-white"
+                          className="h-12 w-auto rounded-[2px] object-contain bg-white"
                         />
-                        <span className="block text-[11px] font-mono font-bold text-center mt-0.5 tabular-nums">
+                        <span className="block text-[10px] font-mono text-center mt-0.5 tabular-nums text-zinc-600 dark:text-zinc-300">
                           {pNum}
                         </span>
                       </button>
@@ -2030,6 +2354,42 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                   })}
                 </div>
               )}
+
+              {/* Compact Bottom Mobile Page & Status Bar */}
+              <div className="shrink-0 px-3 py-1 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#14161c] flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                <span>
+                  Page {currentPage} of {pagePreviews.length} · {pageElements.length} layer{pageElements.length === 1 ? '' : 's'}
+                </span>
+                <div className="flex md:hidden items-center gap-1">
+                  <button
+                    type="button"
+                    data-compact-control="true"
+                    disabled={currentPage <= 1}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.max(1, p - 1));
+                      setSelectedId(null);
+                    }}
+                    aria-label="Previous page"
+                    className="p-1 rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-35"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    data-compact-control="true"
+                    disabled={currentPage >= pagePreviews.length}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.min(pagePreviews.length, p + 1));
+                      setSelectedId(null);
+                    }}
+                    aria-label="Next page"
+                    className="p-1 rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-35"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <span className="hidden md:inline font-mono">{canvasZoom}%</span>
+              </div>
             </div>
           )}
         </section>
@@ -2138,6 +2498,10 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
           </div>
         </div>
       )}
+      <PdfEditorSpotlight
+        isOpen={showEditorTour}
+        onClose={() => setShowEditorTour(false)}
+      />
     </div>
   );
 };

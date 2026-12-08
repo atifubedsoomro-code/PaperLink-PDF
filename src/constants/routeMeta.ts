@@ -131,6 +131,11 @@ const PDF_TOOL_META: Record<PdfToolTab, RouteMeta> = {
 };
 
 const IMAGE_TOOL_META: Record<ImageToolTab, RouteMeta> = {
+  'passport-photo': {
+    title: 'Passport Photo Maker (Free 300 DPI) - PaperLink',
+    description:
+      'Create print-ready passport and visa photos privately in your browser with auto face crop, 2x/4x enhance, free outfit overlays, background removal, and 4x6 or A4 print sheets.',
+  },
   'bg-remove': {
     title: 'Remove Background - PaperLink',
     description: 'Remove image backgrounds locally in your browser with transparent or solid output.',

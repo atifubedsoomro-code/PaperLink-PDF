@@ -34,6 +34,7 @@ import {
   Building2,
   Briefcase,
   Wand2,
+  UserSquare2,
   X,
 } from 'lucide-react';
 import { AppView } from './Navbar';
@@ -359,6 +360,15 @@ export const ALL_SEARCHABLE_TOOLS: SearchableToolItem[] = [
     keywords: 'bulk batch background remove product photos zip',
     icon: Layers,
     target: { kind: 'image', tool: 'bulk-bg-remove' },
+  },
+  {
+    id: 'img-passport-photo',
+    title: 'Passport Photo Maker',
+    category: 'Image Tools',
+    description: 'Auto face crop, enhance, outfits, blue/white BG & 4×6/A4 print sheets',
+    keywords: 'passport photo maker id visa 35x45 2x2 300 dpi blue white background cutout suit print sheet 4x6 a4',
+    icon: UserSquare2,
+    target: { kind: 'image', tool: 'passport-photo' },
   },
   {
     id: 'img-photo-batch',

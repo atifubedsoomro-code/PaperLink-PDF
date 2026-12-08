@@ -391,6 +391,297 @@ select:focus-visible,
   scrollbar-width: none;
 }
 
+/* ============================================================================
+   Unified Studio Button System — strictly scoped to tool stages
+   (Excludes main sidebars, mobile tool switchers, Navbar, and Cover Studio)
+   ============================================================================ */
+
+/* Strip glossy liquid-crystal sheen inside tools for a crisp, flat studio feel */
+[data-tool-stage="true"] [data-liquid-sheen="true"] {
+  display: none !important;
+}
+
+/* Primary LiquidCrystal button */
+[data-tool-stage="true"] [data-liquid-btn="primary"] {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border: 1px solid #1d4ed8 !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 110ms ease !important;
+}
+[data-tool-stage="true"] [data-liquid-btn="primary"]:hover:not(:disabled) {
+  background: #1d4ed8 !important;
+  border-color: #1e40af !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(37, 99, 235, 0.35) !important;
+}
+.dark [data-tool-stage="true"] [data-liquid-btn="primary"] {
+  background: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+.dark [data-tool-stage="true"] [data-liquid-btn="primary"]:hover:not(:disabled) {
+  background: #3b82f6 !important;
+  border-color: #60a5fa !important;
+  box-shadow: 0 4px 12px -2px rgba(59, 130, 246, 0.38) !important;
+}
+
+/* Secondary (high-contrast inverted) LiquidCrystal button */
+[data-tool-stage="true"] [data-liquid-btn="secondary"] {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border: 1px solid #0f172a !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 110ms ease !important;
+}
+[data-tool-stage="true"] [data-liquid-btn="secondary"]:hover:not(:disabled) {
+  background: #1e293b !important;
+  border-color: #1e293b !important;
+}
+.dark [data-tool-stage="true"] [data-liquid-btn="secondary"] {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+  border-color: #e4e4e7 !important;
+}
+.dark [data-tool-stage="true"] [data-liquid-btn="secondary"]:hover:not(:disabled) {
+  background: #ffffff !important;
+}
+
+/* Neutral (subtle-bordered) LiquidCrystal button */
+[data-tool-stage="true"] [data-liquid-btn="neutral"] {
+  background: #ffffff !important;
+  color: #18181b !important;
+  border: 1px solid #d4d4d8 !important;
+  border-radius: 0.625rem !important;
+  font-weight: 500 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 110ms ease !important;
+}
+[data-tool-stage="true"] [data-liquid-btn="neutral"]:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  color: #09090b !important;
+}
+.dark [data-tool-stage="true"] [data-liquid-btn="neutral"] {
+  background: #181a22 !important;
+  color: #e4e4e7 !important;
+  border-color: #2e3240 !important;
+  box-shadow: none !important;
+}
+.dark [data-tool-stage="true"] [data-liquid-btn="neutral"]:hover:not(:disabled) {
+  background: #222633 !important;
+  border-color: #3f4556 !important;
+  color: #ffffff !important;
+}
+
+/* Outline / yellow-parent LiquidCrystal button */
+[data-tool-stage="true"] [data-liquid-btn="yellow-parent"] {
+  background: rgba(37, 99, 235, 0.06) !important;
+  color: #1d4ed8 !important;
+  border: 1px solid rgba(37, 99, 235, 0.45) !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+[data-tool-stage="true"] [data-liquid-btn="yellow-parent"]:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.12) !important;
+  border-color: #2563eb !important;
+}
+.dark [data-tool-stage="true"] [data-liquid-btn="yellow-parent"] {
+  background: rgba(59, 130, 246, 0.12) !important;
+  color: #93c5fd !important;
+  border-color: rgba(96, 165, 250, 0.45) !important;
+}
+.dark [data-tool-stage="true"] [data-liquid-btn="yellow-parent"]:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.2) !important;
+  border-color: #60a5fa !important;
+}
+
+/* Legacy solid yellow / amber-gradient primary action buttons inside tools (skip tiny color swatches) */
+[data-tool-stage="true"] button[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]):not([data-color-swatch="true"]):not(.w-5.h-5):not(.w-6.h-6),
+[data-tool-stage="true"] a[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]),
+[data-tool-stage="true"] label[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]),
+[data-tool-stage="true"] button[class*="from-yellow-"]:not([data-color-swatch="true"]),
+[data-tool-stage="true"] a[class*="from-yellow-"] {
+  background: #2563eb !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border: 1px solid #1d4ed8 !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 110ms ease !important;
+}
+[data-tool-stage="true"] button[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]):not([data-color-swatch="true"]):not(.w-5.h-5):not(.w-6.h-6):hover:not(:disabled),
+[data-tool-stage="true"] a[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]):hover,
+[data-tool-stage="true"] label[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]):hover,
+[data-tool-stage="true"] button[class*="from-yellow-"]:not([data-color-swatch="true"]):hover:not(:disabled),
+[data-tool-stage="true"] a[class*="from-yellow-"]:hover {
+  background: #1d4ed8 !important;
+  border-color: #1e40af !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(37, 99, 235, 0.35) !important;
+}
+.dark [data-tool-stage="true"] button[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]):not([data-color-swatch="true"]):not(.w-5.h-5):not(.w-6.h-6),
+.dark [data-tool-stage="true"] a[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]),
+.dark [data-tool-stage="true"] label[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]),
+.dark [data-tool-stage="true"] button[class*="from-yellow-"]:not([data-color-swatch="true"]),
+.dark [data-tool-stage="true"] a[class*="from-yellow-"] {
+  background: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+}
+.dark [data-tool-stage="true"] button[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]):not([data-color-swatch="true"]):not(.w-5.h-5):not(.w-6.h-6):hover:not(:disabled),
+.dark [data-tool-stage="true"] a[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]):hover,
+.dark [data-tool-stage="true"] label[class*="bg-yellow-400"]:not([class*="bg-yellow-400/"]):hover,
+.dark [data-tool-stage="true"] button[class*="from-yellow-"]:not([data-color-swatch="true"]):hover:not(:disabled),
+.dark [data-tool-stage="true"] a[class*="from-yellow-"]:hover {
+  background: #3b82f6 !important;
+  border-color: #60a5fa !important;
+}
+
+/* Legacy dark buttons with yellow text -> clean crisp neutral inverted buttons */
+[data-tool-stage="true"] button[class*="bg-zinc-900"][class*="text-yellow-"],
+[data-tool-stage="true"] a[class*="bg-zinc-900"][class*="text-yellow-"] {
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+}
+[data-tool-stage="true"] button[class*="bg-zinc-900"][class*="text-yellow-"]:hover:not(:disabled),
+[data-tool-stage="true"] a[class*="bg-zinc-900"][class*="text-yellow-"]:hover {
+  background: #1e293b !important;
+}
+.dark [data-tool-stage="true"] button[class*="bg-zinc-900"][class*="text-yellow-"],
+.dark [data-tool-stage="true"] a[class*="bg-zinc-900"][class*="text-yellow-"] {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+  border-color: #e4e4e7 !important;
+}
+.dark [data-tool-stage="true"] button[class*="bg-zinc-900"][class*="text-yellow-"]:hover:not(:disabled),
+.dark [data-tool-stage="true"] a[class*="bg-zinc-900"][class*="text-yellow-"]:hover {
+  background: #ffffff !important;
+}
+
+/* Active yellow-tinted option/mode toggle buttons -> calm cobalt tint */
+[data-tool-stage="true"] button[class*="border-yellow-400"][class*="bg-yellow-400/"],
+[data-tool-stage="true"] button[class*="border-yellow-500"][class*="bg-yellow-"],
+[data-tool-stage="true"] label[class*="border-yellow-400"][class*="bg-yellow-400/"] {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: #2563eb !important;
+  color: #1e3a8a !important;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.14) !important;
+}
+.dark [data-tool-stage="true"] button[class*="border-yellow-400"][class*="bg-yellow-400/"],
+.dark [data-tool-stage="true"] button[class*="border-yellow-500"][class*="bg-yellow-"],
+.dark [data-tool-stage="true"] label[class*="border-yellow-400"][class*="bg-yellow-400/"] {
+  background: rgba(59, 130, 246, 0.16) !important;
+  border-color: #3b82f6 !important;
+  color: #dbeafe !important;
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.18) !important;
+}
+
+/* Active border-only yellow toggle buttons */
+[data-tool-stage="true"] button[class*="border-yellow-400"]:not([class*="bg-yellow-400"]):not([data-color-swatch="true"]) {
+  border-color: #2563eb !important;
+}
+.dark [data-tool-stage="true"] button[class*="border-yellow-400"]:not([class*="bg-yellow-400"]):not([data-color-swatch="true"]) {
+  border-color: #3b82f6 !important;
+}
+
+/* Yellow text inside active toggle buttons -> readable cobalt */
+[data-tool-stage="true"] button[class*="bg-yellow-400/"] [class*="text-amber-"],
+[data-tool-stage="true"] button[class*="bg-yellow-400/"] [class*="text-yellow-"] {
+  color: #1d4ed8 !important;
+}
+.dark [data-tool-stage="true"] button[class*="bg-yellow-400/"] [class*="text-amber-"],
+.dark [data-tool-stage="true"] button[class*="bg-yellow-400/"] [class*="text-yellow-"] {
+  color: #93c5fd !important;
+}
+
+/* Clean hover borders on secondary buttons & dropzones */
+[data-tool-stage="true"] button[class*="hover:border-yellow-400"]:hover:not(:disabled) {
+  border-color: #3b82f6 !important;
+}
+[data-tool-stage="true"] .border-dashed {
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+[data-tool-stage="true"] .border-dashed:hover {
+  border-color: #3b82f6 !important;
+}
+[data-tool-stage="true"] .border-dashed svg[class*="text-amber-600"],
+[data-tool-stage="true"] .border-dashed svg[class*="text-amber-500"],
+[data-tool-stage="true"] .border-dashed svg[class*="text-yellow-500"] {
+  color: #2563eb !important;
+}
+.dark [data-tool-stage="true"] .border-dashed svg[class*="text-yellow-400"],
+.dark [data-tool-stage="true"] .border-dashed svg[class*="text-amber-400"] {
+  color: #60a5fa !important;
+}
+
+/* Harmonize legacy yellow range sliders and cyan Preview buttons inside tool stages */
+[data-tool-stage="true"] input[type="range"][class*="accent-yellow-"],
+[data-tool-stage="true"] input[type="range"][class*="accent-amber-"] {
+  accent-color: #2563eb !important;
+}
+.dark [data-tool-stage="true"] input[type="range"][class*="accent-yellow-"],
+.dark [data-tool-stage="true"] input[type="range"][class*="accent-amber-"] {
+  accent-color: #3b82f6 !important;
+}
+
+[data-tool-stage="true"] button[class*="border-cyan-400"],
+[data-tool-stage="true"] a[class*="border-cyan-400"] {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 0.625rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+[data-tool-stage="true"] button[class*="border-cyan-400"]:hover:not(:disabled),
+[data-tool-stage="true"] a[class*="border-cyan-400"]:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+.dark [data-tool-stage="true"] button[class*="border-cyan-400"],
+.dark [data-tool-stage="true"] a[class*="border-cyan-400"] {
+  background: #181a22 !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+  box-shadow: none !important;
+}
+.dark [data-tool-stage="true"] button[class*="border-cyan-400"]:hover:not(:disabled),
+.dark [data-tool-stage="true"] a[class*="border-cyan-400"]:hover {
+  background: #222633 !important;
+  border-color: #475569 !important;
+  color: #ffffff !important;
+}
+
+/* Subtle tactile press feedback on enabled tool buttons */
+[data-tool-stage="true"] button:not(:disabled):active {
+  transform: scale(0.985);
+}
+[data-tool-stage="true"] button:disabled,
+[data-tool-stage="true"] [data-liquid-btn]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tool-stage="true"] button:not(:disabled):active {
+    transform: none;
+  }
+}
+
 @media print {
   body {
     background: #ffffff !important;

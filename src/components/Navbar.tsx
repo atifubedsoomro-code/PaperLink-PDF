@@ -45,6 +45,7 @@ import {
   FolderGit2,
   Globe2,
   Sparkles,
+  UserSquare2,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -165,6 +166,7 @@ const IMAGE_NAV_CATEGORIES: NavToolCategory<ImageToolTab>[] = [
   {
     category: 'AI Cutouts & Cleanup',
     items: [
+      { id: 'passport-photo', label: 'Passport Photo Maker', icon: UserSquare2 },
       { id: 'bg-remove', label: 'BG Remover', icon: Eraser },
       { id: 'bulk-bg-remove', label: 'Bulk BG Remover', icon: Layers },
       { id: 'quality-enhance', label: 'Quality Enhancer', icon: Wand2 },

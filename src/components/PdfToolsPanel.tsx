@@ -51,6 +51,10 @@ import {
   FileCheck2,
   FolderGit2,
   Globe2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { MergeRearrangeModal } from './MergeRearrangeModal';
 import { motion } from 'motion/react';
@@ -265,6 +269,26 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   const [progress, setProgress] = useState<{ percent: number; status: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sidebarQuery, setSidebarQuery] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState<boolean>(false);
+  const [railTooltip, setRailTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
+
+  const showRailTooltip = (e: React.MouseEvent<HTMLElement>, label: string) => {
+    if (!sidebarCollapsed) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setRailTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 10,
+    });
+  };
+  const hideRailTooltip = () => setRailTooltip(null);
+
+  // Close transient mobile switcher & tooltips when changing tools (keep sidebar expanded by default)
+  useEffect(() => {
+    setMobileToolsOpen(false);
+    setRailTooltip(null);
+  }, [activeTool]);
 
   // 1. PDF -> Word
   const p2wInputRef = useRef<HTMLInputElement>(null);
@@ -1346,94 +1370,135 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
       ? 'Edit PDF'
       : [...PDF_TOOL_TABS, ...OFFICE_TOOL_TABS].find((t) => t.id === activeTool)?.label || 'PDF & Office Tools';
 
+  const isEditPdfMode = activeTool === 'pdf-edit';
+
   return (
-    <div className="flex flex-col lg:flex-row lg:items-stretch gap-4 lg:h-[calc(100vh-5.75rem)] lg:overflow-hidden">
-      {/* Desktop Left Sticky Sidebar Navigation with its own scroll and tool search */}
+    <div
+      className={`flex flex-col lg:flex-row lg:items-stretch ${
+        isEditPdfMode ? 'gap-2.5' : 'gap-4'
+      } lg:h-[calc(100vh-5.5rem)] lg:overflow-hidden`}
+    >
+      {/* Desktop Left Pro Studio Sidebar Navigation (auto-minimizes to slim icon rail on Edit PDF) */}
       <aside
         aria-label="PDF and Office tools"
-        className="hidden lg:flex lg:w-60 shrink-0 lg:sticky lg:top-0 lg:h-full flex-col"
+        className={`hidden lg:flex shrink-0 lg:sticky lg:top-0 lg:h-full flex-col transition-[width] duration-200 ease-out ${
+          sidebarCollapsed ? 'lg:w-[54px]' : 'lg:w-[236px]'
+        }`}
       >
-        <LiquidCrystalCard accentGlow="yellow" className="h-full rounded-2xl p-3 flex flex-col gap-2.5 overflow-hidden">
-          <div className="px-1 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider">
-                PDF &amp; Office Studio
-              </p>
-              <p className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight mt-0.5">
-                Local Document Tools
-              </p>
-            </div>
-            <MiniAiRobot
-              variant="topbar"
-              popupPlacement="below-right"
-              externalPopup={null}
-              quickActions={[
-                { label: 'Edit PDF', onClick: () => { resetFeedback(); onToolChange('pdf-edit'); } },
-                { label: 'Compress', onClick: () => { resetFeedback(); onToolChange('pdf-compress'); } },
-                { label: 'Merge', onClick: () => { resetFeedback(); onToolChange('pdf-merge'); } },
-              ]}
-              title="Click to say hi or hover for quick PDF tools!"
-              sizeClassName="w-9 h-9 overflow-visible drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]"
-            />
-          </div>
-
-          {/* Sidebar tool search */}
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={sidebarQuery}
-              onChange={(e) => setSidebarQuery(e.target.value)}
-              placeholder="Search tools..."
-              aria-label="Search PDF and Office tools"
-              className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-yellow-400"
-            />
-            {sidebarQuery && (
-              <button
-                type="button"
-                onClick={() => setSidebarQuery('')}
-                aria-label="Clear tool search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
+        <div className="h-full rounded-xl bg-white dark:bg-[#14161c] border border-zinc-200 dark:border-zinc-800/90 flex flex-col overflow-hidden shadow-xs">
+          {/* Sidebar Header */}
+          <div
+            className={`shrink-0 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center ${
+              sidebarCollapsed ? 'justify-center py-2.5 px-1.5' : 'justify-between px-3 py-2.5 gap-2'
+            }`}
+          >
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-blue-600 dark:text-blue-400 truncate">
+                  PaperLink Studio
+                </p>
+                <p className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight truncate leading-tight">
+                  PDF &amp; Office Tools
+                </p>
+              </div>
             )}
+            <button
+              type="button"
+              data-compact-control="true"
+              onClick={() => {
+                setSidebarCollapsed((c) => !c);
+                setRailTooltip(null);
+              }}
+              onMouseEnter={(e) =>
+                showRailTooltip(e, sidebarCollapsed ? 'Expand PDF & Office tools' : 'Minimize sidebar')
+              }
+              onMouseLeave={hideRailTooltip}
+              aria-label={sidebarCollapsed ? 'Expand PDF and Office tools' : 'Minimize tool sidebar'}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-all cursor-pointer shrink-0"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3">
+          {/* Search input (visible when expanded) */}
+          {!sidebarCollapsed && (
+            <div className="px-2.5 pt-2.5 pb-1.5 shrink-0">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={sidebarQuery}
+                  onChange={(e) => setSidebarQuery(e.target.value)}
+                  placeholder="Filter tools..."
+                  aria-label="Search PDF and Office tools"
+                  className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-[#0e1015] border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-blue-500 dark:focus:border-blue-500 transition-colors"
+                />
+                {sidebarQuery && (
+                  <button
+                    type="button"
+                    data-compact-control="true"
+                    onClick={() => setSidebarQuery('')}
+                    aria-label="Clear tool search"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Tool list */}
+          <div
+            onScroll={hideRailTooltip}
+            className={`flex-1 min-h-0 overflow-y-auto no-scrollbar ${
+              sidebarCollapsed ? 'p-1.5 space-y-1 flex flex-col items-center' : 'p-2 space-y-3'
+            }`}
+          >
             {showEditPdfInSidebar && (
               <button
                 type="button"
                 data-sidebar-tool="pdf-edit"
+                data-compact-control="true"
+                aria-label="Edit PDF"
                 aria-current={activeTool === 'pdf-edit' ? 'page' : undefined}
+                onMouseEnter={(e) => showRailTooltip(e, 'Edit PDF')}
+                onMouseLeave={hideRailTooltip}
                 onClick={() => {
                   resetFeedback();
                   onToolChange('pdf-edit');
                 }}
-                className={`relative w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
+                className={`shrink-0 flex items-center transition-all duration-150 cursor-pointer ${
+                  sidebarCollapsed
+                    ? 'w-9 h-9 justify-center rounded-lg hover:scale-105'
+                    : 'w-full gap-2.5 px-2.5 py-2 rounded-lg text-xs text-left'
+                } ${
                   activeTool === 'pdf-edit'
-                    ? 'text-[var(--pl-cta-text)] font-bold'
-                    : 'font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                    ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                    : 'font-medium text-zinc-700 dark:text-zinc-300 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                 }`}
               >
-                {activeTool === 'pdf-edit' && (
-                  <motion.span
-                    layoutId="pdfStudioActiveDroplet"
-                    transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                    className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
-                  />
-                )}
-                <Edit3 className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                <span className="relative z-10 truncate">Edit PDF</span>
+                <Edit3 className="w-4 h-4 shrink-0" />
+                {!sidebarCollapsed && <span className="truncate">Edit PDF</span>}
               </button>
             )}
 
+            {sidebarCollapsed && (
+              <div className="w-6 h-px bg-zinc-200 dark:bg-zinc-800 my-1 shrink-0" aria-hidden="true" />
+            )}
+
             {filteredPdfTabs.length > 0 && (
-              <div>
-                <p className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-                  PDF &amp; Word Core
-                </p>
-                <div className="space-y-0.5">
+              <div className={sidebarCollapsed ? 'space-y-1 flex flex-col items-center w-full' : ''}>
+                {!sidebarCollapsed && (
+                  <p className="px-2.5 text-[11px] font-medium text-zinc-400 dark:text-zinc-500 mb-1">
+                    PDF &amp; Word Core
+                  </p>
+                )}
+                <div className={sidebarCollapsed ? 'space-y-1 flex flex-col items-center' : 'space-y-0.5'}>
                   {filteredPdfTabs.map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeTool === tab.id;
@@ -1442,26 +1507,27 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                         key={tab.id}
                         type="button"
                         data-sidebar-tool={tab.id}
+                        data-compact-control="true"
+                        aria-label={tab.label}
                         aria-current={isActive ? 'page' : undefined}
+                        onMouseEnter={(e) => showRailTooltip(e, tab.label)}
+                        onMouseLeave={hideRailTooltip}
                         onClick={() => {
                           resetFeedback();
                           onToolChange(tab.id);
                         }}
-                        className={`relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
+                        className={`shrink-0 flex items-center transition-all duration-150 cursor-pointer ${
+                          sidebarCollapsed
+                            ? 'w-9 h-9 justify-center rounded-lg hover:scale-105'
+                            : 'w-full gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-left'
+                        } ${
                           isActive
-                            ? 'text-[var(--pl-cta-text)] font-bold'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                            ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                            : 'font-medium text-zinc-600 dark:text-zinc-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                         }`}
                       >
-                        {isActive && (
-                          <motion.span
-                            layoutId="pdfStudioActiveDroplet"
-                            transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                            className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
-                          />
-                        )}
-                        <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                        <span className="relative z-10 truncate">{tab.label}</span>
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        {!sidebarCollapsed && <span className="truncate">{tab.label}</span>}
                       </button>
                     );
                   })}
@@ -1469,12 +1535,18 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </div>
             )}
 
+            {sidebarCollapsed && filteredOfficeTabs.length > 0 && (
+              <div className="w-6 h-px bg-zinc-200 dark:bg-zinc-800 my-1 shrink-0" aria-hidden="true" />
+            )}
+
             {filteredOfficeTabs.length > 0 && (
-              <div>
-                <p className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
-                  Office Utilities
-                </p>
-                <div className="space-y-0.5">
+              <div className={sidebarCollapsed ? 'space-y-1 flex flex-col items-center w-full' : ''}>
+                {!sidebarCollapsed && (
+                  <p className="px-2.5 text-[11px] font-medium text-zinc-400 dark:text-zinc-500 mb-1">
+                    Office Utilities
+                  </p>
+                )}
+                <div className={sidebarCollapsed ? 'space-y-1 flex flex-col items-center' : 'space-y-0.5'}>
                   {filteredOfficeTabs.map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeTool === tab.id;
@@ -1483,26 +1555,27 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                         key={tab.id}
                         type="button"
                         data-sidebar-tool={tab.id}
+                        data-compact-control="true"
+                        aria-label={tab.label}
                         aria-current={isActive ? 'page' : undefined}
+                        onMouseEnter={(e) => showRailTooltip(e, tab.label)}
+                        onMouseLeave={hideRailTooltip}
                         onClick={() => {
                           resetFeedback();
                           onToolChange(tab.id);
                         }}
-                        className={`relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer ${
+                        className={`shrink-0 flex items-center transition-all duration-150 cursor-pointer ${
+                          sidebarCollapsed
+                            ? 'w-9 h-9 justify-center rounded-lg hover:scale-105'
+                            : 'w-full gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-left'
+                        } ${
                           isActive
-                            ? 'text-[var(--pl-cta-text)] font-bold'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/80'
+                            ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                            : 'font-medium text-zinc-600 dark:text-zinc-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                         }`}
                       >
-                        {isActive && (
-                          <motion.span
-                            layoutId="pdfStudioActiveDroplet"
-                            transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                            className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
-                          />
-                        )}
-                        <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                        <span className="relative z-10 truncate">{tab.label}</span>
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        {!sidebarCollapsed && <span className="truncate">{tab.label}</span>}
                       </button>
                     );
                   })}
@@ -1510,104 +1583,142 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               </div>
             )}
 
-            {!showEditPdfInSidebar && filteredPdfTabs.length === 0 && filteredOfficeTabs.length === 0 && (
-              <p className="px-2 py-4 text-xs text-zinc-500 dark:text-zinc-400 text-center">
-                No tools match &ldquo;{sidebarQuery}&rdquo;.
-              </p>
-            )}
+            {!sidebarCollapsed &&
+              !showEditPdfInSidebar &&
+              filteredPdfTabs.length === 0 &&
+              filteredOfficeTabs.length === 0 && (
+                <p className="px-2 py-4 text-xs text-zinc-500 dark:text-zinc-400 text-center">
+                  No tools match &ldquo;{sidebarQuery}&rdquo;.
+                </p>
+              )}
           </div>
-        </LiquidCrystalCard>
-      </aside>
 
-      {/* Mobile & Tablet Compact Horizontal Switcher (< lg) */}
-      <LiquidCrystalCard accentGlow="yellow" className="lg:hidden rounded-2xl p-3 space-y-2.5 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <MiniAiRobot
-              variant="topbar"
-              popupPlacement="below-left"
-              externalPopup={null}
-              title="Click to say hi!"
-              sizeClassName="w-8 h-8 overflow-visible drop-shadow-[0_3px_6px_rgba(0,0,0,0.2)]"
-            />
-            <div className="min-w-0">
-              <p className="text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 uppercase tracking-wider truncate">
-                PDF &amp; Office Studio
-              </p>
-              <p className="text-sm font-bold text-zinc-900 dark:text-white tracking-tight truncate">
-                {activeToolLabel}
-              </p>
+          {!sidebarCollapsed && (
+            <div className="shrink-0 px-3 py-2 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                Local &amp; private
+              </span>
+              <span className="tabular-nums">{PDF_TOOL_TABS.length + OFFICE_TOOL_TABS.length + 1} tools</span>
             </div>
-          </div>
-          <button
-            type="button"
-            aria-current={activeTool === 'pdf-edit' ? 'page' : undefined}
-            onClick={() => {
-              resetFeedback();
-              onToolChange('pdf-edit');
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeTool === 'pdf-edit'
-                ? 'font-bold bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] shadow-sm'
-                : 'font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-900'
-            }`}
-          >
-            <Edit3 className="w-3.5 h-3.5 shrink-0" />
-            <span>Edit PDF</span>
-          </button>
+          )}
         </div>
 
-        <div className="relative -mx-1 px-1">
+        {/* Fixed floating hover tooltip for minimized icon rail */}
+        {sidebarCollapsed && railTooltip && (
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-4 z-10 bg-gradient-to-r from-[var(--pl-surface)] to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-6 z-10 bg-gradient-to-l from-[var(--pl-surface)] to-transparent"
-          />
+            role="tooltip"
+            style={{ top: railTooltip.top, left: railTooltip.left }}
+            className="fixed -translate-y-1/2 z-[120] pointer-events-none px-2.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-medium shadow-lg whitespace-nowrap flex items-center gap-1.5"
+          >
+            <span
+              aria-hidden="true"
+              className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 dark:bg-zinc-100"
+            />
+            <span className="relative">{railTooltip.label}</span>
+          </div>
+        )}
+      </aside>
+
+      {/* Mobile & Tablet Compact Switcher (< lg) — minimized to 1 slim bar on Edit PDF */}
+      <div className="lg:hidden rounded-xl bg-white dark:bg-[#14161c] border border-zinc-200 dark:border-zinc-800/90 p-2.5 space-y-2 shrink-0 shadow-xs">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex items-center gap-2">
+            <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+              {activeToolLabel}
+            </span>
+            <span className="text-zinc-300 dark:text-zinc-700" aria-hidden="true">·</span>
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+              PDF &amp; Office
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!isEditPdfMode && (
+              <button
+                type="button"
+                data-compact-control="true"
+                onClick={() => {
+                  resetFeedback();
+                  onToolChange('pdf-edit');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 whitespace-nowrap cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit PDF</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-compact-control="true"
+              onClick={() => setMobileToolsOpen((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 whitespace-nowrap cursor-pointer"
+            >
+              <span>All Tools</span>
+              {mobileToolsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        {(mobileToolsOpen || !isEditPdfMode) && (
           <div
             data-tool-chip-rail="true"
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-pl-2 pb-1 pr-4"
+            className={
+              mobileToolsOpen
+                ? 'grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1 border-t border-zinc-200/80 dark:border-zinc-800/80 max-h-64 overflow-y-auto'
+                : 'flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5'
+            }
           >
-            {[...PDF_TOOL_TABS, ...OFFICE_TOOL_TABS].map((tab) => {
+            {[
+              { id: 'pdf-edit' as PdfToolTab, label: 'Edit PDF', icon: Edit3 },
+              ...PDF_TOOL_TABS,
+              ...OFFICE_TOOL_TABS,
+            ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTool === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  data-compact-control="true"
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     resetFeedback();
                     onToolChange(tab.id);
+                    setMobileToolsOpen(false);
                   }}
-                  className={`snap-start relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive
-                      ? 'text-[var(--pl-cta-text)] font-bold bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))]'
-                      : 'text-zinc-600 dark:text-zinc-400 bg-zinc-100/90 dark:bg-zinc-950/90 border border-zinc-200 dark:border-zinc-800'
+                      ? 'bg-blue-600 text-white font-semibold'
+                      : 'text-zinc-600 dark:text-zinc-300 bg-zinc-100/80 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{tab.label}</span>
+                  <span className="truncate">{tab.label}</span>
                 </button>
               );
             })}
           </div>
-        </div>
-      </LiquidCrystalCard>
+        )}
+      </div>
 
       {/* Right Scrollable Tool Stage */}
-      <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto pr-0.5 space-y-4">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <h1 className="text-base sm:text-lg font-extrabold text-zinc-950 dark:text-white tracking-tight truncate">
-            {activeToolLabel}
-          </h1>
-          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Private · Runs locally</span>
-          </span>
-        </div>
+      <div
+        data-tool-stage="true"
+        className={`flex-1 min-w-0 lg:h-full ${
+          isEditPdfMode ? 'lg:overflow-hidden flex flex-col' : 'lg:overflow-y-auto pr-0.5 space-y-4'
+        }`}
+      >
+        {!isEditPdfMode && (
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <h1 className="text-base sm:text-lg font-bold text-zinc-950 dark:text-white tracking-tight truncate">
+              {activeToolLabel}
+            </h1>
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 shrink-0">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Private · Runs locally</span>
+            </span>
+          </div>
+        )}
         {/* Global Error / Progress Banner */}
         {errorMsg && (
           <div
@@ -1689,71 +1800,83 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     resetFeedback();
                   }
                 }}
-                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-blue-500 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl py-9 px-5 text-center cursor-pointer transition-colors space-y-2.5"
               >
-                <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">
-                  Select or drop a PDF file
-                </p>
+                <Upload className="w-7 h-7 text-blue-600 dark:text-blue-400 mx-auto" />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    Drop a PDF here to convert
+                  </p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Turns into an editable Microsoft Word (.docx) file
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">
+                  Choose PDF
+                </span>
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                  Mode
-                </span>
-                <FieldPreviewButton
-                  visible={Boolean(dirtyFields['p2w-mode']) && Boolean(onPreviewDocument)}
-                  loading={isPreviewingField}
-                  onClick={() => void handlePreviewPdfToWord()}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setP2wMode('editable');
-                    setP2wResult(null);
-                    markDirty('p2w-mode');
-                  }}
-                  className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                    p2wMode === 'editable'
-                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  <p className="text-xs font-bold">Editable Text</p>
-                  <p className="text-[11px] opacity-80 mt-0.5">Headings &amp; paragraphs</p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setP2wMode('layout');
-                    setP2wResult(null);
-                    markDirty('p2w-mode');
-                  }}
-                  className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                    p2wMode === 'layout'
-                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  <p className="text-xs font-bold">Preserve Layout</p>
-                  <p className="text-[11px] opacity-80 mt-0.5">Forms, tables &amp; scans</p>
-                </button>
-              </div>
-            </div>
+            {p2wFile && (
+              <>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
+                      Mode
+                    </span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['p2w-mode']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewPdfToWord()}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setP2wMode('editable');
+                        setP2wResult(null);
+                        markDirty('p2w-mode');
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                        p2wMode === 'editable'
+                          ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                          : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      <p className="text-xs font-bold">Editable Text</p>
+                      <p className="text-[11px] opacity-80 mt-0.5">Headings &amp; paragraphs</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setP2wMode('layout');
+                        setP2wResult(null);
+                        markDirty('p2w-mode');
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                        p2wMode === 'layout'
+                          ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                          : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      <p className="text-xs font-bold">Preserve Layout</p>
+                      <p className="text-[11px] opacity-80 mt-0.5">Forms, tables &amp; scans</p>
+                    </button>
+                  </div>
+                </div>
 
-            <button
-              type="button"
-              onClick={handleRunPdfToWord}
-              disabled={!p2wFile || isWorking}
-              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
-            >
-              {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileType2 className="w-4 h-4" />}
-              <span>{isWorking ? 'Converting PDF to Word...' : 'Convert to .DOCX'}</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={handleRunPdfToWord}
+                  disabled={!p2wFile || isWorking}
+                  className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileType2 className="w-4 h-4" />}
+                  <span>{isWorking ? 'Converting…' : 'Convert to Word'}</span>
+                </button>
+              </>
+            )}
           </div>
 
           <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between">
@@ -1896,69 +2019,81 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     resetFeedback();
                   }
                 }}
-                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-blue-500 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl py-9 px-5 text-center cursor-pointer transition-colors space-y-2.5"
               >
-                <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">
-                  Select or drop a Microsoft Word (.docx) file
-                </p>
+                <Upload className="w-7 h-7 text-blue-600 dark:text-blue-400 mx-auto" />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    Drop a Word (.docx) file here
+                  </p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Converts cleanly to A4 or US Letter PDF
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">
+                  Choose Word File
+                </span>
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
-                  Page Size
-                </span>
-                <FieldPreviewButton
-                  visible={Boolean(dirtyFields['w2p-paper']) && Boolean(onPreviewDocument)}
-                  loading={isPreviewingField}
-                  onClick={() => void handlePreviewWordToPdf()}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setW2pPaper('a4');
-                    setW2pResult(null);
-                    markDirty('w2p-paper');
-                  }}
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
-                    w2pPaper === 'a4'
-                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  A4 (210 × 297 mm)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setW2pPaper('letter');
-                    setW2pResult(null);
-                    markDirty('w2p-paper');
-                  }}
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
-                    w2pPaper === 'letter'
-                      ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  US Letter (8.5 × 11 in)
-                </button>
-              </div>
-            </div>
+            {w2pFile && (
+              <>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
+                      Page Size
+                    </span>
+                    <FieldPreviewButton
+                      visible={Boolean(dirtyFields['w2p-paper']) && Boolean(onPreviewDocument)}
+                      loading={isPreviewingField}
+                      onClick={() => void handlePreviewWordToPdf()}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setW2pPaper('a4');
+                        setW2pResult(null);
+                        markDirty('w2p-paper');
+                      }}
+                      className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                        w2pPaper === 'a4'
+                          ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                          : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      A4 (210 × 297 mm)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setW2pPaper('letter');
+                        setW2pResult(null);
+                        markDirty('w2p-paper');
+                      }}
+                      className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                        w2pPaper === 'letter'
+                          ? 'border-yellow-400 bg-yellow-400/15 text-zinc-950 dark:text-white'
+                          : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      US Letter (8.5 × 11 in)
+                    </button>
+                  </div>
+                </div>
 
-            <button
-              type="button"
-              onClick={handleRunWordToPdf}
-              disabled={!w2pFile || isWorking}
-              className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
-            >
-              {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-              <span>{isWorking ? 'Generating Vector PDF...' : 'Convert to PDF'}</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={handleRunWordToPdf}
+                  disabled={!w2pFile || isWorking}
+                  className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span>{isWorking ? 'Converting…' : 'Convert to PDF'}</span>
+                </button>
+              </>
+            )}
           </div>
 
           <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between">
@@ -2052,14 +2187,16 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   loading={isPreviewingField}
                   onClick={() => void handlePreviewMerge()}
                 />
-                <button
-                  type="button"
-                  onClick={() => mergeInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Add PDFs</span>
-                </button>
+                {mergeSources.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => mergeInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-xs cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Add PDFs</span>
+                  </button>
+                )}
               </div>
               <input
                 ref={mergeInputRef}
@@ -2094,12 +2231,21 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   e.preventDefault();
                   if (e.dataTransfer.files?.length) handleAddMergeFiles(e.dataTransfer.files);
                 }}
-                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-6 text-center cursor-pointer transition-colors"
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-blue-500 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl py-9 px-6 text-center cursor-pointer transition-colors space-y-2.5"
               >
-                <Layers className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-2" />
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">
-                  Select or drop 2+ PDF files to combine
-                </p>
+                <Layers className="w-7 h-7 text-blue-600 dark:text-blue-400 mx-auto" />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    Drop 2 or more PDF files to combine
+                  </p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Reorder pages or set optional page ranges after adding
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">
+                  <Plus className="w-3.5 h-3.5" />
+                  Choose PDFs
+                </span>
               </div>
             ) : (
               <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50 dark:bg-zinc-950/60">
@@ -2346,15 +2492,25 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   const f = e.dataTransfer.files?.[0];
                   if (f) void handleSelectCompressFile(f);
                 }}
-                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-blue-500 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl py-9 px-5 text-center cursor-pointer transition-colors space-y-2.5"
               >
-                <Upload className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">
-                  Select or drop a PDF to compress
-                </p>
+                <Upload className="w-7 h-7 text-blue-600 dark:text-blue-400 mx-auto" />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    Drop a PDF here to shrink its size
+                  </p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Live size estimate before compressing
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">
+                  Choose PDF
+                </span>
               </div>
             )}
 
+            {compressFile && (
+            <>
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
@@ -2491,8 +2647,10 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Minimize2 className="w-4 h-4" />}
-              <span>{isWorking ? 'Compressing PDF...' : 'Compress PDF'}</span>
+              <span>{isWorking ? 'Compressing…' : 'Compress PDF'}</span>
             </button>
+            </>
+            )}
           </div>
 
           <div className="lg:col-span-5 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between">
@@ -2710,15 +2868,25 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   const f = e.dataTransfer.files?.[0];
                   if (f) void handleSelectSplitFile(f);
                 }}
-                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-yellow-500/70 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl p-5 text-center cursor-pointer transition-colors"
+                className="border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-blue-500 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl py-9 px-5 text-center cursor-pointer transition-colors space-y-2.5"
               >
-                <Scissors className="w-6 h-6 text-amber-600 dark:text-yellow-400 mx-auto mb-1.5" />
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">
-                  Select or drop a multi-page PDF
-                </p>
+                <Scissors className="w-7 h-7 text-blue-600 dark:text-blue-400 mx-auto" />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    Drop a multi-page PDF to split
+                  </p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Extract custom ranges or split into equal parts
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold">
+                  Choose PDF
+                </span>
               </div>
             )}
 
+            {splitFile && (
+            <>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
@@ -2817,8 +2985,10 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
               className="w-full py-2.5 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Scissors className="w-4 h-4" />}
-              <span>{splitMode === 'extract-range' ? 'Extract Selected Pages' : 'Split PDF Into Parts'}</span>
+              <span>{splitMode === 'extract-range' ? 'Extract Pages' : 'Split PDF'}</span>
             </button>
+            </>
+            )}
           </div>
 
           <div className="lg:col-span-6 bg-white dark:bg-[var(--pl-surface)] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">

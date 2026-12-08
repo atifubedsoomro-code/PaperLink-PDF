@@ -88,37 +88,39 @@ export const LiquidCrystalButton: React.FC<LiquidCrystalButtonProps> = ({
 
       {/* Smooth Water Droplet Lens Glide on Hover */}
       {!prefersReduced && !disabled && (
-        <motion.span
-          aria-hidden="true"
-          initial={false}
-          animate={
-            hovered
-              ? {
-                  x: ['-120%', '220%'],
-                  scaleX: [0.8, 1.55, 1.15],
-                  scaleY: [1, 0.72, 0.95],
-                  opacity: [0, 0.85, 0],
-                }
-              : { x: '-120%', opacity: 0 }
-          }
-          transition={{
-            duration: 0.72,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-          style={{
-            background:
-              variant === 'primary' || variant === 'yellow-parent'
-                ? 'radial-gradient(ellipse at center, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.24) 48%, transparent 76%)'
-                : 'radial-gradient(ellipse at center, rgba(var(--pl-accent-rgb),0.32) 0%, rgba(255,255,255,0.22) 48%, transparent 76%)',
-          }}
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12"
-        />
+      <motion.span
+        data-liquid-sheen="true"
+        aria-hidden="true"
+        initial={false}
+        animate={
+          hovered
+            ? {
+                x: ['-120%', '220%'],
+                scaleX: [0.8, 1.55, 1.15],
+                scaleY: [1, 0.72, 0.95],
+                opacity: [0, 0.85, 0],
+              }
+            : { x: '-120%', opacity: 0 }
+        }
+        transition={{
+          duration: 0.72,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        style={{
+          background:
+            variant === 'primary' || variant === 'yellow-parent'
+              ? 'radial-gradient(ellipse at center, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.24) 48%, transparent 76%)'
+              : 'radial-gradient(ellipse at center, rgba(var(--pl-accent-rgb),0.32) 0%, rgba(255,255,255,0.22) 48%, transparent 76%)',
+        }}
+        className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12"
+      />
       )}
 
       {/* Surface-Tension Tap Ripple */}
       {ripples.map((r) => (
         <motion.span
           key={r.id}
+          data-liquid-sheen="true"
           aria-hidden="true"
           initial={{ scale: 0.12, opacity: 0.6 }}
           animate={{ scale: 1.65, opacity: 0 }}
@@ -158,12 +160,13 @@ export const LiquidCrystalButton: React.FC<LiquidCrystalButtonProps> = ({
     return (
       <motion.a
         ref={btnRef as React.RefObject<HTMLAnchorElement>}
+        data-liquid-btn={variant}
         href={href}
         target={target}
         rel={rel}
         onClick={onClick}
         {...sharedMotionProps}
-        className={`relative overflow-hidden inline-flex items-center justify-center cursor-pointer transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 ${variantClasses} ${className}`}
+        className={`relative overflow-hidden inline-flex items-center justify-center cursor-pointer transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${variantClasses} ${className}`}
       >
         {innerCrystalLayers}
       </motion.a>
@@ -173,11 +176,12 @@ export const LiquidCrystalButton: React.FC<LiquidCrystalButtonProps> = ({
   return (
     <motion.button
       ref={btnRef as React.RefObject<HTMLButtonElement>}
+      data-liquid-btn={variant}
       type={type}
       disabled={disabled}
       onClick={onClick}
       {...sharedMotionProps}
-      className={`relative overflow-hidden inline-flex items-center justify-center cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 ${variantClasses} ${className}`}
+      className={`relative overflow-hidden inline-flex items-center justify-center cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${variantClasses} ${className}`}
     >
       {innerCrystalLayers}
     </motion.button>
