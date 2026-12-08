@@ -130,6 +130,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://paperlink-pdf.vercel.app/tools/pdf-invoice</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://paperlink-pdf.vercel.app/tools/pdf-cv</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>

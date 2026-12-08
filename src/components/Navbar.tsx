@@ -46,6 +46,7 @@ import {
   Globe2,
   Sparkles,
   UserSquare2,
+  Receipt,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -101,6 +102,7 @@ const PDF_NAV_CATEGORIES: NavToolCategory<PdfToolTab>[] = [
     items: [
       { id: 'pdf-edit', label: 'PDF Editor', icon: Edit3 },
       { id: 'pdf-letterhead', label: 'Company Letterhead', icon: Building2 },
+      { id: 'pdf-invoice', label: 'Invoice & Receipt', icon: Receipt },
       { id: 'pdf-cv', label: 'CV Designer (20 Templates)', icon: Briefcase },
       { id: 'pdf-certificate', label: BILLING_ENABLED ? 'Certificates (20 · Pro)' : 'Certificates (20)', icon: Award },
       { id: 'pdf-sign', label: 'Sign & Stamp', icon: PenTool },

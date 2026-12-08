@@ -35,6 +35,7 @@ import {
   Briefcase,
   Wand2,
   UserSquare2,
+  Receipt,
   X,
 } from 'lucide-react';
 import { AppView } from './Navbar';
@@ -102,6 +103,15 @@ export const ALL_SEARCHABLE_TOOLS: SearchableToolItem[] = [
     keywords: 'letterhead stationery company template header logo footer official pad',
     icon: Building2,
     target: { kind: 'pdf', tool: 'pdf-letterhead' },
+  },
+  {
+    id: 'pdf-invoice',
+    title: 'Invoice & Receipt Generator',
+    category: 'PDF Tools',
+    description: 'Create invoice & payment receipt together, download both & share on WhatsApp/Email',
+    keywords: 'invoice receipt bill billing payment voucher whatsapp email preset autofill quote',
+    icon: Receipt,
+    target: { kind: 'pdf', tool: 'pdf-invoice' },
   },
   {
     id: 'pdf-cv',

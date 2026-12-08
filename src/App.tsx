@@ -89,11 +89,47 @@ const EmailShareModal = lazy(() =>
 const HistoryDashboard = lazy(() =>
   import('./components/HistoryDashboard').then((m) => ({ default: m.HistoryDashboard }))
 );
-const PdfToolsPanel = lazy(() =>
-  import('./components/PdfToolsPanel').then((m) => ({ default: m.PdfToolsPanel }))
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  loader: () => Promise<{ default: T }>,
+  chunkKey: string
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    try {
+      const mod = await loader();
+      try {
+        window.sessionStorage.removeItem(`paperlink_retry_${chunkKey}`);
+      } catch {
+        // ignore storage errors
+      }
+      return mod;
+    } catch (firstErr) {
+      await new Promise((r) => window.setTimeout(r, 350));
+      try {
+        return await loader();
+      } catch (secondErr) {
+        try {
+          const key = `paperlink_retry_${chunkKey}`;
+          if (!window.sessionStorage.getItem(key)) {
+            window.sessionStorage.setItem(key, '1');
+            window.location.reload();
+            return new Promise(() => {});
+          }
+        } catch {
+          // ignore storage errors
+        }
+        throw secondErr || firstErr;
+      }
+    }
+  });
+}
+
+const PdfToolsPanel = lazyWithRetry(
+  () => import('./components/PdfToolsPanel').then((m) => ({ default: m.PdfToolsPanel })),
+  'pdf_tools'
 );
-const ImageToolsPanel = lazy(() =>
-  import('./components/ImageToolsPanel').then((m) => ({ default: m.ImageToolsPanel }))
+const ImageToolsPanel = lazyWithRetry(
+  () => import('./components/ImageToolsPanel').then((m) => ({ default: m.ImageToolsPanel })),
+  'image_tools'
 );
 import { RobotDownloadPopup, ReadyDownloadPayload } from './components/RobotDownloadPopup';
 import { RobotToastHost } from './components/RobotToastHost';
@@ -340,6 +376,7 @@ const VALID_PDF_TOOLS: ReadonlySet<PdfToolTab> = new Set<PdfToolTab>([
   'pdf-sign',
   'pdf-edit',
   'pdf-letterhead',
+  'pdf-invoice',
   'pdf-cv',
   'pdf-certificate',
   'ai-linkedin',
@@ -366,6 +403,9 @@ const PDF_TOOL_ALIASES: Record<string, PdfToolTab> = {
   protect: 'pdf-protect',
   organize: 'pdf-organize',
   letterhead: 'pdf-letterhead',
+  invoice: 'pdf-invoice',
+  receipt: 'pdf-invoice',
+  billing: 'pdf-invoice',
   cv: 'pdf-cv',
   resume: 'pdf-cv',
   certificate: 'pdf-certificate',

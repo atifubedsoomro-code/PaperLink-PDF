@@ -44,6 +44,10 @@ const PDF_TOOL_META: Record<PdfToolTab, RouteMeta> = {
     title: 'CV & Resume Designer - PaperLink',
     description: 'Build polished resumes and CVs from 20 structured templates with AI bullet rewriting and ATS scoring.',
   },
+  'pdf-invoice': {
+    title: 'Invoice & Receipt Generator - PaperLink',
+    description: 'Create matching invoices and payment receipts together with presets, profile auto-fill, one-click dual download, and direct WhatsApp or Email image sharing.',
+  },
   'pdf-certificate': {
     title: 'Single & Bulk Certificate Generator - PaperLink',
     description: 'Design awards from 20+ certificate templates and font pairings, and batch-generate PDFs or ZIPs from CSV/Excel.',

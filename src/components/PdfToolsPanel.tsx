@@ -55,6 +55,7 @@ import {
   PanelLeftOpen,
   ChevronDown,
   ChevronUp,
+  Receipt,
 } from 'lucide-react';
 import { MergeRearrangeModal } from './MergeRearrangeModal';
 import { PreviewTarget } from './DocumentPreviewModal';
@@ -130,6 +131,9 @@ const CertificateGeneratorTool = lazy(() =>
 const AiProToolsSuite = lazy(() =>
   import('./AiProToolsSuite').then((m) => ({ default: m.AiProToolsSuite }))
 );
+const PdfInvoiceTool = lazy(() =>
+  import('./PdfInvoiceTool').then((m) => ({ default: m.PdfInvoiceTool }))
+);
 
 export type PdfToolTab =
   | 'pdf-to-word'
@@ -147,6 +151,7 @@ export type PdfToolTab =
   | 'pdf-sign'
   | 'pdf-edit'
   | 'pdf-letterhead'
+  | 'pdf-invoice'
   | 'pdf-cv'
   | 'pdf-certificate'
   | 'ai-linkedin'
@@ -222,6 +227,7 @@ const PDF_TOOL_TABS: { id: PdfToolTab; label: string; icon: React.ComponentType<
   { id: 'pdf-organize', label: 'Rotate & Delete', icon: RotateCw },
   { id: 'pdf-sign', label: 'Sign & Stamp', icon: PenTool },
   { id: 'pdf-letterhead', label: 'Letterhead', icon: Building2 },
+  { id: 'pdf-invoice', label: 'Invoice & Receipt', icon: Receipt },
   { id: 'pdf-cv', label: 'CV Designer', icon: Briefcase },
   { id: 'pdf-certificate', label: 'Certificates', icon: Award },
   { id: 'ai-linkedin', label: 'LinkedIn AI', icon: Linkedin },
@@ -4267,6 +4273,15 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           initialPresetToLoad={initialLetterheadPreset}
           onPresetLoaded={onClearInitialLetterheadPreset}
           onPresetsChanged={onLetterheadPresetsChanged}
+        />
+      )}
+
+      {/* TOOL 14C-2: INVOICE & RECEIPT GENERATOR */}
+      {activeTool === 'pdf-invoice' && (
+        <PdfInvoiceTool
+          userProfile={userProfile}
+          userEmail={userEmail || userProfile?.userEmail || ''}
+          onTaskComplete={onTaskComplete}
         />
       )}
 
