@@ -76,9 +76,7 @@ import {
   fetchUserSubscription,
   incrementCoverStudioGenCount,
 } from './services/subscriptionService';
-const LandingPage = lazy(() =>
-  import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
-);
+import { LandingPage } from './components/LandingPage';
 const DocumentUploader = lazy(() =>
   import('./components/DocumentUploader').then((m) => ({ default: m.DocumentUploader }))
 );

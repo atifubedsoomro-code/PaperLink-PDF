@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   ArrowRight,
@@ -40,7 +40,9 @@ import { User } from 'firebase/auth';
 import { AppView } from './Navbar';
 import { PdfToolTab } from './PdfToolsPanel';
 import { ImageToolTab } from './ImageToolsPanel';
-import { FeedbackSection } from './FeedbackSection';
+const FeedbackSection = lazy(() =>
+  import('./FeedbackSection').then((m) => ({ default: m.FeedbackSection }))
+);
 import { NeonGlowMode } from './SettingsModal';
 import { LiquidCrystalButton, LiquidCrystalCard } from './LiquidCrystal';
 import { HeroLauncherCards } from './HeroLauncherCards';
@@ -150,12 +152,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* 1. HERO + INTERACTIVE IPHONE PROMO VIDEO */}
         <section className="relative overflow-visible max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 lg:pt-5 lg:pb-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-            {/* Left Entry Proposition */}
-            <motion.div
+            {/* Left Entry Proposition — painted immediately at full opacity for fast mobile LCP */}
+            <div
               className={`${isVideoExpanded ? 'lg:col-span-6' : 'lg:col-span-7'} flex flex-col justify-center`}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: EASE_OUT_QUINT }}
             >
               <p className="text-xs font-mono tracking-wider text-amber-700 dark:text-yellow-400 uppercase mb-2.5 font-semibold">
                 Smart Covers · PDF &amp; Office · Image &amp; Video Tools
@@ -206,14 +205,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <ExternalLink className="w-3 h-3 opacity-75" />
                 </a>
               </div>
-            </motion.div>
+            </div>
 
             {/* Right iPhone Video Mockup with Animated Blue Glow */}
-            <motion.div
+            <div
               className={`${isVideoExpanded ? 'lg:col-span-6' : 'lg:col-span-5'} relative overflow-visible flex justify-center lg:-mt-1`}
-              initial={{ opacity: 0, y: 16, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.55, delay: 0.08, ease: EASE_OUT_QUINT }}
             >
               <HeroMarketingVideo
                 onNavigate={onNavigate}
@@ -223,7 +219,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 isExpanded={isVideoExpanded}
                 onToggleExpand={() => setIsVideoExpanded((v) => !v)}
               />
-            </motion.div>
+            </div>
           </div>
         </section>
 
@@ -449,16 +445,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* 5. USER FEEDBACK SECTION (Normal Ambient Glow) */}
-        <FeedbackSection
-          variant="landing"
-          userEmail={user?.email || ''}
-          accessToken={accessToken}
-          sheetUrl={feedbackSheetUrl}
-          webhookUrl={feedbackWebhookUrl}
-          neonGlowMode={neonGlowMode}
-          onTaskComplete={onTaskComplete}
-        />
+        {/* 5. USER FEEDBACK SECTION (Lazy-loaded below the fold) */}
+        <div style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 420px' }}>
+          <Suspense fallback={null}>
+            <FeedbackSection
+              variant="landing"
+              userEmail={user?.email || ''}
+              accessToken={accessToken}
+              sheetUrl={feedbackSheetUrl}
+              webhookUrl={feedbackWebhookUrl}
+              neonGlowMode={neonGlowMode}
+              onTaskComplete={onTaskComplete}
+            />
+          </Suspense>
+        </div>
 
         {/* 6. QUIET FOOTER */}
         <footer className="border-t border-zinc-200 dark:border-zinc-900 py-10">

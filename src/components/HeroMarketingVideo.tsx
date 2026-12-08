@@ -310,7 +310,7 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
                   ref={videoRef}
                   src={PROMO_VIDEO_SRC}
                   playsInline
-                  preload="metadata"
+                  preload="none"
                   onLoadedMetadata={(e) => {
                     const vid = e.currentTarget;
                     if (Number.isFinite(vid.duration)) setDuration(vid.duration);
