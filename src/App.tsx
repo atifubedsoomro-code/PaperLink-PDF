@@ -63,6 +63,9 @@ const WelcomePage = lazy(() =>
 const ExtensionPolicyPage = lazy(() =>
   import('./components/ExtensionPolicyPage').then((m) => ({ default: m.ExtensionPolicyPage }))
 );
+const AiWorkspacePage = lazy(() =>
+  import('./components/AiWorkspacePage').then((m) => ({ default: m.AiWorkspacePage }))
+);
 import { ProUpgradeModal } from './components/ProUpgradeModal';
 import {
   BILLING_ENABLED,
@@ -446,6 +449,9 @@ function readInitialRoute(): ParsedRoute {
   }
   if (path === '/extensionpolicy' || path === '/extension-policy') {
     return { ...fallback, view: 'extensionpolicy' };
+  }
+  if (path === '/ai') {
+    return { ...fallback, view: 'ai' };
   }
   if (path === '/terms' || path === '/terms-of-service') {
     return { ...fallback, view: 'terms' };
@@ -942,6 +948,8 @@ export default function App() {
         targetPath = '/privacy';
       } else if (view === 'extensionpolicy') {
         targetPath = '/extensionpolicy';
+      } else if (view === 'ai') {
+        targetPath = '/ai';
       } else if (view === 'terms') {
         targetPath = '/terms';
       } else if (view === 'refund') {
@@ -2385,33 +2393,37 @@ export default function App() {
         Skip to main content
       </a>
 
-      <Navbar
-        user={user}
-        hasDriveAccess={!!token}
-        activeView={activeView}
-        onNavigate={navigateView}
-        onSelectPdfTool={openPdfTool}
-        onSelectImageTool={openImageTool}
-        onLogin={handleLogin}
-        onLogout={handleLogout}
-        onOpenSettings={() => {
-          setSettingsInitialTab('preferences');
-          setIsSettingsOpen(true);
-        }}
-        onOpenFeedback={() => {
-          setSettingsInitialTab('feedback');
-          setIsSettingsOpen(true);
-        }}
-        onOpenProfile={() => setIsProfileOpen(true)}
-        hasSavedProfileData={hasSavedProfileData}
-        profileAvatarUrl={userProfile?.avatarUrl}
-        isLoggingIn={isLoggingIn}
-        isChatbotMinimized={isChatbotMinimized}
-        onRestoreChatbot={() => setIsChatbotMinimized(false)}
-        showMiniRobot={showMiniRobot}
-      />
+      {activeView !== 'ai' && (
+        <>
+          <Navbar
+            user={user}
+            hasDriveAccess={!!token}
+            activeView={activeView}
+            onNavigate={navigateView}
+            onSelectPdfTool={openPdfTool}
+            onSelectImageTool={openImageTool}
+            onLogin={handleLogin}
+            onLogout={handleLogout}
+            onOpenSettings={() => {
+              setSettingsInitialTab('preferences');
+              setIsSettingsOpen(true);
+            }}
+            onOpenFeedback={() => {
+              setSettingsInitialTab('feedback');
+              setIsSettingsOpen(true);
+            }}
+            onOpenProfile={() => setIsProfileOpen(true)}
+            hasSavedProfileData={hasSavedProfileData}
+            profileAvatarUrl={userProfile?.avatarUrl}
+            isLoggingIn={isLoggingIn}
+            isChatbotMinimized={isChatbotMinimized}
+            onRestoreChatbot={() => setIsChatbotMinimized(false)}
+            showMiniRobot={showMiniRobot}
+          />
 
-      <OfflineIndicator />
+          <OfflineIndicator />
+        </>
+      )}
 
       {authErrorMsg && !isAuthGateOpen && (
         <div className="no-print sticky top-[72px] z-35 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-2.5">
@@ -2519,6 +2531,16 @@ export default function App() {
             </div>
           </LiquidCrystalCard>
         </main>
+      ) : activeView === 'ai' ? (
+        <Suspense fallback={<ToolLoadingFallback label="Loading PaperLink AI…" />}>
+          <AiWorkspacePage
+            user={user}
+            theme={themeMode === 'dark' ? 'dark' : 'light'}
+            defaultSpeedMode={aiDefaultSpeed}
+            onSpeedModeChange={setAiDefaultSpeed}
+            onCloseAi={() => navigateView('home')}
+          />
+        </Suspense>
       ) : activeView === 'home' ? (
         <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
           <Suspense fallback={<ToolLoadingFallback label="Loading PaperLink…" />}>
@@ -3453,46 +3475,50 @@ export default function App() {
         onOpenPrivacy={() => navigateView('privacy')}
       />
 
-      <PaperLinkChatbot
-        activeView={activeView}
-        onNavigateView={navigateView}
-        onOpenPdfTool={openPdfTool}
-        onOpenImageTool={openImageTool}
-        onOpenDocInCoverStudio={handleReceivePdfFromTools}
-        onUseImageAsCoverLogo={(dataUrl) => {
-          setCoverData((prev) => ({ ...prev, logoUrl: dataUrl }));
-          selectStudioSection('editor');
-          navigateView('studio');
-          setCurrentStep(3);
-        }}
-        onPreviewDocument={setPreviewTarget}
-        neonGlowMode={neonGlowMode}
-        defaultSpeedMode={aiDefaultSpeed}
-        onSpeedModeChange={setAiDefaultSpeed}
-        isMinimized={isChatbotMinimized}
-        onMinimizeChange={setIsChatbotMinimized}
-        soundEnabled={aiSoundEnabled}
-        onSoundEnabledChange={setAiSoundEnabled}
-        showMiniRobot={showMiniRobot}
-        onOpenFeedback={() => {
-          setSettingsInitialTab('feedback');
-          setIsSettingsOpen(true);
-        }}
-        isPro={isPro}
-        onRequestUpgrade={openProUpgradeModal}
-      />
+      {activeView !== 'ai' && (
+        <PaperLinkChatbot
+          activeView={activeView}
+          onNavigateView={navigateView}
+          onOpenPdfTool={openPdfTool}
+          onOpenImageTool={openImageTool}
+          onOpenDocInCoverStudio={handleReceivePdfFromTools}
+          onUseImageAsCoverLogo={(dataUrl) => {
+            setCoverData((prev) => ({ ...prev, logoUrl: dataUrl }));
+            selectStudioSection('editor');
+            navigateView('studio');
+            setCurrentStep(3);
+          }}
+          onPreviewDocument={setPreviewTarget}
+          neonGlowMode={neonGlowMode}
+          defaultSpeedMode={aiDefaultSpeed}
+          onSpeedModeChange={setAiDefaultSpeed}
+          isMinimized={isChatbotMinimized}
+          onMinimizeChange={setIsChatbotMinimized}
+          soundEnabled={aiSoundEnabled}
+          onSoundEnabledChange={setAiSoundEnabled}
+          showMiniRobot={showMiniRobot}
+          onOpenFeedback={() => {
+            setSettingsInitialTab('feedback');
+            setIsSettingsOpen(true);
+          }}
+          isPro={isPro}
+          onRequestUpgrade={openProUpgradeModal}
+        />
+      )}
 
-      <ProUpgradeModal
-        isOpen={proModalState.open}
-        onClose={() => setProModalState({ open: false })}
-        onViewPricing={() => navigateView('pricing')}
-        reasonTitle={proModalState.title}
-        reasonDescription={proModalState.description}
-        userEmail={user?.email}
-        userId={user?.uid}
-        theme={themeMode === 'dark' ? 'dark' : 'light'}
-        onCheckoutCompleted={refreshSubscription}
-      />
+      {BILLING_ENABLED && (
+        <ProUpgradeModal
+          isOpen={proModalState.open}
+          onClose={() => setProModalState({ open: false })}
+          onViewPricing={() => navigateView('pricing')}
+          reasonTitle={proModalState.title}
+          reasonDescription={proModalState.description}
+          userEmail={user?.email}
+          userId={user?.uid}
+          theme={themeMode === 'dark' ? 'dark' : 'light'}
+          onCheckoutCompleted={refreshSubscription}
+        />
+      )}
       </Suspense>
       </div>
     </MotionConfig>

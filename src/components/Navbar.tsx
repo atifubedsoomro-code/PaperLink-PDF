@@ -55,7 +55,7 @@ import type { PdfToolTab } from './PdfToolsPanel';
 import type { ImageToolTab } from './ImageToolsPanel';
 import { BILLING_ENABLED } from '../services/subscriptionService';
 
-export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'checkout' | 'welcome' | 'privacy' | 'terms' | 'refund' | 'extensionpolicy';
+export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'checkout' | 'welcome' | 'privacy' | 'terms' | 'refund' | 'extensionpolicy' | 'ai';
 
 interface NavbarProps {
   user: User | null;

@@ -4,6 +4,8 @@ import { Check, Copy } from 'lucide-react';
 interface ChatMarkdownProps {
   content: string;
   isUser?: boolean;
+  /** Optional explicit surface polarity when rendered inside an independently themed container (e.g. /ai). */
+  dark?: boolean;
 }
 
 const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, language }) => {
@@ -51,10 +53,49 @@ const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, langua
   );
 };
 
-function renderInlineTokens(text: string, isUser: boolean): React.ReactNode[] {
+function renderInlineTokens(text: string, isUser: boolean, dark?: boolean): React.ReactNode[] {
   // Match inline code, markdown links, bold (**..** / __..__), italic (*..*), or bare http(s) URLs
   const pattern =
     /(`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\s][^*\n]*?\*|https?:\/\/[^\s)]+)/g;
+
+  const isDark = dark === true;
+  const isLight = dark === false;
+
+  const codeClass = isUser
+    ? isDark
+      ? 'px-1.5 py-0.5 rounded bg-white/20 text-white font-mono text-[12px] font-semibold'
+      : isLight
+        ? 'px-1.5 py-0.5 rounded bg-slate-900/10 text-slate-950 font-mono text-[12px] font-semibold'
+        : 'px-1.5 py-0.5 rounded bg-black/15 dark:bg-white/20 text-current dark:text-white font-mono text-[11px] font-semibold'
+    : isDark
+      ? 'px-1.5 py-0.5 rounded bg-white/[0.12] text-[#fde047] border border-white/[0.08] font-mono text-[12px] font-semibold'
+      : isLight
+        ? 'px-1.5 py-0.5 rounded bg-blue-600/10 text-blue-800 border border-blue-600/15 font-mono text-[12px] font-semibold'
+        : 'px-1.5 py-0.5 rounded bg-black/[0.06] dark:bg-white/[0.12] text-amber-800 dark:text-yellow-300 font-mono text-[11px] font-semibold';
+
+  const linkClass = isUser
+    ? isDark
+      ? 'underline font-bold text-[#fef08a] hover:opacity-85'
+      : isLight
+        ? 'underline font-bold text-blue-700 hover:opacity-85'
+        : 'underline font-bold text-current dark:text-yellow-100 hover:opacity-85'
+    : isDark
+      ? 'underline decoration-sky-400/70 text-sky-300 font-semibold hover:text-sky-200'
+      : isLight
+        ? 'underline decoration-blue-600/60 text-blue-700 font-semibold hover:text-blue-600'
+        : 'underline decoration-amber-500/70 text-amber-700 dark:text-yellow-300 font-semibold hover:text-amber-600 dark:hover:text-yellow-200';
+
+  const strongClass = isUser
+    ? isDark
+      ? 'font-extrabold text-white'
+      : isLight
+        ? 'font-extrabold text-slate-950'
+        : 'font-extrabold text-current dark:text-white'
+    : isDark
+      ? 'font-bold text-white'
+      : isLight
+        ? 'font-bold text-slate-950'
+        : 'font-bold text-zinc-950 dark:text-white';
 
   const nodes: React.ReactNode[] = [];
   let lastIdx = 0;
@@ -70,14 +111,7 @@ function renderInlineTokens(text: string, isUser: boolean): React.ReactNode[] {
 
     if (token.startsWith('`') && token.endsWith('`') && token.length >= 2) {
       nodes.push(
-        <code
-          key={`c_${keyIdx++}`}
-          className={
-            isUser
-              ? 'px-1.5 py-0.5 rounded bg-black/15 dark:bg-white/20 text-current dark:text-white font-mono text-[11px] font-semibold'
-              : 'px-1.5 py-0.5 rounded bg-black/[0.06] dark:bg-white/[0.12] text-amber-800 dark:text-yellow-300 font-mono text-[11px] font-semibold'
-          }
-        >
+        <code key={`c_${keyIdx++}`} className={codeClass}>
           {token.slice(1, -1)}
         </code>
       );
@@ -90,11 +124,7 @@ function renderInlineTokens(text: string, isUser: boolean): React.ReactNode[] {
             href={linkMatch[2]}
             target="_blank"
             rel="noopener noreferrer"
-            className={
-              isUser
-                ? 'underline font-bold text-current dark:text-yellow-100 hover:opacity-85'
-                : 'underline decoration-amber-500/70 text-amber-700 dark:text-yellow-300 font-semibold hover:text-amber-600 dark:hover:text-yellow-200'
-            }
+            className={linkClass}
           >
             {linkMatch[1]}
           </a>
@@ -104,12 +134,7 @@ function renderInlineTokens(text: string, isUser: boolean): React.ReactNode[] {
       }
     } else if (token.startsWith('***') && token.endsWith('***') && token.length > 6) {
       nodes.push(
-        <strong
-          key={`bi_${keyIdx++}`}
-          className={
-            isUser ? 'font-extrabold italic text-current dark:text-white' : 'font-bold italic text-zinc-950 dark:text-white'
-          }
-        >
+        <strong key={`bi_${keyIdx++}`} className={`italic ${strongClass}`}>
           {token.slice(3, -3)}
         </strong>
       );
@@ -119,10 +144,7 @@ function renderInlineTokens(text: string, isUser: boolean): React.ReactNode[] {
       token.length > 4
     ) {
       nodes.push(
-        <strong
-          key={`b_${keyIdx++}`}
-          className={isUser ? 'font-extrabold text-current dark:text-white' : 'font-bold text-zinc-950 dark:text-white'}
-        >
+        <strong key={`b_${keyIdx++}`} className={strongClass}>
           {token.slice(2, -2)}
         </strong>
       );
@@ -139,11 +161,7 @@ function renderInlineTokens(text: string, isUser: boolean): React.ReactNode[] {
           href={token}
           target="_blank"
           rel="noopener noreferrer"
-          className={
-            isUser
-              ? 'underline font-semibold break-all text-current dark:text-yellow-100'
-              : 'underline decoration-amber-500/70 text-amber-700 dark:text-yellow-300 break-all hover:opacity-80'
-          }
+          className={`${linkClass} break-all`}
         >
           {token}
         </a>
@@ -174,7 +192,9 @@ function isTableSeparatorLine(line: string): boolean {
   return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
 }
 
-export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = false }) => {
+export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = false, dark }) => {
+  const isDark = dark === true;
+  const isLight = dark === false;
   const lines = content.replace(/\r\n/g, '\n').split('\n');
   const blocks: React.ReactNode[] = [];
   let i = 0;
@@ -229,17 +249,37 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
       blocks.push(
         <div
           key={`tbl_${blockKey++}`}
-          className="my-1.5 rounded-xl border border-zinc-200/90 dark:border-white/[0.14] bg-white/80 dark:bg-zinc-950/60 overflow-x-auto"
+          className={`my-2 rounded-xl border overflow-x-auto ${
+            isDark
+              ? 'border-white/[0.14] bg-[#0d1320]'
+              : isLight
+                ? 'border-slate-200 bg-white'
+                : 'border-zinc-200/90 dark:border-white/[0.14] bg-white/80 dark:bg-zinc-950/60'
+          }`}
         >
-          <table className="w-full text-left border-collapse text-[11px]">
+          <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-yellow-400/16 dark:bg-yellow-400/[0.12] border-b border-zinc-200 dark:border-white/[0.12]">
+              <tr
+                className={
+                  isDark
+                    ? 'bg-sky-500/15 border-b border-white/[0.12]'
+                    : isLight
+                      ? 'bg-blue-50 border-b border-slate-200'
+                      : 'bg-yellow-400/16 dark:bg-yellow-400/[0.12] border-b border-zinc-200 dark:border-white/[0.12]'
+                }
+              >
                 {headers.map((h, hIdx) => (
                   <th
                     key={hIdx}
-                    className="px-2.5 py-1.5 font-bold text-zinc-950 dark:text-yellow-100 whitespace-nowrap"
+                    className={`px-3 py-2 font-bold whitespace-nowrap ${
+                      isDark
+                        ? 'text-white'
+                        : isLight
+                          ? 'text-slate-900'
+                          : 'text-zinc-950 dark:text-yellow-100'
+                    }`}
                   >
-                    {renderInlineTokens(h, isUser)}
+                    {renderInlineTokens(h, isUser, dark)}
                   </th>
                 ))}
               </tr>
@@ -249,17 +289,27 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
                 <tr
                   key={rIdx}
                   className={
-                    rIdx % 2 === 1
-                      ? 'bg-zinc-50/75 dark:bg-white/[0.03] border-b border-zinc-200/60 dark:border-white/[0.07] last:border-b-0'
-                      : 'border-b border-zinc-200/60 dark:border-white/[0.07] last:border-b-0'
+                    isDark
+                      ? `${rIdx % 2 === 1 ? 'bg-white/[0.03]' : ''} border-b border-white/[0.08] last:border-b-0`
+                      : isLight
+                        ? `${rIdx % 2 === 1 ? 'bg-slate-50' : ''} border-b border-slate-200/70 last:border-b-0`
+                        : rIdx % 2 === 1
+                          ? 'bg-zinc-50/75 dark:bg-white/[0.03] border-b border-zinc-200/60 dark:border-white/[0.07] last:border-b-0'
+                          : 'border-b border-zinc-200/60 dark:border-white/[0.07] last:border-b-0'
                   }
                 >
                   {headers.map((_, cIdx) => (
                     <td
                       key={cIdx}
-                      className="px-2.5 py-1.5 text-zinc-800 dark:text-zinc-200 align-top leading-snug"
+                      className={`px-3 py-2 align-top leading-snug ${
+                        isDark
+                          ? 'text-slate-200'
+                          : isLight
+                            ? 'text-slate-800'
+                            : 'text-zinc-800 dark:text-zinc-200'
+                      }`}
                     >
-                      {renderInlineTokens(row[cIdx] ?? '', isUser)}
+                      {renderInlineTokens(row[cIdx] ?? '', isUser, dark)}
                     </td>
                   ))}
                 </tr>
@@ -276,7 +326,13 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
       blocks.push(
         <hr
           key={`hr_${blockKey++}`}
-          className="border-t border-zinc-200/80 dark:border-zinc-700/70 my-1.5"
+          className={`border-t my-2 ${
+            isDark
+              ? 'border-white/[0.12]'
+              : isLight
+                ? 'border-slate-200'
+                : 'border-zinc-200/80 dark:border-zinc-700/70'
+          }`}
         />
       );
       i += 1;
@@ -292,12 +348,22 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
         <h4
           key={`h_${blockKey++}`}
           className={`${
-            level <= 2 ? 'text-[13px]' : 'text-xs'
-          } font-extrabold tracking-tight ${
-            isUser ? 'text-current dark:text-white' : 'text-zinc-950 dark:text-white'
-          } pt-1 first:pt-0`}
+            level <= 2 ? 'text-[15px]' : 'text-[13.5px]'
+          } font-bold tracking-tight ${
+            isUser
+              ? isDark
+                ? 'text-white'
+                : isLight
+                  ? 'text-slate-950'
+                  : 'text-current dark:text-white'
+              : isDark
+                ? 'text-white'
+                : isLight
+                  ? 'text-slate-950'
+                  : 'text-zinc-950 dark:text-white'
+          } pt-2 first:pt-0`}
         >
-          {renderInlineTokens(text, isUser)}
+          {renderInlineTokens(text, isUser, dark)}
         </h4>
       );
       i += 1;
@@ -339,17 +405,29 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
               ) : (
                 <span
                   aria-hidden="true"
-                  className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${
+                  className={`mt-2 w-1.5 h-1.5 rounded-full shrink-0 ${
                     isUser
-                      ? 'bg-current opacity-85 dark:bg-yellow-200'
-                      : item.indent
-                      ? 'border border-amber-500 dark:border-yellow-300'
-                      : 'bg-amber-500 dark:bg-yellow-400'
+                      ? isDark
+                        ? 'bg-[#fef08a]'
+                        : isLight
+                          ? 'bg-blue-700'
+                          : 'bg-current opacity-85 dark:bg-yellow-200'
+                      : isDark
+                        ? item.indent
+                          ? 'border border-[#fde047]'
+                          : 'bg-[#facc15]'
+                        : isLight
+                          ? item.indent
+                            ? 'border border-blue-600'
+                            : 'bg-blue-600'
+                          : item.indent
+                            ? 'border border-amber-500 dark:border-yellow-300'
+                            : 'bg-amber-500 dark:bg-yellow-400'
                   }`}
                 />
               )}
               <span className="flex-1 min-w-0 leading-relaxed">
-                {renderInlineTokens(item.text, isUser)}
+                {renderInlineTokens(item.text, isUser, dark)}
               </span>
             </li>
           ))}
@@ -372,16 +450,24 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
           {items.map((item, idx) => (
             <li key={idx} className="flex items-start gap-2">
               <span
-                className={`mt-0.5 min-w-[1.25rem] h-4 px-1 rounded text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0 tabular-nums ${
+                className={`mt-1 min-w-[1.25rem] h-4 px-1 rounded text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0 tabular-nums ${
                   isUser
-                    ? 'bg-black/15 dark:bg-white/20 text-current dark:text-white'
-                    : 'bg-yellow-400/20 text-amber-800 dark:text-yellow-300 border border-yellow-400/45'
+                    ? isDark
+                      ? 'bg-white/20 text-white'
+                      : isLight
+                        ? 'bg-slate-900/10 text-slate-950'
+                        : 'bg-black/15 dark:bg-white/20 text-current dark:text-white'
+                    : isDark
+                      ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
+                      : isLight
+                        ? 'bg-blue-600/12 text-blue-700 border border-blue-600/30'
+                        : 'bg-yellow-400/20 text-amber-800 dark:text-yellow-300 border border-yellow-400/45'
                 }`}
               >
                 {item.num}
               </span>
               <span className="flex-1 min-w-0 leading-relaxed">
-                {renderInlineTokens(item.text, isUser)}
+                {renderInlineTokens(item.text, isUser, dark)}
               </span>
             </li>
           ))}
@@ -400,9 +486,15 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
       blocks.push(
         <div
           key={`q_${blockKey++}`}
-          className="px-3 py-1.5 rounded-lg bg-zinc-200/50 dark:bg-zinc-800/50 text-zinc-700 dark:text-zinc-300 italic text-[11px] leading-relaxed"
+          className={`px-3 py-2 rounded-lg border-l-2 italic text-xs leading-relaxed ${
+            isDark
+              ? 'bg-white/[0.06] border-sky-400/60 text-slate-200'
+              : isLight
+                ? 'bg-slate-100 border-blue-600/60 text-slate-700'
+                : 'bg-zinc-200/50 dark:bg-zinc-800/50 border-zinc-400 text-zinc-700 dark:text-zinc-300'
+          }`}
         >
-          {renderInlineTokens(quoteLines.join(' '), isUser)}
+          {renderInlineTokens(quoteLines.join(' '), isUser, dark)}
         </div>
       );
       continue;
@@ -431,7 +523,7 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
 
     blocks.push(
       <p key={`p_${blockKey++}`} className="leading-relaxed">
-        {renderInlineTokens(paraLines.join(' '), isUser)}
+        {renderInlineTokens(paraLines.join(' '), isUser, dark)}
       </p>
     );
   }

@@ -119,28 +119,49 @@ html.theme-green {
 }
 
 /* Ensure active primary yellow-400 utility buttons & badges in Studio default theme use Cobalt CTA + white text */
-html.theme-studio button.bg-yellow-400:not(#printable-cover-sheet button),
-html.theme-studio a.bg-yellow-400:not(#printable-cover-sheet a),
-html.theme-studio span.bg-yellow-400:not(#printable-cover-sheet span),
-html.theme-studio div.bg-yellow-400:not(#printable-cover-sheet div),
-html.theme-studio label.bg-yellow-400:not(#printable-cover-sheet label),
-html.theme-green button.bg-yellow-400:not(#printable-cover-sheet button),
-html.theme-green a.bg-yellow-400:not(#printable-cover-sheet a),
-html.theme-green span.bg-yellow-400:not(#printable-cover-sheet span),
-html.theme-green div.bg-yellow-400:not(#printable-cover-sheet div),
-html.theme-green label.bg-yellow-400:not(#printable-cover-sheet label) {
+html.theme-studio button.bg-yellow-400:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button),
+html.theme-studio a.bg-yellow-400:not(#printable-cover-sheet a):not(#paperlink-ai-workspace a),
+html.theme-studio span.bg-yellow-400:not(#printable-cover-sheet span):not(#paperlink-ai-workspace span),
+html.theme-studio div.bg-yellow-400:not(#printable-cover-sheet div):not(#paperlink-ai-workspace div),
+html.theme-studio label.bg-yellow-400:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label),
+html.theme-green button.bg-yellow-400:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button),
+html.theme-green a.bg-yellow-400:not(#printable-cover-sheet a):not(#paperlink-ai-workspace a),
+html.theme-green span.bg-yellow-400:not(#printable-cover-sheet span):not(#paperlink-ai-workspace span),
+html.theme-green div.bg-yellow-400:not(#printable-cover-sheet div):not(#paperlink-ai-workspace div),
+html.theme-green label.bg-yellow-400:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label) {
   background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 58%, #1e3a8a 100%);
   color: #ffffff;
   border-color: #1d4ed8;
 }
-html.theme-studio button.bg-yellow-400:hover:not(#printable-cover-sheet button),
-html.theme-studio a.bg-yellow-400:hover:not(#printable-cover-sheet a),
-html.theme-studio label.bg-yellow-400:hover:not(#printable-cover-sheet label),
-html.theme-green button.bg-yellow-400:hover:not(#printable-cover-sheet button),
-html.theme-green a.bg-yellow-400:hover:not(#printable-cover-sheet a),
-html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label) {
+html.theme-studio button.bg-yellow-400:hover:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button),
+html.theme-studio a.bg-yellow-400:hover:not(#printable-cover-sheet a):not(#paperlink-ai-workspace a),
+html.theme-studio label.bg-yellow-400:hover:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label),
+html.theme-green button.bg-yellow-400:hover:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button),
+html.theme-green a.bg-yellow-400:hover:not(#printable-cover-sheet a):not(#paperlink-ai-workspace a),
+html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label) {
   background: linear-gradient(180deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%);
   color: #ffffff;
+}
+
+/* Preserve true gold/amber palette inside the isolated /ai workspace regardless of outer Studio theme */
+#paperlink-ai-workspace {
+  --color-yellow-50: #fefce8;
+  --color-yellow-100: #fef9c3;
+  --color-yellow-200: #fef08a;
+  --color-yellow-300: #fde047;
+  --color-yellow-400: #facc15;
+  --color-yellow-500: #eab308;
+  --color-yellow-600: #ca8a04;
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97706;
+  --color-amber-700: #b45309;
+  --color-amber-800: #92400e;
+  --color-amber-900: #78350f;
 }
 
 /* Keep Cover Preview print canvas strictly isolated from UI theme tokens */

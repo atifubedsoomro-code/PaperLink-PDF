@@ -270,6 +270,11 @@ export function getRouteMeta(params: {
         title: 'PaperLink Mini Privacy Policy - PaperLink',
         description: 'Privacy policy for the PaperLink Mini Chrome extension covering local storage, user-triggered autofill, permissions, and data control.',
       };
+    case 'ai':
+      return {
+        title: 'PaperLink AI - Full Workspace',
+        description: 'Full-screen AI workspace with split-pane artifacts, live output panel, document analysis, and draggable suggestions.',
+      };
     case 'terms':
       return {
         title: 'Terms of Service - PaperLink',

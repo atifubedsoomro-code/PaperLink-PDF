@@ -3396,47 +3396,59 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                   </div>
                 )}
 
-                {/* Compact Frosted Header Strip */}
-                <div className="relative px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.10] bg-white/32 dark:bg-white/[0.03] flex items-center justify-between gap-2">
+                {/* Minimal Compact Header Strip */}
+                <div className="relative px-3.5 py-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/40 dark:bg-white/[0.02] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     {isBusy ? (
                       <ClipingPapersLogo size="xs" showWordmark={false} />
                     ) : (
-                      <div className="w-6 h-6 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] dark:bg-none dark:bg-yellow-400/22 border border-[var(--pl-cta-border)] dark:border-yellow-400/45 text-[var(--pl-cta-text)] dark:text-yellow-300 flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(var(--pl-accent-rgb),0.28),inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
-                        <Bot className="w-3.5 h-3.5 stroke-[2.25]" />
+                      <div className="w-6 h-6 rounded-lg bg-zinc-900 dark:bg-white/15 text-white flex items-center justify-center shrink-0">
+                        <Bot className="w-3.5 h-3.5 stroke-[2]" />
                       </div>
                     )}
-                    <span className="text-xs font-bold tracking-tight text-zinc-900 dark:text-white truncate">
-                      {isBusy ? (
-                        <>
-                          Cliping <span className="text-amber-600 dark:text-yellow-400">Papers</span>
-                        </>
-                      ) : (
-                        <>
-                          PaperLink <span className="text-amber-600 dark:text-yellow-400">AI</span>
-                        </>
-                      )}
+                    <span className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 truncate">
+                      {isBusy ? 'Working…' : 'PaperLink AI'}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          if (input.trim()) {
+                            window.sessionStorage.setItem('paperlink_ai_handoff_prompt', input.trim());
+                          }
+                        } catch {
+                          // ignore
+                        }
+                        setIsOpen(false);
+                        onNavigateView('ai');
+                      }}
+                      aria-label="Open PaperLink AI in full page"
+                      title="Open full page (/ai)"
+                      className="inline-flex h-8 items-center gap-1 px-2 rounded-lg text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Full page</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => setIsOpen(true)}
                       aria-label="Expand PaperLink AI chat"
-                      title="Expand full chat"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-yellow-400/20 dark:bg-yellow-400/[0.12] hover:bg-yellow-400/35 dark:hover:bg-yellow-400/[0.22] border border-yellow-400/60 dark:border-yellow-400/30 text-[11px] font-semibold text-zinc-900 dark:text-yellow-100 transition-all cursor-pointer shrink-0 whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                      title="Expand chat window"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer shrink-0"
                     >
-                      <Maximize2 className="w-3 h-3 text-amber-700 dark:text-yellow-400" />
-                      <span>{messages.length > 1 ? `Chat (${messages.length - 1})` : 'Expand'}</span>
+                      <Maximize2 className="w-3.5 h-3.5" />
                     </button>
 
                     <button
                       type="button"
                       onClick={handleMinimizeToTopBar}
                       aria-label="Minimize chatbot to top bar"
-                      title="Minimize to top bar near PaperLink logo"
-                      className="w-8 h-8 sm:w-auto sm:h-auto sm:p-1.5 rounded-full bg-white/75 dark:bg-white/[0.10] hover:bg-yellow-400/25 dark:hover:bg-yellow-400/[0.18] border border-zinc-200 dark:border-white/[0.16] text-zinc-700 dark:text-zinc-200 hover:text-zinc-950 dark:hover:text-yellow-200 transition-all cursor-pointer shrink-0 flex items-center justify-center shadow-xs"
+                      title="Minimize to top bar"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer shrink-0"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
@@ -3501,9 +3513,9 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                     onClick={() => fileInputRef.current?.click()}
                     aria-label="Attach PDF, Word, or Image file"
                     title="Attach file (PDF, Word, PPT, Excel, Text, Image)"
-                    className="w-9 h-9 rounded-full bg-yellow-400/24 dark:bg-yellow-400/18 hover:bg-yellow-400/42 dark:hover:bg-yellow-400/30 border border-yellow-400/70 dark:border-yellow-400/40 text-amber-800 dark:text-yellow-300 flex items-center justify-center shrink-0 transition-all cursor-pointer shadow-[0_2px_10px_rgba(var(--pl-accent-rgb),0.16),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] active:scale-95"
+                    className="w-8 h-8 rounded-lg hover:bg-black/[0.06] dark:hover:bg-white/[0.10] text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   >
-                    <Plus className="w-4 h-4 stroke-[2.25]" />
+                    <Plus className="w-4 h-4" />
                   </button>
 
                   <input
@@ -3513,19 +3525,19 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                     onChange={(e) => setInput(e.target.value)}
                     placeholder={
                       attachedFiles.length > 0
-                        ? `Prompt for ${attachedFiles.length} file${attachedFiles.length > 1 ? 's' : ''}...`
-                        : 'Ask or drop files for multiwork...'
+                        ? `Ask about ${attachedFiles.length} file${attachedFiles.length > 1 ? 's' : ''}…`
+                        : 'Ask PaperLink AI…'
                     }
                     aria-label="Type Prompt Here"
-                    className="flex-1 min-w-0 px-3 py-2 rounded-full bg-white/52 dark:bg-white/[0.07] border border-white/80 dark:border-white/[0.16] text-xs sm:text-[13px] font-medium text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-yellow-400/85 focus:bg-white/75 dark:focus:bg-white/[0.12] transition-all shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)]"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/[0.10] text-xs sm:text-[13px] text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 dark:focus:border-white/30 transition-colors"
                   />
 
                   <button
                     type="submit"
                     aria-label="Run PaperLink AI prompt"
-                    className="w-9 h-9 rounded-full bg-[var(--pl-cta-via)] hover:bg-[var(--pl-cta-from)] text-[var(--pl-cta-text)] border border-[var(--pl-cta-border)] font-bold flex items-center justify-center shrink-0 cursor-pointer shadow-[0_4px_14px_rgba(var(--pl-accent-rgb),0.38)] transition-all active:scale-95"
+                    className="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                   >
-                    <Send className="w-3.5 h-3.5 stroke-[2.25]" />
+                    <Send className="w-3.5 h-3.5" />
                   </button>
                 </form>
               </div>
@@ -3687,7 +3699,7 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                 className="pointer-events-none absolute inset-x-6 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/95 dark:via-white/60 to-transparent z-20"
               />
 
-              {/* Frosted Crystal Header (Drag to Move · Double-Click to Reset Size) */}
+              {/* Minimal Header (Drag to Move · Double-Click to Reset Size) */}
               <div
                 onPointerDown={(e) => {
                   if ((e.target as HTMLElement).closest('button')) return;
@@ -3697,24 +3709,19 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                   if ((e.target as HTMLElement).closest('button')) return;
                   resetWindowSize();
                 }}
-                title="Drag to move window · Drag corners/edges to resize · Double-click to reset"
-                className="relative px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.10] bg-white/35 dark:bg-white/[0.04] flex items-center justify-between gap-2 shrink-0 cursor-grab active:cursor-grabbing select-none"
+                title="Drag to move · Double-click to reset size"
+                className="relative px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/45 dark:bg-white/[0.02] flex items-center justify-between gap-2 shrink-0 cursor-grab active:cursor-grabbing select-none"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] dark:bg-none dark:bg-yellow-400/22 border border-[var(--pl-cta-border)] dark:border-yellow-400/45 text-[var(--pl-cta-text)] dark:text-yellow-300 flex items-center justify-center shrink-0 shadow-[0_3px_12px_rgba(var(--pl-accent-rgb),0.30),inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]">
-                    <Bot className="w-4 h-4 stroke-[2.25]" />
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-white/15 text-white flex items-center justify-center shrink-0">
+                    <Bot className="w-3.5 h-3.5 stroke-[2]" />
                   </div>
-                  <div className="min-w-0">
-                    <h3 className="text-xs font-bold tracking-tight text-zinc-900 dark:text-white truncate">
-                      PaperLink <span className="text-amber-600 dark:text-yellow-400">AI</span>
-                    </h3>
-                    <p className="hidden sm:block text-[11px] text-zinc-600 dark:text-zinc-300/80 truncate">
-                      Multiwork pipelines · Drag corners to resize
-                    </p>
-                  </div>
+                  <h3 className="text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 truncate">
+                    PaperLink AI
+                  </h3>
                 </div>
 
-                <div className="relative z-30 flex items-center gap-1 shrink-0">
+                <div className="relative z-30 flex items-center gap-0.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -3722,54 +3729,46 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                       setSpeedMode(next);
                       onSpeedModeChange?.(next);
                     }}
-                    title={
-                      speedMode === 'balanced'
-                        ? 'Model: gemini-4-hydrogen (Smart Multiwork Agent)'
-                        : 'Model: gemini-3.1-flash-lite (Fast Chat)'
-                    }
-                    className={`px-2 sm:px-2.5 py-1 rounded-full border text-[11px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer transition-all shadow-xs ${
-                      speedMode === 'fast'
-                        ? 'border-yellow-400/85 dark:border-yellow-400/45 bg-yellow-400/28 text-amber-950 dark:text-yellow-200'
-                        : 'border-yellow-400/60 dark:border-yellow-400/30 bg-yellow-400/16 dark:bg-yellow-400/[0.10] text-zinc-900 dark:text-yellow-100'
-                    }`}
+                    title="Toggle Smart / Fast mode"
+                    className="h-8 px-2 rounded-lg text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-zinc-950 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
                   >
-                    <Zap className="w-3 h-3 text-amber-700 dark:text-yellow-400" />
+                    <Zap className="w-3 h-3" />
                     <span>{speedMode === 'fast' ? 'Fast' : 'Smart'}</span>
                   </button>
 
                   <button
                     type="button"
+                    onClick={() => {
+                      try {
+                        if (input.trim()) {
+                          window.sessionStorage.setItem('paperlink_ai_handoff_prompt', input.trim());
+                        }
+                      } catch {
+                        // ignore
+                      }
+                      setIsOpen(false);
+                      onNavigateView('ai');
+                    }}
+                    title="Open Full Page AI Workspace (/ai)"
+                    aria-label="Open Full Page AI Workspace"
+                    className="h-8 px-2 rounded-lg text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-zinc-950 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Full page</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={toggleChatSound}
-                    title={
-                      isSoundEnabled
-                        ? 'Typewriter & completion sound on — click to mute'
-                        : 'Typewriter & completion sound muted — click to unmute'
-                    }
-                    aria-label={isSoundEnabled ? 'Mute typewriter and output sound' : 'Unmute typewriter and output sound'}
-                    className={`w-8 h-8 sm:w-auto sm:h-auto sm:p-1.5 flex items-center justify-center rounded-full border cursor-pointer transition-all shadow-xs ${
-                      isSoundEnabled
-                        ? 'border-yellow-400/80 dark:border-yellow-400/40 bg-yellow-400/24 text-amber-800 dark:text-yellow-300 hover:bg-yellow-400/35'
-                        : 'border-white/75 dark:border-white/[0.16] bg-white/55 dark:bg-white/[0.08] text-zinc-500 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
-                    }`}
+                    title={isSoundEnabled ? 'Mute sound' : 'Unmute sound'}
+                    aria-label={isSoundEnabled ? 'Mute sound' : 'Unmute sound'}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-zinc-950 dark:hover:text-white cursor-pointer transition-colors"
                   >
                     {isSoundEnabled ? (
                       <Volume2 className="w-3.5 h-3.5" />
                     ) : (
                       <VolumeX className="w-3.5 h-3.5" />
                     )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowCredits((p) => !p)}
-                    title="Developer Credits — Team Terminators"
-                    className={`hidden sm:flex p-1.5 rounded-full border cursor-pointer transition-all shadow-xs ${
-                      showCredits
-                        ? 'border-yellow-400/85 dark:border-yellow-400/45 bg-yellow-400/28 text-amber-900 dark:text-yellow-200'
-                        : 'border-white/75 dark:border-white/[0.16] bg-white/55 dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:bg-yellow-400/18 hover:text-zinc-950 dark:hover:text-yellow-200'
-                    }`}
-                  >
-                    <Info className="w-3.5 h-3.5" />
                   </button>
 
                   <button
@@ -3782,12 +3781,13 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                         {
                           id: 'welcome',
                           role: 'model',
-                          text: 'Conversation cleared! Drop or attach files below for single or multiwork pipelines.',
+                          text: 'Conversation cleared! Drop or attach files below or ask anything.',
                         },
                       ]);
                     }}
-                    title="Clear chat history"
-                    className="w-8 h-8 sm:w-auto sm:h-auto sm:p-1.5 flex items-center justify-center rounded-full border border-zinc-200 dark:border-white/[0.16] bg-white/65 dark:bg-white/[0.08] text-zinc-600 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400 cursor-pointer transition-all shadow-xs"
+                    title="Clear chat"
+                    aria-label="Clear chat history"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-red-600 dark:hover:text-red-400 cursor-pointer transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -3795,9 +3795,9 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                   <button
                     type="button"
                     onClick={handleMinimizeToTopBar}
-                    title="Minimize to top bar near PaperLink logo"
+                    title="Minimize to top bar"
                     aria-label="Minimize chatbot to top bar"
-                    className="w-9 h-9 sm:w-auto sm:h-auto sm:p-1.5 flex items-center justify-center rounded-full border border-zinc-200 dark:border-white/[0.16] bg-white/75 dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-200 hover:bg-yellow-400/20 hover:text-zinc-950 dark:hover:text-yellow-200 cursor-pointer transition-all shadow-xs"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-zinc-950 dark:hover:text-white cursor-pointer transition-colors"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
@@ -3805,9 +3805,9 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsOpen(false)}
-                    title="Collapse to bottom-right compact bar"
+                    title="Collapse window"
                     aria-label="Collapse AI Assistant"
-                    className="w-8 h-8 sm:w-auto sm:h-auto sm:p-1.5 flex items-center justify-center rounded-full border border-zinc-200 dark:border-white/[0.16] bg-white/75 dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-200 hover:bg-yellow-400/20 hover:text-zinc-950 dark:hover:text-yellow-200 cursor-pointer transition-all shadow-xs"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.10] hover:text-zinc-950 dark:hover:text-white cursor-pointer transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -4157,15 +4157,15 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
               </div>
               )}
 
-              {/* Quick Context Frosted Yellow Chips */}
-              <div className="relative px-3 py-1.5 border-t border-black/[0.06] dark:border-white/[0.10] bg-white/20 dark:bg-white/[0.02] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+              {/* Minimal Quick Context Chips */}
+              <div className="relative px-3 py-1.5 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
                 {quickChips.map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleSend(chip)}
-                    className="px-2.5 py-1 rounded-full border border-yellow-400/50 dark:border-yellow-400/28 bg-yellow-400/14 dark:bg-yellow-400/[0.09] hover:bg-yellow-400/30 dark:hover:bg-yellow-400/[0.20] text-[11px] font-semibold text-zinc-900 dark:text-yellow-100 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    className="px-2.5 py-1 rounded-lg border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.07] dark:hover:bg-white/[0.10] text-[11px] font-medium text-zinc-700 dark:text-zinc-200 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     {chip}
                   </button>
@@ -4215,22 +4215,22 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                 </div>
               )}
 
-              {/* Frosted Glass Multiline Input Composer + Stop/Send + Developer Credit Line */}
-              <div className="relative p-3 border-t border-black/[0.06] dark:border-white/[0.10] bg-white/30 dark:bg-white/[0.03] space-y-2 shrink-0">
+              {/* Minimal Multiline Input Composer */}
+              <div className="relative p-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-white/35 dark:bg-white/[0.02] shrink-0">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (isBusy) return;
                     void handleSend();
                   }}
-                  className="flex items-end gap-2"
+                  className="flex items-end gap-1.5"
                 >
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    title="Attach PDF, Word, PPT, Excel, Text, or Image files"
+                    title="Attach PDF, Word, PPT, Excel, Text, or Image"
                     aria-label="Attach file"
-                    className="w-9 h-9 rounded-full border border-yellow-400/65 dark:border-yellow-400/35 bg-yellow-400/22 dark:bg-yellow-400/16 hover:bg-yellow-400/38 dark:hover:bg-yellow-400/28 text-amber-800 dark:text-yellow-300 flex items-center justify-center cursor-pointer shrink-0 transition-all shadow-[0_2px_8px_rgba(var(--pl-accent-rgb),0.14),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                    className="w-8 h-8 rounded-lg hover:bg-black/[0.06] dark:hover:bg-white/[0.10] text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                   >
                     <Paperclip className="w-4 h-4" />
                   </button>
@@ -4256,10 +4256,10 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                     }}
                     placeholder={
                       attachedFiles.length > 0
-                        ? 'Ask about this file or run multi-step workflow...'
-                        : 'Ask any complex question or paste multi-step tasks... (Shift+Enter for new line)'
+                        ? 'Ask about this file…'
+                        : 'Message PaperLink AI…'
                     }
-                    className="flex-1 min-w-0 px-3.5 py-2 text-xs rounded-2xl bg-white/55 dark:bg-white/[0.08] border border-white/80 dark:border-white/[0.16] focus:border-yellow-400/85 focus:bg-white/82 dark:focus:bg-white/[0.14] focus:outline-none text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 transition-all shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] resize-none leading-relaxed max-h-[108px] overflow-y-auto"
+                    className="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/[0.10] focus:border-zinc-400 dark:focus:border-white/30 focus:outline-none text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 transition-colors resize-none leading-relaxed max-h-[108px] overflow-y-auto"
                   />
 
                   {isBusy ? (
@@ -4267,26 +4267,22 @@ export const PaperLinkChatbot: React.FC<PaperLinkChatbotProps> = ({
                       type="button"
                       onClick={handleStopRequest}
                       aria-label="Stop generation"
-                      title="Stop current request"
-                      className="w-9 h-9 rounded-full bg-rose-500 hover:bg-rose-600 text-white border border-rose-400 font-bold flex items-center justify-center cursor-pointer shrink-0 shadow-md transition-all active:scale-95"
+                      title="Stop"
+                      className="w-8 h-8 rounded-lg bg-red-600 hover:bg-red-700 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                     >
-                      <Square className="w-3.5 h-3.5 fill-current" />
+                      <Square className="w-3 h-3 fill-current" />
                     </button>
                   ) : (
                     <button
                       type="submit"
                       disabled={!input.trim() && attachedFiles.length === 0}
                       aria-label="Send message"
-                      className="w-9 h-9 rounded-full bg-[var(--pl-cta-via)] hover:bg-[var(--pl-cta-from)] disabled:opacity-40 text-[var(--pl-cta-text)] border border-[var(--pl-cta-border)] font-bold flex items-center justify-center cursor-pointer shrink-0 shadow-[0_4px_14px_rgba(var(--pl-accent-rgb),0.38)] transition-all active:scale-95"
+                      className="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 disabled:opacity-35 text-white dark:text-zinc-950 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                     >
-                      <Send className="w-4 h-4" />
+                      <Send className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </form>
-
-                <p className="text-[11px] text-center text-zinc-600 dark:text-zinc-400 truncate">
-                  Developed by <span className="font-semibold text-zinc-800 dark:text-zinc-200">Team Terminators</span> · Lead: Atif Ubed
-                </p>
               </div>
             </div>
           </motion.div>
