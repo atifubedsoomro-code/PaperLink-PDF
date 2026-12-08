@@ -434,6 +434,9 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
   // Sidebar & Panels
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+  const [isMobileView, setIsMobileView] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
   const [sidebarWidth, setSidebarWidth] = useState<number>(260);
   const [pinnedExpanded, setPinnedExpanded] = useState(true);
   const [recentsExpanded, setRecentsExpanded] = useState(true);
@@ -458,6 +461,16 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const sessionFileUrlsRef = useRef<Map<string, string>>(new Map());
+
+  // Track mobile breakpoint so only one composer is mounted at a time
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobileView(e.matches);
+    setIsMobileView(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Clean up object URLs on unmount
   useEffect(() => {
@@ -1529,11 +1542,11 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           className={`pointer-events-none absolute rounded-3xl blur-2xl transition-opacity duration-500 ${
             isCentered
               ? workspaceDark
-                ? '-inset-x-5 -inset-y-4 opacity-80 group-focus-within/composer:opacity-100'
-                : '-inset-x-4 -inset-y-3 opacity-55 group-focus-within/composer:opacity-80'
+                ? '-inset-x-2 -inset-y-2 sm:-inset-x-5 sm:-inset-y-4 opacity-75 group-focus-within/composer:opacity-100'
+                : '-inset-x-2 -inset-y-2 sm:-inset-x-4 sm:-inset-y-3 opacity-50 group-focus-within/composer:opacity-80'
               : workspaceDark
-                ? '-inset-x-3 -inset-y-2 opacity-45 group-focus-within/composer:opacity-75'
-                : '-inset-x-3 -inset-y-2 opacity-30 group-focus-within/composer:opacity-55'
+                ? '-inset-x-1.5 -inset-y-1.5 sm:-inset-x-3 sm:-inset-y-2 opacity-40 group-focus-within/composer:opacity-75'
+                : '-inset-x-1.5 -inset-y-1.5 sm:-inset-x-3 sm:-inset-y-2 opacity-25 group-focus-within/composer:opacity-55'
           }`}
         >
           <div
@@ -1586,11 +1599,12 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                   <span className="truncate font-medium">{file.name}</span>
                   <button
                     type="button"
+                    data-compact-control="true"
                     onClick={() =>
                       setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))
                     }
                     aria-label={`Remove ${file.name}`}
-                    className={`${mutedText} hover:text-red-400 cursor-pointer`}
+                    className={`${mutedText} hover:text-red-400 cursor-pointer p-0.5`}
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1612,17 +1626,18 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                 }
               }
             }}
-            placeholder="Ask PaperLink AI to analyze, write, rewrite, or build…"
+            placeholder="Message PaperLink AI…"
             aria-label="Message PaperLink AI"
-            className={`w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-base sm:text-[15px] leading-relaxed focus:outline-none max-h-[180px] overflow-y-auto ${
+            className={`w-full resize-none bg-transparent px-3.5 sm:px-4 pt-3 sm:pt-3.5 pb-1.5 sm:pb-2 text-base sm:text-[15px] leading-relaxed focus:outline-none max-h-[150px] sm:max-h-[180px] overflow-y-auto ${
               workspaceDark ? 'placeholder:text-[#8E9DB6]' : 'placeholder:text-[#64748B]'
             }`}
           />
 
-          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+          <div className="flex items-center justify-between gap-2 px-2 sm:px-2.5 pb-2 sm:pb-2.5 pt-0.5 sm:pt-1">
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                data-compact-control="true"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Attach document or image"
                 title="Attach PDF, Word, Text, or Image"
@@ -1632,24 +1647,28 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
+                data-compact-control="true"
                 onClick={() => {
                   const next = speedMode === 'balanced' ? 'fast' : 'balanced';
                   setSpeedMode(next);
                   onSpeedModeChange?.(next);
                 }}
                 title="Toggle response mode"
-                className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium ${mutedText} ${hoverItem} transition-colors cursor-pointer`}
+                className={`inline-flex h-8 items-center gap-1 rounded-lg px-2 sm:px-2.5 text-xs font-medium ${mutedText} ${hoverItem} transition-colors cursor-pointer`}
               >
                 <span>{speedMode === 'fast' ? 'Fast' : 'Smart'}</span>
-                <span className="opacity-50">·</span>
-                <span className="opacity-80">{speedMode === 'fast' ? 'Quick' : 'Deep'}</span>
+                <span className="hidden sm:inline opacity-50">·</span>
+                <span className="hidden sm:inline opacity-80">
+                  {speedMode === 'fast' ? 'Quick' : 'Deep'}
+                </span>
               </button>
 
               <button
                 type="button"
+                data-compact-control="true"
                 onClick={handleToggleVoice}
                 aria-label={isListening ? 'Stop dictation' : 'Voice dictation'}
                 title={isListening ? 'Stop dictation' : 'Voice input'}
@@ -1665,6 +1684,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
               {isBusy ? (
                 <button
                   type="button"
+                  data-compact-control="true"
                   onClick={handleStop}
                   aria-label="Stop generating"
                   title="Stop"
@@ -1675,6 +1695,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
               ) : (
                 <button
                   type="submit"
+                  data-compact-control="true"
                   disabled={!input.trim() && attachedFiles.length === 0}
                   aria-label="Send message"
                   title="Send (Enter)"
@@ -1768,30 +1789,54 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-[60] flex md:hidden">
           <div
-            className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
             onClick={() => setMobileSidebarOpen(false)}
           />
-          <aside className={`relative z-10 flex h-full w-[276px] max-w-[85vw] flex-col border-r ${bgSidebar} shadow-2xl`}>
+          <aside
+            className={`relative z-10 flex h-full w-[280px] max-w-[84vw] flex-col border-r ${bgSidebar} pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl`}
+          >
             {renderSidebarContent(true)}
           </aside>
         </div>
       )}
 
-      {/* Main Workspace Area (No PaperLink Navbar — only floating sidebar reopen, output toggle & red Close AI button) */}
+      {/* Main Workspace Area (No PaperLink Navbar — only floating sidebar reopen, files toggle & red Close AI button) */}
       <div className="relative flex flex-1 min-w-0 flex-col h-full">
-        {/* Minimal Corner Action Controls (NO full top bar) */}
-        <div className="pointer-events-none absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 z-30 flex items-center justify-between gap-2">
+        {/* Minimal Corner Action Controls (soft fade on mobile so scrolled text never clashes, NO full top bar) */}
+        <div
+          className={`pointer-events-none absolute top-0 left-0 right-0 z-30 flex items-center justify-between gap-2 px-3 pt-[max(0.65rem,env(safe-area-inset-top))] pb-4 md:pb-0 md:bg-none ${
+            workspaceDark
+              ? 'bg-gradient-to-b from-[#0B0F17] via-[#0B0F17]/88 to-transparent'
+              : 'bg-gradient-to-b from-[#F4F7FB] via-[#F4F7FB]/88 to-transparent'
+          }`}
+        >
           <div className="pointer-events-auto flex items-center gap-1.5">
             <button
               type="button"
+              data-compact-control="true"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Open conversations"
               className={`md:hidden flex h-10 w-10 items-center justify-center rounded-xl border ${borderSubtle} ${
-                workspaceDark ? 'bg-[#101521]/90' : 'bg-white/90'
+                workspaceDark ? 'bg-[#101521]/95' : 'bg-white/95'
               } backdrop-blur-md ${hoverItem} cursor-pointer`}
             >
               <Menu className="w-4 h-4" />
             </button>
+
+            {activeConversation && (
+              <button
+                type="button"
+                data-compact-control="true"
+                onClick={handleNewChat}
+                aria-label="New chat"
+                title="New chat"
+                className={`md:hidden flex h-10 w-10 items-center justify-center rounded-xl border ${borderSubtle} ${
+                  workspaceDark ? 'bg-[#101521]/95' : 'bg-white/95'
+                } backdrop-blur-md ${hoverItem} cursor-pointer`}
+              >
+                <Plus className={`w-4 h-4 ${accentText}`} />
+              </button>
+            )}
 
             {!sidebarOpen && (
               <button
@@ -1808,10 +1853,11 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
             )}
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
             {conversationPanelItems.length > 0 && !outputPanelOpen && (
               <button
                 type="button"
+                data-compact-control="true"
                 onClick={() => {
                   if (activePanelItem) {
                     const preferPreview =
@@ -1823,11 +1869,13 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                     setOutputPanelOpen(true);
                   }
                 }}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border ${borderSubtle} ${
+                aria-label={`Open files (${conversationPanelItems.length})`}
+                className={`inline-flex h-10 items-center gap-1.5 rounded-xl border ${borderSubtle} ${
                   workspaceDark ? 'bg-[#101521]/95 text-[#F1F5F9]' : 'bg-white/95 text-[#0F172A]'
-                } backdrop-blur-md px-3 text-xs font-medium ${hoverItem} transition-colors cursor-pointer`}
+                } backdrop-blur-md px-2.5 sm:px-3 text-xs font-medium ${hoverItem} transition-colors cursor-pointer`}
               >
                 <PanelRight className={`w-3.5 h-3.5 ${accentText}`} />
+                <span className="sm:hidden tabular-nums">{conversationPanelItems.length}</span>
                 <span className="hidden sm:inline">
                   Files ({conversationPanelItems.length})
                 </span>
@@ -1837,8 +1885,9 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
             {/* Required Red "Close AI" Button */}
             <button
               type="button"
+              data-compact-control="true"
               onClick={onCloseAi}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 px-3 sm:px-3.5 text-xs font-bold text-white shadow-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400"
             >
               <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
               <span>Close AI</span>
@@ -1846,7 +1895,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           </div>
         </div>
 
-        {/* Split Container: Chat Pane + Draggable Right-Side AI Output Panel */}
+        {/* Split Container: Chat Pane + Draggable Right-Side Files/Artifacts Panel */}
         <div ref={mainContainerRef} className="flex flex-1 min-h-0 w-full overflow-hidden">
           {/* LEFT / CENTER: Landing or Active Chat */}
           <main
@@ -1857,110 +1906,158 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
             }`}
           >
             {!activeConversation ? (
-              /* PaperLink AI Centered Greeting, Neon Composer, Draggable Suggestions & Recent Artifacts */
-              <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pt-16 pb-10 sm:px-6">
+              /* Simple bottom-docked layout on mobile phones; centered hero + draggable cards on desktop */
+              <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden">
                 {/* Subtle Ambient Background Lights */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none fixed inset-0 overflow-hidden"
                 >
                   <div
-                    className={`absolute left-1/4 top-1/4 h-72 w-72 rounded-full blur-3xl ${
+                    className={`absolute left-1/4 top-1/4 h-56 w-56 sm:h-72 sm:w-72 rounded-full blur-3xl ${
                       workspaceDark ? 'bg-blue-600/12' : 'bg-blue-400/12'
                     }`}
                   />
                   <div
-                    className={`absolute right-1/4 top-1/3 h-64 w-64 rounded-full blur-3xl ${
+                    className={`absolute right-1/4 top-1/3 h-48 w-48 sm:h-64 sm:w-64 rounded-full blur-3xl ${
                       workspaceDark ? 'bg-yellow-400/8' : 'bg-amber-300/14'
                     }`}
                   />
                 </div>
 
-                <div className="relative z-10 w-full max-w-[740px] space-y-7">
-                  {/* Double PaperLink Branded Greeting */}
-                  <div className="flex flex-col items-center justify-center gap-3 text-center">
-                    <div className="inline-flex items-center gap-3">
-                      <PaperLinkDoubleLogo size="lg" dark={workspaceDark} />
-                      <div className="text-left leading-tight">
-                        <div className="text-xs font-bold uppercase tracking-[0.18em] opacity-80">
-                          <span className={workspaceDark ? 'text-sky-400' : 'text-blue-600'}>
-                            PaperLink
-                          </span>{' '}
-                          <span className={workspaceDark ? 'text-yellow-400' : 'text-amber-600'}>
-                            Studio AI
-                          </span>
-                        </div>
-                        <div className={`text-[11px] ${mutedText}`}>
-                          Docs · Cover Studio · CV · Code
-                        </div>
+                {isMobileView ? (
+                  /* MOBILE (< md): Clean centered greeting + simple swipeable quick chips + bottom-pinned composer */
+                  <div className="relative z-10 flex flex-1 min-h-0 flex-col justify-between">
+                    <div className="flex flex-1 flex-col items-center justify-center px-5 pt-16 pb-4 text-center">
+                      <PaperLinkDoubleLogo size="lg" dark={workspaceDark} className="mb-4" />
+                      <div className="text-[11px] font-bold uppercase tracking-[0.18em] opacity-85 mb-1.5">
+                        <span className={workspaceDark ? 'text-sky-400' : 'text-blue-600'}>
+                          PaperLink
+                        </span>{' '}
+                        <span className={workspaceDark ? 'text-[#facc15]' : 'text-amber-600'}>
+                          AI
+                        </span>
+                      </div>
+                      <h1 className="text-2xl font-bold tracking-tight text-balance max-w-[280px]">
+                        {getGreeting(user?.displayName)}
+                      </h1>
+                      <p className={`mt-2 text-xs max-w-[260px] ${mutedText}`}>
+                        Attach a PDF, ask anything, or pick a quick start below.
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 space-y-2.5 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
+                      {/* Simple horizontal swipeable suggestion chips */}
+                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-3">
+                        {suggestions.slice(0, 5).map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            data-compact-control="true"
+                            onClick={() => {
+                              setInput(item.prompt);
+                              composerRef.current?.focus();
+                            }}
+                            className={`shrink-0 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors active:scale-[0.98] cursor-pointer ${bgCard}`}
+                          >
+                            {item.title}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="px-3">
+                        {renderComposer(false)}
                       </div>
                     </div>
-
-                    <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-balance">
-                      {getGreeting(user?.displayName)}
-                    </h1>
                   </div>
-
-                  {/* Neon-Lit Composer */}
-                  {renderComposer(true)}
-
-                  {/* Draggable PaperLink AI Suggestion Cards */}
-                  <div className="space-y-2.5 pt-1">
-                    <div className="flex items-center justify-between px-0.5">
-                      <span className={`text-xs font-medium ${mutedText}`}>
-                        PaperLink AI suggestions · Drag to reorder
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {suggestions.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          draggable
-                          onDragStart={() => setDraggingSugId(item.id)}
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={() => handleSuggestionDrop(item.id)}
-                          onDragEnd={() => setDraggingSugId(null)}
-                          onClick={() => {
-                            setInput(item.prompt);
-                            composerRef.current?.focus();
-                          }}
-                          className={`group flex items-start justify-between gap-2 rounded-xl border p-3 text-left transition-all cursor-pointer ${bgCard} ${
-                            draggingSugId === item.id ? 'opacity-50 scale-[0.98]' : ''
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="text-[13px] font-medium leading-snug truncate">
-                              {item.title}
-                            </div>
-                            <div className={`mt-0.5 text-[11px] truncate ${mutedText}`}>
-                              {item.subtitle}
-                            </div>
+                ) : (
+                  /* DESKTOP (md+): Full centered hero, neon composer, draggable suggestion cards & recent artifacts */
+                  <div className="relative z-10 flex flex-1 flex-col items-center overflow-y-auto px-6 pt-16 pb-10">
+                  <div className="my-auto w-full max-w-[740px] space-y-7">
+                    {/* Double PaperLink Branded Greeting */}
+                    <div className="flex flex-col items-center justify-center gap-3 text-center">
+                      <div className="inline-flex items-center gap-3">
+                        <PaperLinkDoubleLogo size="lg" dark={workspaceDark} />
+                        <div className="text-left leading-tight">
+                          <div className="text-xs font-bold uppercase tracking-[0.18em] opacity-80">
+                            <span className={workspaceDark ? 'text-sky-400' : 'text-blue-600'}>
+                              PaperLink
+                            </span>{' '}
+                            <span className={workspaceDark ? 'text-[#facc15]' : 'text-amber-600'}>
+                              Studio AI
+                            </span>
                           </div>
-                          <GripVertical
-                            className={`w-3.5 h-3.5 shrink-0 mt-0.5 opacity-0 group-hover:opacity-60 transition-opacity ${mutedText}`}
-                            aria-hidden="true"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                          <div className={`text-[11px] ${mutedText}`}>
+                            Docs · Cover Studio · CV · Code
+                          </div>
+                        </div>
+                      </div>
 
-                  {/* Recent Artifacts Row (matches screenshot bottom cards) */}
-                  {recentArtifacts.length > 0 && (
-                    <div className="space-y-2.5 pt-2">
+                      <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-balance">
+                        {getGreeting(user?.displayName)}
+                      </h1>
+                    </div>
+
+                    {/* Neon-Lit Composer */}
+                    {renderComposer(true)}
+
+                    {/* Draggable PaperLink AI Suggestion Cards */}
+                    <div className="space-y-2.5 pt-1">
                       <div className="flex items-center justify-between px-0.5">
                         <span className={`text-xs font-medium ${mutedText}`}>
-                          Recent artifacts
+                          PaperLink AI suggestions · Drag to reorder
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setArtifactsGalleryOpen(true)}
-                          className={`text-xs font-medium ${mutedText} hover:underline cursor-pointer`}
-                        >
-                          View all
-                        </button>
                       </div>
+                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {suggestions.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            draggable
+                            onDragStart={() => setDraggingSugId(item.id)}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={() => handleSuggestionDrop(item.id)}
+                            onDragEnd={() => setDraggingSugId(null)}
+                            onClick={() => {
+                              setInput(item.prompt);
+                              composerRef.current?.focus();
+                            }}
+                            className={`group flex items-start justify-between gap-2 rounded-xl border p-3 text-left transition-all cursor-pointer ${bgCard} ${
+                              draggingSugId === item.id ? 'opacity-50 scale-[0.98]' : ''
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-medium leading-snug truncate">
+                                {item.title}
+                              </div>
+                              <div className={`mt-0.5 text-[11px] truncate ${mutedText}`}>
+                                {item.subtitle}
+                              </div>
+                            </div>
+                            <GripVertical
+                              className={`w-3.5 h-3.5 shrink-0 mt-0.5 opacity-0 group-hover:opacity-60 transition-opacity ${mutedText}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Recent Artifacts Row */}
+                    {recentArtifacts.length > 0 && (
+                      <div className="space-y-2.5 pt-2">
+                        <div className="flex items-center justify-between px-0.5">
+                          <span className={`text-xs font-medium ${mutedText}`}>
+                            Recent artifacts
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setArtifactsGalleryOpen(true)}
+                            className={`text-xs font-medium ${mutedText} hover:underline cursor-pointer`}
+                          >
+                            View all
+                          </button>
+                        </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         {recentArtifacts.slice(0, 3).map((art) => (
                           <button
@@ -1991,14 +2088,16 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                         ))}
                       </div>
                     </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                  </div>
+                )}
               </div>
             ) : (
               /* Active Multi-Turn Conversation Thread */
               <>
-                <div className="flex-1 overflow-y-auto px-4 pt-16 pb-6 sm:px-6">
-                  <div className="mx-auto max-w-3xl space-y-6">
+                <div className="flex-1 overflow-y-auto overscroll-y-contain px-3.5 sm:px-6 pt-[calc(4.15rem+env(safe-area-inset-top))] pb-4 sm:pb-6">
+                  <div className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
                     {activeConversation.messages.map((msg) => {
                       const isUser = msg.role === 'user';
                       const blocks = !isUser && !msg.isError ? extractCodeBlocks(msg.text, msg.id) : [];
@@ -2030,6 +2129,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                                       <button
                                         key={`${fileName}_${fIdx}`}
                                         type="button"
+                                        data-compact-control="true"
                                         onClick={() => openPanelItem(matched.id, hasLiveUrl)}
                                         className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
                                           workspaceDark
@@ -2158,6 +2258,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                               <div className="flex flex-wrap items-center gap-1 pt-0.5">
                                 <button
                                   type="button"
+                                  data-compact-control="true"
                                   onClick={() => handleCopy(msg.text, msg.id)}
                                   className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] ${mutedText} ${hoverItem} cursor-pointer`}
                                 >
@@ -2177,6 +2278,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                                 {msg.retryPrompt && (
                                   <button
                                     type="button"
+                                    data-compact-control="true"
                                     disabled={isBusy}
                                     onClick={() => void handleSend(msg.retryPrompt)}
                                     className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] ${
@@ -2252,18 +2354,18 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
               <aside
                 style={
                   !outputPanelExpanded
-                    ? { width: `${outputSplitPct}%` }
+                    ? ({ '--split-w': `${outputSplitPct}%` } as React.CSSProperties)
                     : undefined
                 }
                 aria-label="Files and Artifacts Panel"
                 className={`${
                   outputPanelExpanded
                     ? 'flex-1 w-full'
-                    : 'fixed inset-0 z-40 lg:static lg:z-auto w-full lg:w-auto lg:shrink-0'
-                } flex flex-col h-full border-l ${bgSidebar} pt-16 lg:pt-14`}
+                    : 'fixed inset-0 z-40 lg:static lg:z-auto w-full lg:w-[var(--split-w)] lg:shrink-0'
+                } flex flex-col h-full border-l ${bgSidebar} pt-[calc(3.85rem+env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)] lg:pt-14 lg:pb-0`}
               >
                 {/* Panel Header */}
-                <div className={`flex flex-wrap items-center justify-between gap-2 border-b ${borderSubtle} px-4 py-2.5`}>
+                <div className={`flex flex-wrap items-center justify-between gap-2 border-b ${borderSubtle} px-3 sm:px-4 py-2.5`}>
                   <div className="flex items-center gap-2 min-w-0">
                     {isArtifact ? (
                       <Code2 className={`w-4 h-4 shrink-0 ${accentText}`} />
@@ -2334,6 +2436,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                       >
                         <button
                           type="button"
+                          data-compact-control="true"
                           onClick={() => setOutputViewMode('preview')}
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium cursor-pointer ${
                             outputViewMode === 'preview' ? activeItem : mutedText
@@ -2345,6 +2448,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                         {(isArtifact || activePanelItem.file.excerpt) && (
                           <button
                             type="button"
+                            data-compact-control="true"
                             onClick={() => setOutputViewMode('source')}
                             className={`rounded-md px-2 py-1 font-medium cursor-pointer ${
                               outputViewMode === 'source' ? activeItem : mutedText
@@ -2359,6 +2463,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                     {copyText && (
                       <button
                         type="button"
+                        data-compact-control="true"
                         onClick={() => handleCopy(copyText, 'output_panel')}
                         title="Copy content"
                         aria-label="Copy content"
@@ -2375,6 +2480,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                     {canDownload && (
                       <button
                         type="button"
+                        data-compact-control="true"
                         onClick={handleDownloadPanelItem}
                         title="Download file"
                         aria-label="Download file"
@@ -2386,6 +2492,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
 
                     <button
                       type="button"
+                      data-compact-control="true"
                       onClick={() => setOutputPanelExpanded((e) => !e)}
                       title={outputPanelExpanded ? 'Split view' : 'Expand panel'}
                       aria-label={outputPanelExpanded ? 'Restore split view' : 'Expand panel'}
@@ -2400,6 +2507,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
 
                     <button
                       type="button"
+                      data-compact-control="true"
                       onClick={() => {
                         setOutputPanelOpen(false);
                         setOutputPanelExpanded(false);
