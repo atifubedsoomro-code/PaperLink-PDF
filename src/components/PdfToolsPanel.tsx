@@ -193,6 +193,8 @@ interface PdfToolsPanelProps {
   isPro?: boolean;
   onRequestUpgrade?: (title: string, description: string) => void;
   onApplyCoverCopy?: (copy: { title: string; subtitle: string; summary: string }) => void;
+  pendingFileHandoff?: { file: File; targetTool?: PdfToolTab; id: string } | null;
+  onClearPendingFileHandoff?: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -266,6 +268,8 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
   isPro = false,
   onRequestUpgrade,
   onApplyCoverCopy,
+  pendingFileHandoff,
+  onClearPendingFileHandoff,
 }) => {
   // Common feedback states
   const [isWorking, setIsWorking] = useState(false);
@@ -413,6 +417,70 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
     const file = new File([blob], fileName, { type: 'application/pdf' });
     onSendPdfToCoverStudio(file);
   };
+
+  const sendFileToPdfTool = (file: File, target: PdfToolTab) => {
+    resetFeedback();
+    onToolChange(target);
+    if (target === 'pdf-compress') void handleSelectCompressFile(file);
+    else if (target === 'pdf-split') void handleSelectSplitFile(file);
+    else if (target === 'pdf-organize') void handleSelectOrganizeFile(file);
+    else if (target === 'pdf-sign') void handleSelectSignFile(file);
+    else if (target === 'pdf-merge') void handleAddMergeFiles([file]);
+    else if (target === 'image-to-pdf') void handleAddImageFiles([file]);
+    else if (target === 'pdf-to-word') {
+      setP2wFile(file);
+      setP2wResult(null);
+    } else if (target === 'word-to-pdf') {
+      setW2pFile(file);
+      setW2pResult(null);
+    }
+  };
+
+  const sendBlobToPdfTool = (blob: Blob, fileName: string, target: PdfToolTab) => {
+    const file = new File([blob], fileName, { type: 'application/pdf' });
+    sendFileToPdfTool(file, target);
+  };
+
+  const renderPdfHandoffStrip = (blob: Blob, fileName: string, exclude?: PdfToolTab) => {
+    const targets: { id: PdfToolTab; label: string }[] = [
+      { id: 'pdf-compress', label: 'Compress' },
+      { id: 'pdf-split', label: 'Split' },
+      { id: 'pdf-sign', label: 'Sign' },
+      { id: 'pdf-organize', label: 'Organize' },
+    ];
+    return (
+      <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mr-0.5">
+          Continue in:
+        </span>
+        {targets
+          .filter((t) => t.id !== exclude)
+          .map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              data-compact-control="true"
+              onClick={() => sendBlobToPdfTool(blob, fileName, t.id)}
+              className="px-2 py-1 rounded-md border border-blue-200 dark:border-blue-800/80 bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              {t.label}
+            </button>
+          ))}
+      </div>
+    );
+  };
+
+  const lastHandledHandoffIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pendingFileHandoff) return;
+    if (lastHandledHandoffIdRef.current === pendingFileHandoff.id) return;
+    lastHandledHandoffIdRef.current = pendingFileHandoff.id;
+    const isImageFile = pendingFileHandoff.file.type.startsWith('image/');
+    const resolvedTarget: PdfToolTab =
+      pendingFileHandoff.targetTool || (isImageFile ? 'image-to-pdf' : activeTool);
+    sendFileToPdfTool(pendingFileHandoff.file, resolvedTarget);
+    onClearPendingFileHandoff?.();
+  });
 
   const handlePreviewPdfToWord = async () => {
     if (!onPreviewDocument) return;
@@ -2165,6 +2233,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     <span>Add QR Cover in Studio</span>
                   </button>
                 </div>
+                {renderPdfHandoffStrip(w2pResult.blob, w2pResult.fileName)}
               </div>
             ) : (
               <div className="my-auto text-center py-10 space-y-2">
@@ -2438,6 +2507,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Attach QR Cover in Studio</span>
                   </button>
+                  {renderPdfHandoffStrip(mergeResult.blob, mergeResult.fileName)}
                 </div>
               )}
             </div>
@@ -2786,6 +2856,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     <Sparkles className="w-4 h-4" />
                     <span>Add QR Cover in Studio</span>
                   </button>
+                  {renderPdfHandoffStrip(compressResult.blob, compressResult.fileName, 'pdf-compress')}
                 </div>
               </div>
             ) : (
@@ -3073,6 +3144,9 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                           <span>Cover</span>
                         </button>
                       </div>
+                      <div className="w-full pt-1.5">
+                        {renderPdfHandoffStrip(item.blob, item.fileName, 'pdf-split')}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -3322,6 +3396,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   <Sparkles className="w-4 h-4" />
                   <span>Attach QR Cover in Studio</span>
                 </button>
+                {renderPdfHandoffStrip(imgResult.blob, imgResult.fileName)}
               </div>
             ) : (
               <div className="text-center py-10 space-y-2">
@@ -3578,6 +3653,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                   </button>
                 </div>
               </div>
+              {renderPdfHandoffStrip(orgResult.blob, orgResult.fileName, 'pdf-organize')}
             </div>
           )}
         </div>
@@ -4100,6 +4176,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
                     QR Cover
                   </button>
                 </div>
+                {renderPdfHandoffStrip(signResult.blob, signResult.fileName, 'pdf-sign')}
               </div>
             )}
           </div>
@@ -4282,6 +4359,7 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           userProfile={userProfile}
           userEmail={userEmail || userProfile?.userEmail || ''}
           onTaskComplete={onTaskComplete}
+          onSendPdfToTool={(file, targetTool) => sendFileToPdfTool(file, targetTool)}
         />
       )}
 

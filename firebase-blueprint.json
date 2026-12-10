@@ -207,6 +207,92 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "userEmail", "fullName", "fatherName", "contactNumber", "presets", "createdAt", "updatedAt"]
+    },
+    "InvoiceClientRecord": {
+      "title": "InvoiceClientRecord",
+      "description": "User-owned saved billing client entry synced across sessions for 1-click invoice autofill.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 48 },
+        "email": { "type": "string", "maxLength": 254 },
+        "address": { "type": "string", "maxLength": 350 },
+        "taxId": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "name", "userEmail", "createdAt", "updatedAt"]
+    },
+    "InvoiceCatalogItem": {
+      "title": "InvoiceCatalogItem",
+      "description": "User-owned reusable invoice line item or service entry with default price and quantity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "description": { "type": "string", "maxLength": 200 },
+        "unitPrice": { "type": "number" },
+        "defaultQty": { "type": "number" },
+        "category": { "type": "string", "maxLength": 60 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "description", "unitPrice", "defaultQty", "userEmail", "createdAt", "updatedAt"]
+    },
+    "InvoicePresetCloudRecord": {
+      "title": "InvoicePresetCloudRecord",
+      "description": "User-owned cloud-synced invoice configuration preset (currency, tax, notes, payment defaults, style).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "maxLength": 16 },
+        "prefix": { "type": "string", "maxLength": 24 },
+        "taxRate": { "type": "number" },
+        "discount": { "type": "number" },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "paymentStatus": { "type": "string", "enum": ["paid", "unpaid", "partial"] },
+        "paymentMethod": { "type": "string", "maxLength": 48 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "accentColor": { "type": "string", "maxLength": 32 },
+        "templateStyle": { "type": "string", "enum": ["executive", "minimal", "bold"] },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": [
+        "id",
+        "name",
+        "currency",
+        "taxRate",
+        "discount",
+        "discountType",
+        "paymentStatus",
+        "paymentMethod",
+        "notes",
+        "accentColor",
+        "templateStyle",
+        "userEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InvoiceCounterRecord": {
+      "title": "InvoiceCounterRecord",
+      "description": "Private owner-only auto-incrementing invoice sequence counter.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "prefix": { "type": "string", "maxLength": 24 },
+        "nextNumber": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["uid", "userEmail", "prefix", "nextNumber", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -241,6 +327,23 @@
     "/userProfiles/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Strictly owner-only encrypted-at-rest user profile vault for biodata, IDs, signature, and document presets."
+    },
+    "/invoiceClients/{clientId}": {
+      "schema": { "$ref": "#/entities/InvoiceClientRecord" },
+      "description": "User-owned saved invoice client directory synced across sessions."
+    },
+    "/invoiceCatalogItems/{itemId}": {
+      "schema": { "$ref": "#/entities/InvoiceCatalogItem" },
+      "description": "User-owned reusable invoice line item catalog."
+    },
+    "/invoicePresets/{presetId}": {
+      "schema": { "$ref": "#/entities/InvoicePresetCloudRecord" },
+      "description": "User-owned cloud invoice presets."
+    },
+    "/invoiceCounters/{userId}": {
+      "schema": { "$ref": "#/entities/InvoiceCounterRecord" },
+      "description": "Owner-only auto-incrementing invoice sequence counter."
     }
   }
 }
+

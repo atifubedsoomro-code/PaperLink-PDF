@@ -33,7 +33,7 @@ html.theme-light {
   --pl-robot-led: #fde047;
 }
 
-/* Dark Mode: Deep Obsidian & Electric Gold */
+/* Dark Mode: Deep Obsidian & Royal Cobalt Blue */
 html.dark.theme-dark {
   --pl-bg: #09090b;
   --pl-surface: #121215;
@@ -41,21 +41,42 @@ html.dark.theme-dark {
   --pl-surface-elevated: #13131a;
   --pl-header-bg: rgba(9, 9, 11, 0.88);
   --pl-chatbot-bg: rgba(13, 20, 32, 0.62);
-  --pl-accent: #facc15;
-  --pl-accent-bright: #fde047;
-  --pl-accent-text: #facc15;
-  --pl-accent-rgb: 250, 204, 21;
-  --pl-glow-rgb: 125, 211, 252;
-  --pl-cta-from: #fde047;
-  --pl-cta-via: #facc15;
-  --pl-cta-to: #f59e0b;
-  --pl-cta-hover-from: #fef08a;
-  --pl-cta-hover-via: #fde047;
-  --pl-cta-hover-to: #facc15;
-  --pl-cta-text: #09090b;
-  --pl-cta-border: #fde047;
-  --pl-robot-accent: #facc15;
-  --pl-robot-led: #fde047;
+  --pl-accent: #3b82f6;
+  --pl-accent-bright: #60a5fa;
+  --pl-accent-text: #60a5fa;
+  --pl-accent-rgb: 37, 99, 235;
+  --pl-glow-rgb: 96, 165, 250;
+  --pl-cta-from: #2563eb;
+  --pl-cta-via: #1d4ed8;
+  --pl-cta-to: #1e3a8a;
+  --pl-cta-hover-from: #3b82f6;
+  --pl-cta-hover-via: #2563eb;
+  --pl-cta-hover-to: #1d4ed8;
+  --pl-cta-text: #ffffff;
+  --pl-cta-border: #3b82f6;
+  --pl-robot-accent: #3b82f6;
+  --pl-robot-led: #60a5fa;
+
+  /* Harmonize Amber / Yellow accents to Default Royal Cobalt + Sky inside Dark Mode */
+  --color-yellow-50: #eff6ff;
+  --color-yellow-100: #dbeafe;
+  --color-yellow-200: #bfdbfe;
+  --color-yellow-300: #93c5fd;
+  --color-yellow-400: #60a5fa;
+  --color-yellow-500: #3b82f6;
+  --color-yellow-600: #2563eb;
+
+  --color-amber-50: #eff6ff;
+  --color-amber-100: #dbeafe;
+  --color-amber-200: #bfdbfe;
+  --color-amber-300: #93c5fd;
+  --color-amber-400: #60a5fa;
+  --color-amber-500: #3b82f6;
+  --color-amber-600: #2563eb;
+  --color-amber-700: #1d4ed8;
+  --color-amber-800: #1e40af;
+  --color-amber-900: #1e3a8a;
+  --color-amber-950: #172554;
 }
 
 /* Default Studio Theme (Coolors Editorial Palette: Alabaster Mist + Oxford Ink + Royal Cobalt + Sky) */
@@ -118,33 +139,48 @@ html.theme-green {
   --color-amber-900: #172554;
 }
 
-/* Ensure active primary yellow-400 utility buttons & badges in Studio default theme use Cobalt CTA + white text */
-html.theme-studio button.bg-yellow-400:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button),
+/* Ensure active primary yellow-400 utility buttons & badges in Studio & Dark themes use Default Blue CTA + white text */
+html.theme-studio button.bg-yellow-400:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button):not([data-color-swatch="true"]),
 html.theme-studio a.bg-yellow-400:not(#printable-cover-sheet a):not(#paperlink-ai-workspace a),
-html.theme-studio span.bg-yellow-400:not(#printable-cover-sheet span):not(#paperlink-ai-workspace span),
-html.theme-studio div.bg-yellow-400:not(#printable-cover-sheet div):not(#paperlink-ai-workspace div),
+html.theme-studio span.bg-yellow-400:not(#printable-cover-sheet span):not(#paperlink-ai-workspace span):not([data-color-swatch="true"]),
+html.theme-studio div.bg-yellow-400:not(#printable-cover-sheet div):not(#paperlink-ai-workspace div):not([data-color-swatch="true"]),
 html.theme-studio label.bg-yellow-400:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label),
-html.theme-green button.bg-yellow-400:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button),
+html.theme-green button.bg-yellow-400:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button):not([data-color-swatch="true"]),
 html.theme-green a.bg-yellow-400:not(#printable-cover-sheet a):not(#paperlink-ai-workspace a),
-html.theme-green span.bg-yellow-400:not(#printable-cover-sheet span):not(#paperlink-ai-workspace span),
-html.theme-green div.bg-yellow-400:not(#printable-cover-sheet div):not(#paperlink-ai-workspace div),
-html.theme-green label.bg-yellow-400:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label) {
+html.theme-green span.bg-yellow-400:not(#printable-cover-sheet span):not(#paperlink-ai-workspace span):not([data-color-swatch="true"]),
+html.theme-green div.bg-yellow-400:not(#printable-cover-sheet div):not(#paperlink-ai-workspace div):not([data-color-swatch="true"]),
+html.theme-green label.bg-yellow-400:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label),
+html.dark.theme-dark button.bg-yellow-400:not(#printable-cover-sheet button):not([data-color-swatch="true"]),
+html.dark.theme-dark button.bg-amber-400:not(#printable-cover-sheet button):not([data-color-swatch="true"]),
+html.dark.theme-dark button[class*="from-yellow-"]:not(#printable-cover-sheet button):not([data-color-swatch="true"]),
+html.dark.theme-dark a.bg-yellow-400:not(#printable-cover-sheet a),
+html.dark.theme-dark a[class*="from-yellow-"]:not(#printable-cover-sheet a),
+html.dark.theme-dark span.bg-yellow-400:not(#printable-cover-sheet span):not([data-color-swatch="true"]),
+html.dark.theme-dark div.bg-yellow-400:not(#printable-cover-sheet div):not([data-color-swatch="true"]),
+html.dark.theme-dark label.bg-yellow-400:not(#printable-cover-sheet label) {
   background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 58%, #1e3a8a 100%);
   color: #ffffff;
-  border-color: #1d4ed8;
+  border-color: #3b82f6;
 }
-html.theme-studio button.bg-yellow-400:hover:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button),
+html.theme-studio button.bg-yellow-400:hover:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button):not([data-color-swatch="true"]),
 html.theme-studio a.bg-yellow-400:hover:not(#printable-cover-sheet a):not(#paperlink-ai-workspace a),
 html.theme-studio label.bg-yellow-400:hover:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label),
-html.theme-green button.bg-yellow-400:hover:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button),
+html.theme-green button.bg-yellow-400:hover:not(#printable-cover-sheet button):not(#paperlink-ai-workspace button):not([data-color-swatch="true"]),
 html.theme-green a.bg-yellow-400:hover:not(#printable-cover-sheet a):not(#paperlink-ai-workspace a),
-html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label) {
+html.theme-green label.bg-yellow-400:hover:not(#printable-cover-sheet label):not(#paperlink-ai-workspace label),
+html.dark.theme-dark button.bg-yellow-400:hover:not(#printable-cover-sheet button):not([data-color-swatch="true"]),
+html.dark.theme-dark button.bg-amber-400:hover:not(#printable-cover-sheet button):not([data-color-swatch="true"]),
+html.dark.theme-dark button[class*="from-yellow-"]:hover:not(#printable-cover-sheet button):not([data-color-swatch="true"]),
+html.dark.theme-dark button[class*="hover:bg-yellow-400"]:hover:not(#printable-cover-sheet button):not([data-color-swatch="true"]),
+html.dark.theme-dark a.bg-yellow-400:hover:not(#printable-cover-sheet a),
+html.dark.theme-dark a[class*="from-yellow-"]:hover:not(#printable-cover-sheet a),
+html.dark.theme-dark label.bg-yellow-400:hover:not(#printable-cover-sheet label) {
   background: linear-gradient(180deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%);
   color: #ffffff;
 }
 
-/* Preserve true gold/amber palette inside the isolated /ai workspace regardless of outer Studio theme */
-#paperlink-ai-workspace {
+/* Preserve gold/amber palette inside /ai workspace ONLY in Light theme (Dark theme stays pure Blue) */
+html.theme-light #paperlink-ai-workspace {
   --color-yellow-50: #fefce8;
   --color-yellow-100: #fef9c3;
   --color-yellow-200: #fef08a;
@@ -714,6 +750,62 @@ select:focus-visible,
     margin: 0 auto !important;
     page-break-after: always;
     page-break-inside: avoid;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+@page receipt80mm {
+  size: 80mm auto;
+  margin: 2mm;
+}
+
+@page invoiceA4 {
+  size: A4 portrait;
+  margin: 6mm;
+}
+
+@media print {
+  body[data-paperlink-print] #root {
+    display: none !important;
+  }
+
+  body:not([data-paperlink-print]) #paperlink-print-stage {
+    display: none !important;
+  }
+
+  body[data-paperlink-print="receipt-80mm"] #paperlink-print-stage {
+    display: block !important;
+    page: receipt80mm;
+    width: 76mm !important;
+    max-width: 76mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body[data-paperlink-print="receipt-80mm"] #printable-80mm-receipt {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body[data-paperlink-print="invoice-a4"] #paperlink-print-stage {
+    display: block !important;
+    page: invoiceA4;
+    width: 100% !important;
+    max-width: 198mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body[data-paperlink-print="invoice-a4"] #printable-a4-invoice {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }

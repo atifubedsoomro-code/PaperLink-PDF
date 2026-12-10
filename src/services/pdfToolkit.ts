@@ -11,17 +11,7 @@ import {
   rgb,
   degrees,
 } from 'pdf-lib';
-import * as mammoth from 'mammoth';
-import {
-  Document as DocxDocument,
-  Packer,
-  Paragraph,
-  HeadingLevel,
-  TextRun,
-  ImageRun,
-  PageBreak,
-  AlignmentType,
-} from 'docx';
+import type { Paragraph as DocxParagraph } from 'docx';
 
 export type PdfToWordMode = 'editable' | 'layout';
 export type CompressionLevel = 'lossless' | 'balanced' | 'maximum';
@@ -194,11 +184,21 @@ export async function convertPdfToWord(
   const pdfjsLib = getPdfJs();
   onProgress?.(8, 'Reading PDF structure...');
 
+  const {
+    Document: DocxDocument,
+    Packer,
+    Paragraph,
+    HeadingLevel,
+    TextRun,
+    ImageRun,
+    PageBreak,
+    AlignmentType,
+  } = await import('docx');
   const buffer = new Uint8Array(await file.arrayBuffer()).slice().buffer;
   const pdf = await pdfjsLib.getDocument({ data: buffer, useSystemFonts: true }).promise;
   const pageCount: number = pdf.numPages;
 
-  const children: Paragraph[] = [];
+  const children: DocxParagraph[] = [];
   let totalWords = 0;
 
   if (mode === 'layout') {
@@ -368,6 +368,7 @@ export async function convertWordToPdf(
   onProgress?: (percent: number, status: string) => void
 ): Promise<WordToPdfResult> {
   onProgress?.(12, 'Parsing Word document...');
+  const mammoth = await import('mammoth');
   const arrayBuffer = await file.arrayBuffer();
   const { value: html } = await mammoth.convertToHtml({ arrayBuffer });
 

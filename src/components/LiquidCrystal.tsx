@@ -69,12 +69,12 @@ export const LiquidCrystalButton: React.FC<LiquidCrystalButtonProps> = ({
       case 'primary':
         return 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-via)_55%,var(--pl-cta-to))] hover:bg-[linear-gradient(180deg,var(--pl-cta-hover-from),var(--pl-cta-hover-via)_55%,var(--pl-cta-hover-to))] text-[var(--pl-cta-text)] font-bold border border-[var(--pl-cta-border)] shadow-[0_8px_22px_-4px_rgba(var(--pl-accent-rgb),0.42),inset_0_1px_0_rgba(255,255,255,0.45)]';
       case 'secondary':
-        return 'bg-gradient-to-b from-slate-900 to-slate-950 dark:from-zinc-800/95 dark:to-zinc-950/95 hover:from-slate-800 hover:to-slate-900 text-sky-200 dark:text-yellow-400 font-bold border border-slate-700/90 dark:border-zinc-700/90 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.16)]';
+        return 'bg-gradient-to-b from-slate-900 to-slate-950 dark:from-zinc-800/95 dark:to-zinc-950/95 hover:from-slate-800 hover:to-slate-900 text-sky-200 dark:text-blue-300 font-bold border border-slate-700/90 dark:border-zinc-700/90 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.16)]';
       case 'yellow-parent':
-        return 'border-2 border-yellow-400 backdrop-blur-xl backdrop-saturate-[160%] shadow-[0_6px_20px_-4px_rgba(var(--pl-accent-rgb),0.34),inset_0_1px_0_rgba(255,255,255,0.65)]';
+        return 'border-2 border-[var(--pl-accent)] backdrop-blur-xl backdrop-saturate-[160%] shadow-[0_6px_20px_-4px_rgba(var(--pl-accent-rgb),0.34),inset_0_1px_0_rgba(255,255,255,0.65)]';
       case 'neutral':
       default:
-        return 'bg-[var(--pl-surface)]/92 dark:bg-zinc-900/85 backdrop-blur-xl backdrop-saturate-[160%] hover:bg-white dark:hover:bg-zinc-800/95 border border-zinc-200/95 dark:border-zinc-700/85 hover:border-yellow-500 text-zinc-900 dark:text-zinc-100 font-semibold shadow-[0_4px_14px_-4px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]';
+        return 'bg-[var(--pl-surface)]/92 dark:bg-zinc-900/85 backdrop-blur-xl backdrop-saturate-[160%] hover:bg-white dark:hover:bg-zinc-800/95 border border-zinc-200/95 dark:border-zinc-700/85 hover:border-[var(--pl-accent)] text-zinc-900 dark:text-zinc-100 font-semibold shadow-[0_4px_14px_-4px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]';
     }
   })();
 
@@ -239,7 +239,7 @@ export const LiquidCrystalCard: React.FC<LiquidCrystalCardProps> = ({
       {/* Top Optical Glass Specular Edge */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-4 top-0 h-[1px] bg-gradient-to-r from-transparent via-amber-400/55 dark:via-yellow-300/40 to-transparent"
+        className="pointer-events-none absolute inset-x-4 top-0 h-[1px] bg-gradient-to-r from-transparent via-blue-400/55 dark:via-blue-400/45 to-transparent"
       />
 
       {/* Fluid Cursor-Tracking Water Lens Bead */}
@@ -309,7 +309,7 @@ export const LiquidCrystalCard: React.FC<LiquidCrystalCardProps> = ({
         onPointerMove={handlePointerMove}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`${baseGlassClasses} hover:border-yellow-400/90 transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 ${className}`}
+        className={`${baseGlassClasses} hover:border-[var(--pl-accent)]/90 transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${className}`}
       >
         {overlayContent}
       </motion.button>

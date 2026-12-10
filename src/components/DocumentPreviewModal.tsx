@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import * as mammoth from 'mammoth';
 import DOMPurify from 'dompurify';
-import JSZip from 'jszip';
 import { getBundledPdfJs } from '../services/pdfjsClient';
 import {
   Archive,
@@ -199,6 +197,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         } else if (detected === 'word') {
           const buf = await currentTarget.blob.arrayBuffer();
           try {
+            const mammoth = await import('mammoth');
             const res = await mammoth.convertToHtml({ arrayBuffer: buf });
             if (!cancelled) {
               setWordHtml(
@@ -219,6 +218,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
             }
           }
         } else if (detected === 'zip') {
+          const { default: JSZip } = await import('jszip');
           const zip = await JSZip.loadAsync(currentTarget.blob);
           const list: ZipEntryItem[] = [];
           const entries = Object.values(zip.files).filter((f) => !f.dir);

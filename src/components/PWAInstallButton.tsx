@@ -73,9 +73,9 @@ export const PWAInstallButton: React.FC = () => {
           className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full border border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800/80 text-xs font-semibold text-slate-800 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
         >
           {isIOS ? (
-            <Share className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400 shrink-0" />
+            <Share className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
           ) : (
-            <Download className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-yellow-400 shrink-0" />
+            <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
           )}
           <span className="hidden sm:inline whitespace-nowrap">
             {isInstalling ? 'Installing...' : 'Install App'}
@@ -117,7 +117,7 @@ export const PWAInstallButton: React.FC = () => {
 
             <ol className="text-xs text-zinc-700 dark:text-zinc-300 space-y-2.5">
               <li className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-yellow-400/20 text-yellow-600 dark:text-yellow-400 font-bold flex items-center justify-center shrink-0 text-[11px]">
+                <span className="w-5 h-5 rounded-full bg-blue-600/15 text-blue-600 dark:text-blue-400 font-bold flex items-center justify-center shrink-0 text-[11px]">
                   1
                 </span>
                 <span>
@@ -126,7 +126,7 @@ export const PWAInstallButton: React.FC = () => {
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-yellow-400/20 text-yellow-600 dark:text-yellow-400 font-bold flex items-center justify-center shrink-0 text-[11px]">
+                <span className="w-5 h-5 rounded-full bg-blue-600/15 text-blue-600 dark:text-blue-400 font-bold flex items-center justify-center shrink-0 text-[11px]">
                   2
                 </span>
                 <span>
@@ -139,7 +139,7 @@ export const PWAInstallButton: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowIOSSheet(false)}
-              className="w-full py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-semibold text-xs cursor-pointer transition-colors"
+              className="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs cursor-pointer transition-colors"
             >
               Got it
             </button>
@@ -276,9 +276,9 @@ export const AppInstallMiniButton: React.FC = () => {
               ? 'Tap for iPhone/iPad install step'
               : 'Install PaperLink Web App'
           }
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-amber-500 dark:hover:border-yellow-400 text-[11px] font-bold text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 dark:hover:border-blue-400 text-[11px] font-bold text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
         >
-          <Download className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400 shrink-0" />
+          <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
           <span className="hidden sm:inline">
             {isInstalling ? 'Installing...' : 'Install App'}
           </span>
@@ -307,7 +307,7 @@ export const AppInstallMiniButton: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
-              <MonitorDown className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
+              <MonitorDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Install PaperLink</span>
             </span>
             <button

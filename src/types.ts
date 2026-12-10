@@ -507,3 +507,53 @@ export interface PhotoBatchPresetRecord {
   updatedAt?: number;
 }
 
+export interface InvoiceClientRecord {
+  id: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  taxId?: string;
+  notes?: string;
+  userEmail: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface InvoiceCatalogItem {
+  id: string;
+  description: string;
+  unitPrice: number;
+  defaultQty: number;
+  category?: string;
+  userEmail: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface InvoicePresetCloudRecord {
+  id: string;
+  name: string;
+  currency: string;
+  prefix?: string;
+  taxRate: number;
+  discount: number;
+  discountType: 'percent' | 'fixed';
+  paymentStatus: 'paid' | 'unpaid' | 'partial';
+  paymentMethod: string;
+  notes: string;
+  accentColor: string;
+  templateStyle: 'executive' | 'minimal' | 'bold';
+  userEmail: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface InvoiceCounterRecord {
+  uid: string;
+  userEmail: string;
+  prefix: string;
+  nextNumber: number;
+  createdAt: number;
+  updatedAt: number;
+}

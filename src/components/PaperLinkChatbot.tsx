@@ -36,9 +36,6 @@ import {
   isFallbackModel,
 } from '../services/aiReliability';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import mammoth from 'mammoth';
-import * as XLSX from 'xlsx';
-import JSZip from 'jszip';
 import { AppView } from './Navbar';
 import { PdfToolTab } from './PdfToolsPanel';
 import { ImageToolTab } from './ImageToolsPanel';
@@ -360,6 +357,7 @@ async function extractAttachedFileContext(files: File[]): Promise<ExtractedDocCo
           }
         }
       } else if (isWordFile(file)) {
+        const { default: mammoth } = await import('mammoth');
         const ab = await file.arrayBuffer();
         const res = await mammoth.extractRawText({ arrayBuffer: ab });
         const clean = (res.value || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 7200);
@@ -371,6 +369,7 @@ async function extractAttachedFileContext(files: File[]): Promise<ExtractedDocCo
           });
         }
       } else if (isExcelFile(file)) {
+        const XLSX = await import('xlsx');
         const ab = await file.arrayBuffer();
         const wb = XLSX.read(ab, { type: 'array' });
         const sheetBlocks: string[] = [];
@@ -389,6 +388,7 @@ async function extractAttachedFileContext(files: File[]): Promise<ExtractedDocCo
           });
         }
       } else if (isPptFile(file)) {
+        const { default: JSZip } = await import('jszip');
         const zip = await JSZip.loadAsync(await file.arrayBuffer());
         const slidePaths = Object.keys(zip.files)
           .filter((k) => /^ppt\/slides\/slide\d+\.xml$/i.test(k))

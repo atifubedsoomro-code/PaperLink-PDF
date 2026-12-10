@@ -301,3 +301,197 @@ export function getRouteMeta(params: {
       };
   }
 }
+
+const VALID_PDF_ROUTE_SLUGS = new Set<string>(Object.keys(PDF_TOOL_META));
+const VALID_IMAGE_ROUTE_SLUGS = new Set<string>(Object.keys(IMAGE_TOOL_META));
+
+const PDF_ROUTE_ALIASES: Record<string, PdfToolTab> = {
+  compress: 'pdf-compress',
+  merge: 'pdf-merge',
+  split: 'pdf-split',
+  sign: 'pdf-sign',
+  edit: 'pdf-edit',
+  protect: 'pdf-protect',
+  organize: 'pdf-organize',
+  letterhead: 'pdf-letterhead',
+  invoice: 'pdf-invoice',
+  receipt: 'pdf-invoice',
+  billing: 'pdf-invoice',
+  cv: 'pdf-cv',
+  resume: 'pdf-cv',
+  certificate: 'pdf-certificate',
+  certificates: 'pdf-certificate',
+  linkedin: 'ai-linkedin',
+  humanizer: 'ai-humanizer',
+  humanize: 'ai-humanizer',
+  plagiarism: 'ai-humanizer',
+  grammar: 'ai-grammar',
+  assignments: 'ai-assignments',
+  ocr: 'ai-assignments',
+  summarize: 'ai-summarize',
+  summary: 'ai-summarize',
+  copywriter: 'ai-summarize',
+  translate: 'ai-translate',
+  translator: 'ai-translate',
+  scan: 'pdf-scan-crop',
+  'scan-crop': 'pdf-scan-crop',
+  'watermark-add': 'pdf-watermark-add',
+  'watermark-remove': 'pdf-watermark-remove',
+  'add-images': 'pdf-add-images',
+};
+
+export interface ResolvedServerRoute {
+  view: AppView;
+  studioSection: 'editor' | 'library';
+  pdfTool: PdfToolTab;
+  imageTool: ImageToolTab;
+  isNotFound: boolean;
+  canonicalPath: string;
+}
+
+export function resolveRouteFromPathname(rawPathname: string): ResolvedServerRoute {
+  const base: ResolvedServerRoute = {
+    view: 'home',
+    studioSection: 'editor',
+    pdfTool: 'pdf-edit',
+    imageTool: 'bg-remove',
+    isNotFound: false,
+    canonicalPath: '/',
+  };
+  const clean = (rawPathname || '/').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  const lower = clean.toLowerCase();
+
+  if (lower === '/' || lower === '/index.html') return base;
+  if (lower === '/pricing' || lower === '/pro' || lower === '/plans') {
+    return { ...base, view: 'pricing', canonicalPath: '/pricing' };
+  }
+  if (lower === '/checkout') return { ...base, view: 'checkout', canonicalPath: '/checkout' };
+  if (lower === '/welcome') return { ...base, view: 'welcome', canonicalPath: '/welcome' };
+  if (lower === '/privacy' || lower === '/privacy-policy') {
+    return { ...base, view: 'privacy', canonicalPath: '/privacy' };
+  }
+  if (lower === '/extensionpolicy' || lower === '/extension-policy') {
+    return { ...base, view: 'extensionpolicy', canonicalPath: '/extensionpolicy' };
+  }
+  if (lower === '/ai') return { ...base, view: 'ai', canonicalPath: '/ai' };
+  if (lower === '/terms' || lower === '/terms-of-service') {
+    return { ...base, view: 'terms', canonicalPath: '/terms' };
+  }
+  if (lower === '/refund' || lower === '/refund-policy' || lower === '/refunds') {
+    return { ...base, view: 'refund', canonicalPath: '/refund' };
+  }
+  if (lower === '/studio') {
+    return { ...base, view: 'studio', studioSection: 'editor', canonicalPath: '/studio' };
+  }
+  if (lower === '/studio/library' || lower === '/library') {
+    return { ...base, view: 'studio', studioSection: 'library', canonicalPath: '/studio/library' };
+  }
+  if (lower === '/batch') {
+    return { ...base, view: 'tools', pdfTool: 'pdf-merge', canonicalPath: '/tools/pdf-merge' };
+  }
+  if (lower === '/tools' || lower.startsWith('/tools/')) {
+    const rest = lower.slice('/tools'.length).replace(/^\/+/, '');
+    if (!rest) {
+      return { ...base, view: 'tools', pdfTool: 'pdf-edit', canonicalPath: '/tools' };
+    }
+    const slug = rest.split('/')[0] || '';
+    const hasExtra = rest.includes('/');
+    const resolved = (VALID_PDF_ROUTE_SLUGS.has(slug) ? (slug as PdfToolTab) : undefined) || PDF_ROUTE_ALIASES[slug];
+    if (!resolved || hasExtra) {
+      return { ...base, isNotFound: true, canonicalPath: clean };
+    }
+    return { ...base, view: 'tools', pdfTool: resolved, canonicalPath: `/tools/${resolved}` };
+  }
+  if (lower === '/image-tools' || lower.startsWith('/image-tools/')) {
+    const rest = lower.slice('/image-tools'.length).replace(/^\/+/, '');
+    if (!rest) {
+      return { ...base, view: 'image-tools', imageTool: 'bg-remove', canonicalPath: '/image-tools' };
+    }
+    const slug = rest.split('/')[0] || '';
+    const hasExtra = rest.includes('/');
+    if (!VALID_IMAGE_ROUTE_SLUGS.has(slug) || hasExtra) {
+      return { ...base, isNotFound: true, canonicalPath: clean };
+    }
+    return { ...base, view: 'image-tools', imageTool: slug as ImageToolTab, canonicalPath: `/image-tools/${slug}` };
+  }
+  return { ...base, isNotFound: true, canonicalPath: clean };
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function injectRouteSeoIntoHtml(
+  html: string,
+  rawPathname: string,
+  origin = 'https://paperlink-pdf.vercel.app'
+): { html: string; isNotFound: boolean } {
+  const resolved = resolveRouteFromPathname(rawPathname);
+  const meta = getRouteMeta(resolved);
+  const canonicalUrl = `${origin.replace(/\/+$/, '')}${resolved.canonicalPath}`;
+  const titleEsc = meta.title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const titleAttr = escapeHtmlAttr(meta.title);
+  const descAttr = escapeHtmlAttr(meta.description);
+  const canonicalAttr = escapeHtmlAttr(canonicalUrl);
+  const robotsValue = resolved.isNotFound ? 'noindex, nofollow' : 'index, follow';
+
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: meta.title,
+    description: meta.description,
+    url: canonicalUrl,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Any',
+    browserRequirements: 'Requires JavaScript',
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+  }).replace(/</g, '\\u003c');
+
+  let out = html
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${titleEsc}</title>`)
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="description" content="${descAttr}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:title" content="${titleAttr}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:description" content="${descAttr}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:url" content="${canonicalAttr}" />`
+    )
+    .replace(
+      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+      `<link rel="canonical" href="${canonicalAttr}" />`
+    );
+
+  const robotsTag = `<meta name="robots" content="${robotsValue}" />`;
+  if (/<meta\s+name="robots"/i.test(out)) {
+    out = out.replace(/<meta\s+name="robots"[^>]*\/?>/i, robotsTag);
+  } else {
+    out = out.replace('</head>', `    ${robotsTag}\n  </head>`);
+  }
+
+  const ldTag = `<script id="paperlink-jsonld" type="application/ld+json">${jsonLd}</script>`;
+  if (/<script[^>]+id="paperlink-jsonld"[^>]*>[\s\S]*?<\/script>/i.test(out)) {
+    out = out.replace(/<script[^>]+id="paperlink-jsonld"[^>]*>[\s\S]*?<\/script>/i, ldTag);
+  } else {
+    out = out.replace('</head>', `    ${ldTag}\n  </head>`);
+  }
+
+  return { html: out, isNotFound: resolved.isNotFound };
+}
+

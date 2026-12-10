@@ -100,7 +100,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xl overflow-hidden"
           >
-            <div className="h-1 w-full bg-[linear-gradient(90deg,#f59e0b,#2563eb,#10b981)]" />
+            <div className="h-1 w-full bg-[linear-gradient(90deg,#f59e0b,#2563eb,#10b981)] dark:bg-[linear-gradient(90deg,#2563eb,#38bdf8,#10b981)]" />
 
             <div className="p-5 sm:p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">

@@ -31,7 +31,7 @@ const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, langua
           type="button"
           onClick={handleCopy}
           aria-label="Copy code snippet"
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/10 text-zinc-300 hover:text-yellow-300 cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/10 text-zinc-300 hover:text-sky-300 cursor-pointer transition-colors"
         >
           {copied ? (
             <>
@@ -46,7 +46,7 @@ const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, langua
           )}
         </button>
       </div>
-      <pre className="p-2.5 text-yellow-200 font-mono text-[11px] leading-relaxed overflow-x-auto">
+      <pre className="p-2.5 text-sky-200 font-mono text-[11px] leading-relaxed overflow-x-auto">
         <code>{code}</code>
       </pre>
     </div>
@@ -68,17 +68,17 @@ function renderInlineTokens(text: string, isUser: boolean, dark?: boolean): Reac
         ? 'px-1.5 py-0.5 rounded bg-slate-900/10 text-slate-950 font-mono text-[12px] font-semibold'
         : 'px-1.5 py-0.5 rounded bg-black/15 dark:bg-white/20 text-current dark:text-white font-mono text-[11px] font-semibold'
     : isDark
-      ? 'px-1.5 py-0.5 rounded bg-white/[0.12] text-[#fde047] border border-white/[0.08] font-mono text-[12px] font-semibold'
+      ? 'px-1.5 py-0.5 rounded bg-white/[0.12] text-sky-300 border border-white/[0.08] font-mono text-[12px] font-semibold'
       : isLight
         ? 'px-1.5 py-0.5 rounded bg-blue-600/10 text-blue-800 border border-blue-600/15 font-mono text-[12px] font-semibold'
-        : 'px-1.5 py-0.5 rounded bg-black/[0.06] dark:bg-white/[0.12] text-amber-800 dark:text-yellow-300 font-mono text-[11px] font-semibold';
+        : 'px-1.5 py-0.5 rounded bg-black/[0.06] dark:bg-white/[0.12] text-amber-800 dark:text-blue-300 font-mono text-[11px] font-semibold';
 
   const linkClass = isUser
     ? isDark
-      ? 'underline font-bold text-[#fef08a] hover:opacity-85'
+      ? 'underline font-bold text-sky-200 hover:opacity-85'
       : isLight
         ? 'underline font-bold text-blue-700 hover:opacity-85'
-        : 'underline font-bold text-current dark:text-yellow-100 hover:opacity-85'
+        : 'underline font-bold text-current dark:text-blue-200 hover:opacity-85'
     : isDark
       ? 'underline decoration-sky-400/70 text-sky-300 font-semibold hover:text-sky-200'
       : isLight
@@ -408,21 +408,21 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({ content, isUser = fa
                   className={`mt-2 w-1.5 h-1.5 rounded-full shrink-0 ${
                     isUser
                       ? isDark
-                        ? 'bg-[#fef08a]'
+                        ? 'bg-sky-200'
                         : isLight
                           ? 'bg-blue-700'
-                          : 'bg-current opacity-85 dark:bg-yellow-200'
+                          : 'bg-current opacity-85 dark:bg-blue-200'
                       : isDark
                         ? item.indent
-                          ? 'border border-[#fde047]'
-                          : 'bg-[#facc15]'
+                          ? 'border border-sky-300'
+                          : 'bg-blue-400'
                         : isLight
                           ? item.indent
                             ? 'border border-blue-600'
                             : 'bg-blue-600'
                           : item.indent
-                            ? 'border border-amber-500 dark:border-yellow-300'
-                            : 'bg-amber-500 dark:bg-yellow-400'
+                            ? 'border border-amber-500 dark:border-blue-300'
+                            : 'bg-amber-500 dark:bg-blue-400'
                   }`}
                 />
               )}

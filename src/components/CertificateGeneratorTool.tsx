@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import * as XLSX from 'xlsx';
 import {
   AlertCircle,
   Award,
@@ -186,6 +185,7 @@ export const CertificateGeneratorTool: React.FC<CertificateGeneratorToolProps> =
     if (!file) return;
     setError(null);
     try {
+      const XLSX = await import('xlsx');
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array' });
       const sheet = wb.Sheets[wb.SheetNames[0]];

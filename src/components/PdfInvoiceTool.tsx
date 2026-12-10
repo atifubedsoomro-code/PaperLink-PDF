@@ -1,29 +1,57 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
+  BookmarkPlus,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   FileDown,
   FileImage,
   FileText,
+  Hash,
   ImagePlus,
   Loader2,
   Mail,
   MessageCircle,
+  Package,
   PenTool,
   Plus,
+  Printer,
   Receipt,
   Save,
   Share2,
   Trash2,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
-import { UserProfileData } from '../types';
+import {
+  InvoiceCatalogItem,
+  InvoiceClientRecord,
+  InvoiceCounterRecord,
+  InvoicePresetCloudRecord,
+  UserProfileData,
+} from '../types';
+import {
+  auth,
+  bumpInvoiceCounter,
+  deleteCloudInvoicePreset,
+  deleteInvoiceCatalogItem,
+  deleteInvoiceClient,
+  getCloudInvoicePresets,
+  getInvoiceCatalogItems,
+  getInvoiceClients,
+  getInvoiceCounter,
+  saveCloudInvoicePreset,
+  saveInvoiceCatalogItem,
+  saveInvoiceClient,
+} from '../firebase';
 import {
   BUILTIN_INVOICE_PRESETS,
   INVOICE_CURRENCIES,
@@ -33,6 +61,7 @@ import {
   InvoiceLineItem,
   InvoicePaymentStatus,
   InvoiceSavedPreset,
+  InvoiceThemeId,
   PAYMENT_METHODS,
   buildShortShareMessage,
   calculateInvoiceTotals,
@@ -61,8 +90,13 @@ interface PdfInvoiceToolProps {
     subtext: string;
     statusLabel?: string;
   }) => void;
+  onSendPdfToTool?: (
+    file: File,
+    targetTool: 'pdf-sign' | 'pdf-compress' | 'pdf-split' | 'pdf-organize'
+  ) => void;
 }
 
+type WizardStep = 1 | 2 | 3;
 type ShareImageChoice = 'invoice' | 'receipt' | 'both';
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -74,6 +108,10 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+/**
+ * Clean empty initial state (no mock line items, amounts, or sample notes).
+ * Populates sender fields strictly from the signed-in user's saved Profile when present.
+ */
 function buildInitialData(profile?: UserProfileData | null, userEmail?: string): InvoiceData {
   const invNo = createDefaultInvoiceNumber();
   const today = getTodayIso();
@@ -102,32 +140,74 @@ function buildInitialData(profile?: UserProfileData | null, userEmail?: string):
     clientEmail: '',
     clientPhone: '',
     clientAddress: '',
-    items: [
-      { id: 'item-1', description: 'Professional Service / Consultation', quantity: 1, unitPrice: 250 },
-    ],
+    items: [{ id: 'item-1', description: '', quantity: 1, unitPrice: 0 }],
     taxPercent: 0,
     discountType: 'flat',
     discountValue: 0,
-    amountPaid: 250,
+    amountPaid: 0,
     paymentInstructions: '',
-    notes: 'Thank you for your business! Please retain this receipt for your records.',
+    notes: '',
     paymentQrLink: '',
   };
+}
+
+function themeFromAccent(accentColor?: string): InvoiceThemeId {
+  const match = INVOICE_THEMES.find(
+    (t) =>
+      t.primary.toLowerCase() === String(accentColor || '').toLowerCase() ||
+      t.accent.toLowerCase() === String(accentColor || '').toLowerCase()
+  );
+  return match?.id || 'cobalt';
+}
+
+function cloudPresetToLocal(record: InvoicePresetCloudRecord): InvoiceSavedPreset {
+  return {
+    id: record.id,
+    name: record.name,
+    createdAt: record.createdAt,
+    data: {
+      themeId: themeFromAccent(record.accentColor),
+      currency: record.currency || 'USD',
+      taxPercent: Number(record.taxRate) || 0,
+      discountType: record.discountType === 'percent' ? 'percent' : 'flat',
+      discountValue: Number(record.discount) || 0,
+      paymentStatus: record.paymentStatus === 'unpaid' ? 'pending' : record.paymentStatus,
+      paymentMethod: record.paymentMethod || 'Bank Transfer',
+      notes: record.notes || '',
+    },
+  };
+}
+
+function formatSeqInvoiceNumber(prefix: string, seq: number): string {
+  const cleanPrefix = (prefix || 'INV-').trim();
+  const year = new Date().getFullYear();
+  const padded = String(Math.max(1, seq)).padStart(3, '0');
+  if (cleanPrefix.endsWith('-')) {
+    return `${cleanPrefix}${year}-${padded}`;
+  }
+  return `${cleanPrefix}-${year}-${padded}`;
 }
 
 export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
   userProfile,
   userEmail,
   onTaskComplete,
+  onSendPdfToTool,
 }) => {
-  const [step, setStep] = useState<'edit' | 'output'>('edit');
+  const [step, setStep] = useState<WizardStep>(1);
   const [data, setData] = useState<InvoiceData>(() => buildInitialData(userProfile, userEmail));
   const [customPresets, setCustomPresets] = useState<InvoiceSavedPreset[]>(() =>
     loadCustomInvoicePresets()
   );
+  const [savedClients, setSavedClients] = useState<InvoiceClientRecord[]>([]);
+  const [catalogItems, setCatalogItems] = useState<InvoiceCatalogItem[]>([]);
+  const [invoiceCounter, setInvoiceCounter] = useState<InvoiceCounterRecord | null>(null);
   const [presetNameInput, setPresetNameInput] = useState('');
   const [showSavePreset, setShowSavePreset] = useState(false);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [showOptionalBusiness, setShowOptionalBusiness] = useState(false);
+  const [showOptionalNotes, setShowOptionalNotes] = useState(false);
+  const [printMode, setPrintMode] = useState<'receipt-80mm' | 'invoice-a4' | null>(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState<string | null>(null);
@@ -136,7 +216,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
   const invoiceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const receiptCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [shareChoice, setShareChoice] = useState<ShareImageChoice>('invoice');
+  const [shareChoice, setShareChoice] = useState<ShareImageChoice>('both');
   const [shareMessage, setShareMessage] = useState('');
   const [copiedMsg, setCopiedMsg] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
@@ -144,6 +224,39 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
   const logoInputRef = useRef<HTMLInputElement>(null);
   const sigInputRef = useRef<HTMLInputElement>(null);
   const profileAppliedRef = useRef(false);
+
+  // Load cloud-synced clients, catalog items, cloud presets, and sequence counter
+  useEffect(() => {
+    let cancelled = false;
+    const loadWorkspace = async () => {
+      const [clients, items, cloudPresets, counter] = await Promise.all([
+        getInvoiceClients(userEmail),
+        getInvoiceCatalogItems(userEmail),
+        getCloudInvoicePresets(userEmail),
+        getInvoiceCounter(auth.currentUser, 'INV-'),
+      ]);
+      if (cancelled) return;
+      setSavedClients(clients);
+      setCatalogItems(items);
+      setInvoiceCounter(counter);
+      if (cloudPresets.length > 0) {
+        setCustomPresets((localList) => {
+          const merged = new Map<string, InvoiceSavedPreset>();
+          cloudPresets.map(cloudPresetToLocal).forEach((p) => merged.set(p.id, p));
+          localList.forEach((p) => {
+            if (!merged.has(p.id)) merged.set(p.id, p);
+          });
+          return Array.from(merged.values())
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+            .slice(0, 25);
+        });
+      }
+    };
+    void loadWorkspace();
+    return () => {
+      cancelled = true;
+    };
+  }, [userEmail]);
 
   // Auto-fill from userProfile once when profile finishes loading
   useEffect(() => {
@@ -197,7 +310,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       senderTaxId: userProfile?.nationalIdNumber || prev.senderTaxId,
       signatureUrl: userProfile?.signatureUrl || prev.signatureUrl,
     }));
-    showTempBanner('Auto-filled sender details & signature from your Profile.');
+    showTempBanner('Auto-filled your business details & signature from Profile.');
   };
 
   const updateField = <K extends keyof InvoiceData>(key: K, value: InvoiceData[K]) => {
@@ -247,7 +360,6 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
     setData((prev) => ({
       ...prev,
       ...preset.data,
-      // Keep user's invoice number, dates, client info, and profile sender fields unless custom preset explicitly sets them
       invoiceNumber: prev.invoiceNumber,
       receiptNumber: prev.receiptNumber,
       issueDate: prev.issueDate,
@@ -269,13 +381,14 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
           }))
         : prev.items,
     }));
-    showTempBanner(`Loaded preset "${preset.name}".`);
+    showTempBanner(`Applied preset "${preset.name}".`);
   };
 
-  const handleSaveCustomPreset = () => {
-    const label = presetNameInput.trim() || data.businessName.trim() || 'My Business Preset';
+  const handleSaveCustomPreset = async () => {
+    const label = presetNameInput.trim() || data.businessName.trim() || 'My Preset';
+    const id = `custom_${Date.now()}`;
     const nextPreset: InvoiceSavedPreset = {
-      id: `custom_${Date.now()}`,
+      id,
       name: label.slice(0, 48),
       createdAt: Date.now(),
       data: {
@@ -298,20 +411,181 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
         items: data.items,
       },
     };
-    const nextList = [nextPreset, ...customPresets].slice(0, 20);
+    const nextList = [nextPreset, ...customPresets].slice(0, 25);
     setCustomPresets(nextList);
     saveCustomInvoicePresets(nextList);
     setPresetNameInput('');
     setShowSavePreset(false);
     setActivePresetId(nextPreset.id);
-    showTempBanner(`Saved preset "${nextPreset.name}".`);
+
+    const themeObj = INVOICE_THEMES.find((t) => t.id === data.themeId) || INVOICE_THEMES[0];
+    await saveCloudInvoicePreset({
+      id,
+      name: nextPreset.name,
+      currency: data.currency,
+      prefix: invoiceCounter?.prefix || 'INV-',
+      taxRate: data.taxPercent,
+      discount: data.discountValue,
+      discountType: data.discountType === 'percent' ? 'percent' : 'fixed',
+      paymentStatus: data.paymentStatus === 'pending' ? 'unpaid' : data.paymentStatus,
+      paymentMethod: data.paymentMethod,
+      notes: data.notes,
+      accentColor: themeObj.primary,
+      templateStyle: 'executive',
+      userEmail: userEmail || auth.currentUser?.email || 'guest@local',
+      createdAt: nextPreset.createdAt,
+      updatedAt: nextPreset.createdAt,
+    });
+    showTempBanner(`Saved preset "${nextPreset.name}" to your workspace.`);
   };
 
-  const handleDeleteCustomPreset = (id: string) => {
+  const handleDeleteCustomPreset = async (id: string) => {
     const nextList = customPresets.filter((p) => p.id !== id);
     setCustomPresets(nextList);
     saveCustomInvoicePresets(nextList);
     if (activePresetId === id) setActivePresetId(null);
+    await deleteCloudInvoicePreset(id);
+  };
+
+  const handleAssignNextInvoiceNumber = async () => {
+    const seqNum = invoiceCounter?.nextNumber || 1;
+    const prefix = invoiceCounter?.prefix || 'INV-';
+    const nextCode = formatSeqInvoiceNumber(prefix, seqNum);
+    updateField('invoiceNumber', nextCode);
+    const bumped = await bumpInvoiceCounter(auth.currentUser, prefix, seqNum + 1);
+    setInvoiceCounter(bumped);
+    showTempBanner(`Assigned next sequential number ${nextCode}.`);
+  };
+
+  const handleSaveCurrentClient = async () => {
+    const cleanName = data.clientName.trim() || data.clientCompany.trim();
+    if (!cleanName) {
+      showTempBanner('Enter customer name first before saving to Saved Clients.');
+      return;
+    }
+    const existingMatch = savedClients.find(
+      (c) => c.name.toLowerCase() === cleanName.toLowerCase()
+    );
+    const saved = await saveInvoiceClient({
+      id: existingMatch?.id || `cli_${Date.now()}`,
+      name: cleanName,
+      phone: data.clientPhone.trim() || undefined,
+      email: data.clientEmail.trim() || undefined,
+      address: data.clientAddress.trim() || undefined,
+      notes: data.clientCompany.trim() || undefined,
+      userEmail: userEmail || auth.currentUser?.email || 'guest@local',
+      createdAt: existingMatch?.createdAt || Date.now(),
+      updatedAt: Date.now(),
+    });
+    setSavedClients((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
+    showTempBanner(`Saved client "${saved.name}" for future invoices.`);
+  };
+
+  const handleApplyClient = (client: InvoiceClientRecord) => {
+    setData((prev) => ({
+      ...prev,
+      clientName: client.name || prev.clientName,
+      clientCompany: client.notes || '',
+      clientPhone: client.phone || '',
+      clientEmail: client.email || '',
+      clientAddress: client.address || '',
+    }));
+    showTempBanner(`Loaded client "${client.name}".`);
+  };
+
+  const handleDeleteClientRecord = async (id: string) => {
+    setSavedClients((prev) => prev.filter((c) => c.id !== id));
+    await deleteInvoiceClient(id);
+  };
+
+  const handleSaveItemToCatalog = async (item: InvoiceLineItem) => {
+    const desc = item.description.trim();
+    if (!desc) {
+      showTempBanner('Enter an item description first before saving to catalog.');
+      return;
+    }
+    const existingMatch = catalogItems.find(
+      (c) => c.description.toLowerCase() === desc.toLowerCase()
+    );
+    const saved = await saveInvoiceCatalogItem({
+      id: existingMatch?.id || `cat_${Date.now()}`,
+      description: desc,
+      unitPrice: Math.max(0, Number(item.unitPrice) || 0),
+      defaultQty: Math.max(1, Number(item.quantity) || 1),
+      userEmail: userEmail || auth.currentUser?.email || 'guest@local',
+      createdAt: existingMatch?.createdAt || Date.now(),
+      updatedAt: Date.now(),
+    });
+    setCatalogItems((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
+    showTempBanner(`Saved "${saved.description}" to Item Catalog.`);
+  };
+
+  const handleInsertCatalogItem = (catalogItem: InvoiceCatalogItem) => {
+    setData((prev) => {
+      const firstBlankIdx = prev.items.findIndex(
+        (it) => !it.description.trim() && (Number(it.unitPrice) || 0) === 0
+      );
+      if (firstBlankIdx >= 0) {
+        const nextItems = prev.items.map((it, i) =>
+          i === firstBlankIdx
+            ? {
+                ...it,
+                description: catalogItem.description,
+                quantity: catalogItem.defaultQty || 1,
+                unitPrice: catalogItem.unitPrice || 0,
+              }
+            : it
+        );
+        return { ...prev, items: nextItems };
+      }
+      return {
+        ...prev,
+        items: [
+          ...prev.items,
+          {
+            id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            description: catalogItem.description,
+            quantity: catalogItem.defaultQty || 1,
+            unitPrice: catalogItem.unitPrice || 0,
+          },
+        ],
+      };
+    });
+  };
+
+  const handleDeleteCatalogItemRecord = async (id: string) => {
+    setCatalogItems((prev) => prev.filter((c) => c.id !== id));
+    await deleteInvoiceCatalogItem(id);
+  };
+
+  const handleDirectPrint = (mode: 'receipt-80mm' | 'invoice-a4') => {
+    setPrintMode(mode);
+    document.body.setAttribute('data-paperlink-print', mode);
+    const cleanup = () => {
+      document.body.removeAttribute('data-paperlink-print');
+      setPrintMode(null);
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.setTimeout(() => {
+      window.print();
+    }, 60);
+    window.setTimeout(cleanup, 60000);
+  };
+
+  const handleSendInvoiceToPdfTool = async (
+    targetTool: 'pdf-sign' | 'pdf-compress' | 'pdf-split' | 'pdf-organize'
+  ) => {
+    if (!onSendPdfToTool) return;
+    setIsDownloading(`handoff-${targetTool}`);
+    try {
+      const { inv } = await ensureCanvases();
+      const blob = await canvasesToPdfBlob([inv]);
+      const file = new File([blob], `${invFileBase}.pdf`, { type: 'application/pdf' });
+      onSendPdfToTool(file, targetTool);
+    } finally {
+      setIsDownloading(null);
+    }
   };
 
   const handleGenerate = async () => {
@@ -326,11 +600,11 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       setInvoicePreviewUrl(invCanvas.toDataURL('image/png'));
       setReceiptPreviewUrl(recCanvas.toDataURL('image/png'));
       setShareMessage(buildShortShareMessage(data));
-      setStep('output');
+      setStep(3);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       onTaskComplete?.({
-        headline: 'Invoice & Receipt Ready',
-        subtext: `${data.invoiceNumber} & ${data.receiptNumber} generated together.`,
+        headline: 'Invoice & 80mm Receipt Ready',
+        subtext: `${data.invoiceNumber} & ${data.receiptNumber} created for ${data.clientName || 'Customer'}.`,
         statusLabel: 'Ready to Download & Share',
       });
     } catch (err: any) {
@@ -352,7 +626,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
   };
 
   const invFileBase = `Invoice_${sanitizeFilePart(data.invoiceNumber, 'INV')}`;
-  const recFileBase = `Receipt_${sanitizeFilePart(data.receiptNumber, 'RCP')}`;
+  const recFileBase = `Receipt_80mm_${sanitizeFilePart(data.receiptNumber, 'RCP')}`;
 
   const handleDownloadBothPdf = async () => {
     setIsDownloading('both-pdf');
@@ -366,7 +640,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       window.setTimeout(() => {
         triggerBlobDownload(recPdf, `${recFileBase}.pdf`);
       }, 320);
-      showTempBanner('Downloaded both Invoice PDF and Receipt PDF.');
+      showTempBanner('Downloaded A4 Invoice PDF and 80mm B&W Receipt PDF.');
     } finally {
       setIsDownloading(null);
     }
@@ -379,9 +653,9 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       const pdfBlob = await canvasesToPdfBlob([inv, rec]);
       triggerBlobDownload(
         pdfBlob,
-        `${invFileBase}_and_${sanitizeFilePart(data.receiptNumber, 'RCP')}.pdf`
+        `${invFileBase}_and_80mm_${sanitizeFilePart(data.receiptNumber, 'RCP')}.pdf`
       );
-      showTempBanner('Downloaded combined 2-page PDF (Invoice + Receipt).');
+      showTempBanner('Downloaded combined PDF (Invoice + 80mm B&W Receipt).');
     } finally {
       setIsDownloading(null);
     }
@@ -399,7 +673,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       window.setTimeout(() => {
         triggerBlobDownload(recPng, `${recFileBase}.png`);
       }, 320);
-      showTempBanner('Downloaded both Invoice & Receipt PNG images.');
+      showTempBanner('Downloaded both Invoice & 80mm Receipt PNG images.');
     } finally {
       setIsDownloading(null);
     }
@@ -434,7 +708,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
     }
     return {
       blob: await renderCombinedPngBlob(inv, rec),
-      filename: `${invFileBase}_and_Receipt.png`,
+      filename: `${invFileBase}_and_80mm_Receipt.png`,
     };
   };
 
@@ -445,7 +719,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
         return true;
       }
     } catch {
-      // Clipboard image write not permitted in this browser
+      // Clipboard image write not permitted
     }
     return false;
   };
@@ -456,7 +730,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       setCopiedMsg(true);
       window.setTimeout(() => setCopiedMsg(false), 2000);
     } catch {
-      showTempBanner('Select the message text and press Ctrl+C / Cmd+C to copy.');
+      showTempBanner('Select the message text and copy it with Ctrl+C / Cmd+C.');
     }
   };
 
@@ -467,7 +741,6 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       const file = new File([blob], filename, { type: 'image/png' });
       const text = shareMessage.trim() || buildShortShareMessage(data);
 
-      // Prefer native Web Share with PNG attachment on mobile / supported browsers
       if (
         typeof navigator !== 'undefined' &&
         typeof navigator.share === 'function' &&
@@ -487,7 +760,6 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
         }
       }
 
-      // Desktop fallback: copy image to clipboard + download PNG + open WhatsApp with prefilled text
       const copiedImg = await tryCopyImageToClipboard(blob);
       triggerBlobDownload(blob, filename);
       const digits = (data.clientPhone || '').replace(/[^\d]/g, '');
@@ -497,8 +769,8 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       triggerSafeExternalLink(waUrl, true);
       showTempBanner(
         copiedImg
-          ? `WhatsApp opened with text — press Ctrl+V / Cmd+V to paste the PNG image (also downloaded as ${filename}).`
-          : `WhatsApp opened with text — attach the downloaded ${filename} image.`
+          ? `WhatsApp opened with message — paste (Ctrl+V / Cmd+V) or attach ${filename}.`
+          : `WhatsApp opened with message — attach the downloaded ${filename}.`
       );
     } finally {
       setIsDownloading(null);
@@ -521,8 +793,8 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       triggerSafeExternalLink(mailtoUrl, false);
       showTempBanner(
         copiedImg
-          ? `Email draft opened — paste (Ctrl+V / Cmd+V) or attach the downloaded ${filename}.`
-          : `Email draft opened — attach the downloaded ${filename} image.`
+          ? `Email draft opened — paste (Ctrl+V / Cmd+V) or attach ${filename}.`
+          : `Email draft opened — attach the downloaded ${filename}.`
       );
     } finally {
       setIsDownloading(null);
@@ -543,75 +815,125 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
         });
       } else {
         triggerBlobDownload(blob, filename);
-        showTempBanner(`Image saved as ${filename} for sharing.`);
+        showTempBanner(`Saved ${filename} for sharing.`);
       }
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
-        showTempBanner('Could not open system share sheet — use WhatsApp or Email buttons.');
+        showTempBanner('Use the WhatsApp or Email buttons to share.');
       }
     } finally {
       setIsDownloading(null);
     }
   };
 
+  const goToStep = (target: WizardStep) => {
+    if (target === 3) {
+      void handleGenerate();
+      return;
+    }
+    setStep(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const inputClass =
-    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400 transition-colors';
+    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-400 transition-colors';
   const labelClass = 'block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1';
+
+  const customerLabel =
+    data.clientCompany && data.clientName
+      ? `${data.clientName} (${data.clientCompany})`
+      : data.clientName || data.clientCompany || 'Customer';
+
+  const stepsMeta: { id: WizardStep; title: string; subtitle: string }[] = [
+    { id: 1, title: '1. Business & Client', subtitle: 'Sender & customer' },
+    { id: 2, title: '2. Items & Payment', subtitle: 'Products, tax & status' },
+    { id: 3, title: '3. Invoice & 80mm Receipt', subtitle: 'Download & share' },
+  ];
 
   return (
     <div className="space-y-5">
-      {/* Top Studio Header & 2-Step Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-zinc-800">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
-            <Receipt className="w-5 h-5" />
+      {/* Header + 3-Step Indicator */}
+      <div className="flex flex-col gap-3.5 pb-4 border-b border-slate-200 dark:border-zinc-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <Receipt className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                Invoice &amp; 80mm Receipt Generator
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
+                Simple 3-step flow — generates your A4 Invoice + matching 80mm B&amp;W Receipt together.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-              Invoice &amp; Receipt Generator
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-              Fill once — get both Invoice &amp; Receipt ready to download or share as an image.
-            </p>
-          </div>
+
+          <button
+            type="button"
+            data-compact-control="true"
+            onClick={handleAutoFillFromProfile}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-xs font-bold cursor-pointer transition-colors self-start sm:self-auto shrink-0"
+          >
+            <UserCheck className="w-3.5 h-3.5" />
+            <span>{hasProfileInfo ? 'Auto-Fill from Profile' : 'Profile Auto-Fill'}</span>
+          </button>
         </div>
 
-        {/* 2-Step Switcher */}
-        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shrink-0 self-start sm:self-auto">
-          <button
-            type="button"
-            data-compact-control="true"
-            onClick={() => setStep('edit')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              step === 'edit'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            1. Create Invoice
-          </button>
-          <button
-            type="button"
-            data-compact-control="true"
-            onClick={() => void handleGenerate()}
-            disabled={isGenerating}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-              step === 'output'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            {isGenerating && <Loader2 className="w-3 h-3 animate-spin" />}
-            <span>2. Invoice &amp; Receipt</span>
-          </button>
+        {/* Clean 3-Step Progress Bar */}
+        <div className="grid grid-cols-3 gap-2">
+          {stepsMeta.map((s) => {
+            const active = step === s.id;
+            const completed = step > s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                data-compact-control="true"
+                disabled={s.id === 3 && isGenerating}
+                onClick={() => goToStep(s.id)}
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                  active
+                    ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                    : completed
+                    ? 'border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/30 text-blue-800 dark:text-blue-200 hover:border-blue-400'
+                    : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-slate-600 dark:text-zinc-400 hover:border-blue-400'
+                }`}
+              >
+                <span
+                  className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : completed
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300'
+                  }`}
+                >
+                  {completed ? <Check className="w-3.5 h-3.5" /> : s.id}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold leading-tight truncate">
+                    {s.title.replace(/^\d+\.\s*/, '')}
+                  </div>
+                  <div
+                    className={`text-[10px] leading-tight truncate hidden sm:block ${
+                      active ? 'text-blue-100' : 'text-slate-400 dark:text-zinc-500'
+                    }`}
+                  >
+                    {s.subtitle}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Inline Status Banner */}
       {banner && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-700/50 text-xs text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2 font-medium">
+        <div className="px-3.5 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-xs text-blue-900 dark:text-blue-100 flex items-center justify-between gap-2 font-medium">
           <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
             <span>{banner}</span>
           </div>
           <button
@@ -619,7 +941,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
             data-compact-control="true"
             onClick={() => setBanner(null)}
             aria-label="Dismiss message"
-            className="p-0.5 text-emerald-700 dark:text-emerald-300 hover:opacity-75 cursor-pointer shrink-0"
+            className="p-0.5 text-blue-700 dark:text-blue-300 hover:opacity-75 cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -627,39 +949,27 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
       )}
 
       {/* ================================================================= */}
-      {/* STEP 1: CREATE INVOICE (FILL DATA)                                */}
+      {/* STEP 1: BUSINESS & CLIENT                                         */}
       {/* ================================================================= */}
-      {step === 'edit' && (
+      {step === 1 && (
         <div className="space-y-4">
-          {/* Quick Presets + Profile Auto-Fill Strip */}
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-3.5 space-y-3">
+          {/* Quick Presets Strip */}
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-zinc-100">
-                <Bookmark className="w-3.5 h-3.5 text-blue-600" />
-                <span>Presets</span>
+                <Bookmark className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Quick Presets</span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-compact-control="true"
-                  onClick={handleAutoFillFromProfile}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-[11px] font-bold cursor-pointer transition-colors"
-                >
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>{hasProfileInfo ? 'Auto-Fill from Profile' : 'Profile Auto-Fill'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-compact-control="true"
-                  onClick={() => setShowSavePreset((s) => !s)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-blue-500 text-[11px] font-semibold cursor-pointer transition-colors"
-                >
-                  <Save className="w-3 h-3" />
-                  <span>Save as Preset</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                data-compact-control="true"
+                onClick={() => setShowSavePreset((s) => !s)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-blue-500 text-[11px] font-semibold cursor-pointer transition-colors"
+              >
+                <Save className="w-3 h-3" />
+                <span>Save Current as Preset</span>
+              </button>
             </div>
 
             {showSavePreset && (
@@ -668,7 +978,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                   type="text"
                   value={presetNameInput}
                   onChange={(e) => setPresetNameInput(e.target.value)}
-                  placeholder="Preset name (e.g. Web Design Retainer, My Shop)"
+                  placeholder="Preset name"
                   className={`${inputClass} flex-1`}
                 />
                 <button
@@ -677,7 +987,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                   onClick={handleSaveCustomPreset}
                   className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shrink-0"
                 >
-                  Save Preset
+                  Save
                 </button>
               </div>
             )}
@@ -689,7 +999,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                   className={`inline-flex items-center rounded-lg border text-[11px] font-semibold transition-colors ${
                     activePresetId === p.id
                       ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200'
+                      : 'border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200'
                   }`}
                 >
                   <button
@@ -704,7 +1014,6 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                     type="button"
                     data-compact-control="true"
                     onClick={() => handleDeleteCustomPreset(p.id)}
-                    title="Delete preset"
                     aria-label={`Delete preset ${p.name}`}
                     className="pr-2 pl-0.5 py-1 opacity-70 hover:opacity-100 cursor-pointer"
                   >
@@ -730,19 +1039,22 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
             </div>
           </div>
 
-          {/* Theme Color & Invoice Metadata */}
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-4">
+          {/* Style & Numbers Strip */}
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                Invoice &amp; Payment Info
+                Invoice Setup
               </h3>
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 mr-1">Style:</span>
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400 mr-1">
+                  Invoice Color:
+                </span>
                 {INVOICE_THEMES.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     data-compact-control="true"
+                    data-color-swatch="true"
                     title={t.name}
                     aria-label={`Select ${t.name} theme`}
                     onClick={() => updateField('themeId', t.id)}
@@ -757,9 +1069,22 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className={labelClass}>Invoice #</label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                    Invoice #
+                  </label>
+                  <button
+                    type="button"
+                    data-compact-control="true"
+                    onClick={() => void handleAssignNextInvoiceNumber()}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-[10px] font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-100 cursor-pointer"
+                  >
+                    <Hash className="w-2.5 h-2.5" />
+                    <span>Next #{invoiceCounter?.nextNumber ?? 1}</span>
+                  </button>
+                </div>
                 <input
                   type="text"
                   value={data.invoiceNumber}
@@ -768,7 +1093,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                 />
               </div>
               <div>
-                <label className={labelClass}>Receipt #</label>
+                <label className={labelClass}>80mm Receipt #</label>
                 <input
                   type="text"
                   value={data.receiptNumber}
@@ -790,79 +1115,12 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                   ))}
                 </select>
               </div>
-              <div>
-                <label className={labelClass}>Payment Status</label>
-                <select
-                  value={data.paymentStatus}
-                  onChange={(e) => {
-                    const nextStatus = e.target.value as InvoicePaymentStatus;
-                    setData((prev) => ({
-                      ...prev,
-                      paymentStatus: nextStatus,
-                      amountPaid:
-                        nextStatus === 'paid'
-                          ? calculateInvoiceTotals(prev).grandTotal
-                          : nextStatus === 'pending'
-                          ? 0
-                          : prev.amountPaid,
-                    }));
-                  }}
-                  className={inputClass}
-                >
-                  <option value="paid">Paid in Full</option>
-                  <option value="partial">Partially Paid</option>
-                  <option value="pending">Pending / Unpaid</option>
-                </select>
-              </div>
-
-              <div>
-                <label className={labelClass}>Issue Date</label>
-                <input
-                  type="date"
-                  value={data.issueDate}
-                  onChange={(e) => updateField('issueDate', e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Due Date</label>
-                <input
-                  type="date"
-                  value={data.dueDate}
-                  onChange={(e) => updateField('dueDate', e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Payment Method</label>
-                <select
-                  value={data.paymentMethod}
-                  onChange={(e) => updateField('paymentMethod', e.target.value)}
-                  className={inputClass}
-                >
-                  {PAYMENT_METHODS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={labelClass}>Transaction Ref (Optional)</label>
-                <input
-                  type="text"
-                  value={data.transactionRef}
-                  onChange={(e) => updateField('transactionRef', e.target.value)}
-                  placeholder="e.g. TXN-88421"
-                  className={`${inputClass} font-mono`}
-                />
-              </div>
             </div>
           </div>
 
-          {/* From (Sender) & Bill To (Client) side-by-side */}
+          {/* Business (From) & Customer (Bill To) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* From */}
+            {/* Your Business */}
             <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
@@ -905,12 +1163,12 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="sm:col-span-2">
-                  <label className={labelClass}>Business / Company Name</label>
+                  <label className={labelClass}>Business / Shop Name</label>
                   <input
                     type="text"
                     value={data.businessName}
                     onChange={(e) => updateField('businessName', e.target.value)}
-                    placeholder="e.g. Studio Pixel LLC"
+                    placeholder="Enter business or shop name"
                     className={inputClass}
                   />
                 </div>
@@ -920,27 +1178,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                     type="text"
                     value={data.senderName}
                     onChange={(e) => updateField('senderName', e.target.value)}
-                    placeholder="Full name"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Role / Title</label>
-                  <input
-                    type="text"
-                    value={data.senderRole}
-                    onChange={(e) => updateField('senderRole', e.target.value)}
-                    placeholder="e.g. Founder, Designer"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Email</label>
-                  <input
-                    type="email"
-                    value={data.senderEmail}
-                    onChange={(e) => updateField('senderEmail', e.target.value)}
-                    placeholder="billing@company.com"
+                    placeholder="Your full name"
                     className={inputClass}
                   />
                 </div>
@@ -950,7 +1188,17 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                     type="tel"
                     value={data.senderPhone}
                     onChange={(e) => updateField('senderPhone', e.target.value)}
-                    placeholder="+92 300 1234567"
+                    placeholder="Phone number"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Email</label>
+                  <input
+                    type="email"
+                    value={data.senderEmail}
+                    onChange={(e) => updateField('senderEmail', e.target.value)}
+                    placeholder="Email address"
                     className={inputClass}
                   />
                 </div>
@@ -960,39 +1208,27 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                     type="text"
                     value={data.senderAddress}
                     onChange={(e) => updateField('senderAddress', e.target.value)}
-                    placeholder="City, Country"
+                    placeholder="Street, City"
                     className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Tax / NTN / CNIC (Optional)</label>
-                  <input
-                    type="text"
-                    value={data.senderTaxId}
-                    onChange={(e) => updateField('senderTaxId', e.target.value)}
-                    placeholder="Tax or ID number"
-                    className={`${inputClass} font-mono`}
                   />
                 </div>
               </div>
 
-              {/* Signature strip */}
-              <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
+              {/* Signature + Optional Role/Tax toggle */}
+              <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
                   <PenTool className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   {data.signatureUrl ? (
                     <img
                       src={data.signatureUrl}
                       alt="Authorized signature"
-                      className="h-7 max-w-[120px] object-contain bg-white rounded border border-slate-200 px-1"
+                      className="h-7 max-w-[110px] object-contain bg-white rounded border border-slate-200 px-1"
                     />
                   ) : (
                     <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                      No signature attached
+                      No signature
                     </span>
                   )}
-                </div>
-                <div className="flex items-center gap-1.5">
                   <input
                     ref={sigInputRef}
                     type="file"
@@ -1024,68 +1260,151 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                     </button>
                   )}
                 </div>
+
+                <button
+                  type="button"
+                  data-compact-control="true"
+                  onClick={() => setShowOptionalBusiness((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  <span>Role / Tax ID</span>
+                  {showOptionalBusiness ? (
+                    <ChevronUp className="w-3 h-3" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" />
+                  )}
+                </button>
               </div>
+
+              {showOptionalBusiness && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <div>
+                    <label className={labelClass}>Role / Title (Optional)</label>
+                    <input
+                      type="text"
+                      value={data.senderRole}
+                      onChange={(e) => updateField('senderRole', e.target.value)}
+                      placeholder="Manager, Owner..."
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tax ID / NTN (Optional)</label>
+                    <input
+                      type="text"
+                      value={data.senderTaxId}
+                      onChange={(e) => updateField('senderTaxId', e.target.value)}
+                      placeholder="Tax or registration #"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Bill To */}
+            {/* Customer (Bill To) */}
             <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                  Bill To (Client)
-                </h3>
-                <span className="text-[11px] text-slate-400 dark:text-zinc-500">
-                  Used for WhatsApp &amp; Email share
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                    Customer (Invoice &amp; 80mm Receipt)
+                  </h3>
+                  <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+                    Printed on both documents
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-compact-control="true"
+                  onClick={() => void handleSaveCurrentClient()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-[11px] font-bold cursor-pointer"
+                >
+                  <BookmarkPlus className="w-3 h-3" />
+                  <span>Save Client</span>
+                </button>
               </div>
 
+              {savedClients.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 pb-2 border-b border-slate-100 dark:border-zinc-800">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mr-1">
+                    <Users className="w-3 h-3" />
+                    Saved:
+                  </span>
+                  {savedClients.slice(0, 8).map((c) => (
+                    <div
+                      key={c.id}
+                      className="inline-flex items-center rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-[11px] font-semibold text-slate-700 dark:text-zinc-200"
+                    >
+                      <button
+                        type="button"
+                        data-compact-control="true"
+                        onClick={() => handleApplyClient(c)}
+                        className="px-2 py-0.5 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                      >
+                        {c.name}
+                      </button>
+                      <button
+                        type="button"
+                        data-compact-control="true"
+                        onClick={() => void handleDeleteClientRecord(c.id)}
+                        aria-label={`Remove saved client ${c.name}`}
+                        className="pr-1.5 pl-0.5 py-0.5 text-slate-400 hover:text-red-500 cursor-pointer"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="sm:col-span-2">
-                  <label className={labelClass}>Client Full Name</label>
+                <div>
+                  <label className={labelClass}>Customer Name</label>
                   <input
                     type="text"
                     value={data.clientName}
                     onChange={(e) => updateField('clientName', e.target.value)}
-                    placeholder="e.g. Sarah Ahmed"
+                    placeholder="Customer full name"
                     className={inputClass}
                   />
                 </div>
-                <div className="sm:col-span-2">
-                  <label className={labelClass}>Client Company (Optional)</label>
+                <div>
+                  <label className={labelClass}>Company (Optional)</label>
                   <input
                     type="text"
                     value={data.clientCompany}
                     onChange={(e) => updateField('clientCompany', e.target.value)}
-                    placeholder="e.g. Acme Corp"
+                    placeholder="Customer company"
                     className={inputClass}
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Client Email</label>
-                  <input
-                    type="email"
-                    value={data.clientEmail}
-                    onChange={(e) => updateField('clientEmail', e.target.value)}
-                    placeholder="client@example.com"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>WhatsApp / Phone #</label>
+                  <label className={labelClass}>WhatsApp / Phone</label>
                   <input
                     type="tel"
                     value={data.clientPhone}
                     onChange={(e) => updateField('clientPhone', e.target.value)}
-                    placeholder="e.g. +92 300 9876543"
+                    placeholder="Customer phone number"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Customer Email</label>
+                  <input
+                    type="email"
+                    value={data.clientEmail}
+                    onChange={(e) => updateField('clientEmail', e.target.value)}
+                    placeholder="Customer email"
                     className={inputClass}
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className={labelClass}>Client Address (Optional)</label>
+                  <label className={labelClass}>Address (Optional)</label>
                   <input
                     type="text"
                     value={data.clientAddress}
                     onChange={(e) => updateField('clientAddress', e.target.value)}
-                    placeholder="Street, City, Country"
+                    placeholder="Customer street / city"
                     className={inputClass}
                   />
                 </div>
@@ -1093,22 +1412,142 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
             </div>
           </div>
 
+          {/* Step 1 Next Action */}
+          <div className="flex items-center justify-end pt-1">
+            <button
+              type="button"
+              onClick={() => goToStep(2)}
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer shadow-sm transition-colors"
+            >
+              <span>Next: Items &amp; Payment</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* STEP 2: ITEMS & PAYMENT                                           */}
+      {/* ================================================================= */}
+      {step === 2 && (
+        <div className="space-y-4">
+          {/* Dates & Payment Status Strip */}
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label className={labelClass}>Issue Date</label>
+                <input
+                  type="date"
+                  value={data.issueDate}
+                  onChange={(e) => updateField('issueDate', e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Due Date</label>
+                <input
+                  type="date"
+                  value={data.dueDate}
+                  onChange={(e) => updateField('dueDate', e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Payment Status</label>
+                <select
+                  value={data.paymentStatus}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value as InvoicePaymentStatus;
+                    setData((prev) => ({
+                      ...prev,
+                      paymentStatus: nextStatus,
+                      amountPaid:
+                        nextStatus === 'paid'
+                          ? calculateInvoiceTotals(prev).grandTotal
+                          : nextStatus === 'pending'
+                          ? 0
+                          : prev.amountPaid,
+                    }));
+                  }}
+                  className={inputClass}
+                >
+                  <option value="paid">Paid in Full</option>
+                  <option value="partial">Partially Paid</option>
+                  <option value="pending">Pending / Unpaid</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelClass}>Payment Method</label>
+                <select
+                  value={data.paymentMethod}
+                  onChange={(e) => updateField('paymentMethod', e.target.value)}
+                  className={inputClass}
+                >
+                  {PAYMENT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
           {/* Line Items */}
           <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                Items / Services
-              </h3>
+              <div>
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Items / Services
+                </h3>
+                <p className="text-[11px] text-slate-400 dark:text-zinc-500">
+                  Shown on both your A4 Invoice and 80mm Receipt
+                </p>
+              </div>
               <button
                 type="button"
                 data-compact-control="true"
                 onClick={handleAddItem}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-[11px] font-bold cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Item</span>
               </button>
             </div>
+
+            {catalogItems.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 pb-2 border-b border-slate-100 dark:border-zinc-800">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mr-1">
+                  <Package className="w-3 h-3" />
+                  Catalog:
+                </span>
+                {catalogItems.slice(0, 10).map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="inline-flex items-center rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-[11px] font-semibold text-slate-700 dark:text-zinc-200"
+                  >
+                    <button
+                      type="button"
+                      data-compact-control="true"
+                      onClick={() => handleInsertCatalogItem(cat)}
+                      className="px-2 py-0.5 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                      title={`Insert ${cat.description} (${formatMoney(cat.unitPrice, data.currency)})`}
+                    >
+                      + {cat.description} · {formatMoney(cat.unitPrice, data.currency)}
+                    </button>
+                    <button
+                      type="button"
+                      data-compact-control="true"
+                      onClick={() => void handleDeleteCatalogItemRecord(cat.id)}
+                      aria-label={`Remove catalog item ${cat.description}`}
+                      className="pr-1.5 pl-0.5 py-0.5 text-slate-400 hover:text-red-500 cursor-pointer"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="space-y-2">
               {data.items.map((item, idx) => {
@@ -1118,62 +1557,79 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="grid grid-cols-12 gap-2 items-center p-2 rounded-lg bg-slate-50/70 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800"
+                    className="grid grid-cols-12 gap-2 items-center p-2.5 rounded-lg bg-slate-50/70 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800"
                   >
                     <div className="col-span-12 sm:col-span-6">
+                      <label className="block text-[10px] font-semibold text-slate-400 mb-0.5 sm:hidden">
+                        Description
+                      </label>
                       <input
                         type="text"
                         value={item.description}
                         onChange={(e) =>
                           handleUpdateItem(item.id, { description: e.target.value })
                         }
-                        placeholder={`Item ${idx + 1} description`}
+                        placeholder={`Item ${idx + 1} name or service`}
                         className={inputClass}
                       />
                     </div>
                     <div className="col-span-4 sm:col-span-2">
+                      <label className="block text-[10px] font-semibold text-slate-400 mb-0.5 sm:hidden">
+                        Qty
+                      </label>
                       <input
                         type="number"
                         min={0}
                         step="any"
+                        aria-label="Quantity"
                         value={item.quantity}
                         onChange={(e) =>
                           handleUpdateItem(item.id, {
-                            quantity: parseFloat(e.target.value) || 0,
+                            quantity: Math.max(0, Number(e.target.value) || 0),
                           })
                         }
-                        aria-label="Quantity"
-                        placeholder="Qty"
-                        className={`${inputClass} font-mono text-right`}
+                        className={`${inputClass} text-center font-mono`}
                       />
                     </div>
-                    <div className="col-span-5 sm:col-span-2">
+                    <div className="col-span-4 sm:col-span-2">
+                      <label className="block text-[10px] font-semibold text-slate-400 mb-0.5 sm:hidden">
+                        Price
+                      </label>
                       <input
                         type="number"
                         min={0}
                         step="any"
+                        aria-label="Unit price"
                         value={item.unitPrice}
                         onChange={(e) =>
                           handleUpdateItem(item.id, {
-                            unitPrice: parseFloat(e.target.value) || 0,
+                            unitPrice: Math.max(0, Number(e.target.value) || 0),
                           })
                         }
-                        aria-label="Unit price"
-                        placeholder="Price"
-                        className={`${inputClass} font-mono text-right`}
+                        className={`${inputClass} text-right font-mono`}
                       />
                     </div>
-                    <div className="col-span-3 sm:col-span-2 flex items-center justify-end gap-1.5">
-                      <span className="text-xs font-mono font-bold text-slate-900 dark:text-white truncate">
+                    <div className="col-span-4 sm:col-span-2 flex items-center justify-end gap-1">
+                      <span className="text-xs font-bold font-mono text-slate-800 dark:text-zinc-100 tabular-nums truncate">
                         {formatMoney(rowTotal, data.currency)}
                       </span>
                       <button
                         type="button"
                         data-compact-control="true"
-                        onClick={() => handleRemoveItem(item.id)}
+                        onClick={() => void handleSaveItemToCatalog(item)}
+                        title="Save item to reusable catalog"
+                        aria-label="Save item to catalog"
+                        className="p-1 rounded-md text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer shrink-0"
+                      >
+                        <BookmarkPlus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        data-compact-control="true"
                         disabled={data.items.length <= 1}
+                        onClick={() => handleRemoveItem(item.id)}
                         aria-label="Remove item"
-                        className="p-1 text-slate-400 hover:text-red-500 disabled:opacity-30 cursor-pointer shrink-0"
+                        className="p-1 rounded-md text-slate-400 hover:text-red-500 disabled:opacity-30 cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1182,179 +1638,250 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                 );
               })}
             </div>
+          </div>
 
-            {/* Tax, Discount & Summary */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-slate-100 dark:border-zinc-800">
-              <div className="lg:col-span-7 space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className={labelClass}>Payment Details / Bank / IBAN</label>
-                    <textarea
-                      rows={2}
-                      value={data.paymentInstructions}
-                      onChange={(e) => updateField('paymentInstructions', e.target.value)}
-                      placeholder="Bank name, account title, IBAN, EasyPaisa..."
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Notes / Terms</label>
-                    <textarea
-                      rows={2}
-                      value={data.notes}
-                      onChange={(e) => updateField('notes', e.target.value)}
-                      placeholder="Thank you note or exchange terms..."
-                      className={inputClass}
-                    />
-                  </div>
+          {/* Discount, Tax & Summary */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className={labelClass}>Discount Type</label>
+                  <select
+                    value={data.discountType}
+                    onChange={(e) =>
+                      updateField('discountType', e.target.value as InvoiceDiscountType)
+                    }
+                    className={inputClass}
+                  >
+                    <option value="flat">Flat Amount</option>
+                    <option value="percent">Percent (%)</option>
+                  </select>
                 </div>
                 <div>
-                  <label className={labelClass}>Payment / Verification QR Link (Optional)</label>
+                  <label className={labelClass}>Discount</label>
                   <input
-                    type="url"
-                    value={data.paymentQrLink}
-                    onChange={(e) => updateField('paymentQrLink', e.target.value)}
-                    placeholder="https://pay.example.com/..."
-                    className={inputClass}
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={data.discountValue}
+                    onChange={(e) =>
+                      updateField('discountValue', Math.max(0, Number(e.target.value) || 0))
+                    }
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className={labelClass}>Tax (%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="any"
+                    value={data.taxPercent}
+                    onChange={(e) =>
+                      updateField(
+                        'taxPercent',
+                        Math.max(0, Math.min(100, Number(e.target.value) || 0))
+                      )
+                    }
+                    className={`${inputClass} font-mono`}
                   />
                 </div>
               </div>
 
-              <div className="lg:col-span-5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-3.5 space-y-2.5 text-xs">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className={labelClass}>Tax (%)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step="any"
-                      value={data.taxPercent}
-                      onChange={(e) =>
-                        updateField('taxPercent', parseFloat(e.target.value) || 0)
-                      }
-                      className={`${inputClass} font-mono`}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Discount</label>
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={data.discountValue}
-                        onChange={(e) =>
-                          updateField('discountValue', parseFloat(e.target.value) || 0)
-                        }
-                        className={`${inputClass} font-mono`}
-                      />
-                      <select
-                        value={data.discountType}
-                        onChange={(e) =>
-                          updateField('discountType', e.target.value as InvoiceDiscountType)
-                        }
-                        aria-label="Discount type"
-                        className="px-2 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono text-slate-800 dark:text-zinc-200"
-                      >
-                        <option value="flat">Flat</option>
-                        <option value="percent">%</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {data.paymentStatus === 'partial' && (
+              {data.paymentStatus === 'partial' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className={labelClass}>Amount Paid Now</label>
                     <input
                       type="number"
                       min={0}
-                      max={totals.grandTotal}
                       step="any"
                       value={data.amountPaid}
                       onChange={(e) =>
-                        updateField('amountPaid', parseFloat(e.target.value) || 0)
+                        updateField('amountPaid', Math.max(0, Number(e.target.value) || 0))
                       }
                       className={`${inputClass} font-mono`}
                     />
                   </div>
-                )}
-
-                <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 space-y-1">
-                  <div className="flex justify-between text-slate-500 dark:text-zinc-400">
-                    <span>Subtotal</span>
-                    <span className="font-mono">{formatMoney(totals.subtotal, data.currency)}</span>
+                  <div>
+                    <label className={labelClass}>Transaction Ref (Optional)</label>
+                    <input
+                      type="text"
+                      value={data.transactionRef}
+                      onChange={(e) => updateField('transactionRef', e.target.value)}
+                      placeholder="Reference #"
+                      className={`${inputClass} font-mono`}
+                    />
                   </div>
-                  {totals.discountAmount > 0 && (
-                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                      <span>Discount</span>
-                      <span className="font-mono">
-                        - {formatMoney(totals.discountAmount, data.currency)}
-                      </span>
-                    </div>
-                  )}
-                  {totals.taxAmount > 0 && (
-                    <div className="flex justify-between text-slate-500 dark:text-zinc-400">
-                      <span>Tax ({data.taxPercent}%)</span>
-                      <span className="font-mono">{formatMoney(totals.taxAmount, data.currency)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-sm font-extrabold text-slate-950 dark:text-white pt-1.5 border-t border-slate-200 dark:border-zinc-800">
-                    <span>Total</span>
-                    <span className="font-mono">{formatMoney(totals.grandTotal, data.currency)}</span>
-                  </div>
-                  <div className="flex justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                    <span>Paid</span>
-                    <span className="font-mono">{formatMoney(totals.amountPaid, data.currency)}</span>
-                  </div>
-                  {totals.balanceDue > 0 && (
-                    <div className="flex justify-between text-[11px] font-semibold text-red-600 dark:text-red-400">
-                      <span>Balance Due</span>
-                      <span className="font-mono">{formatMoney(totals.balanceDue, data.currency)}</span>
-                    </div>
-                  )}
                 </div>
+              )}
+
+              {/* Optional Bank Details, Notes & QR (Collapsed by default so screen stays clean) */}
+              <div className="pt-2 border-t border-slate-100 dark:border-zinc-800">
+                <button
+                  type="button"
+                  data-compact-control="true"
+                  onClick={() => setShowOptionalNotes((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  <span>Optional: Notes, Bank Info &amp; QR Link</span>
+                  {showOptionalNotes ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
+                {showOptionalNotes && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
+                    {data.paymentStatus !== 'partial' && (
+                      <div className="sm:col-span-2">
+                        <label className={labelClass}>Transaction Ref (Optional)</label>
+                        <input
+                          type="text"
+                          value={data.transactionRef}
+                          onChange={(e) => updateField('transactionRef', e.target.value)}
+                          placeholder="Transaction or reference ID"
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <label className={labelClass}>Payment Instructions</label>
+                      <textarea
+                        rows={2}
+                        value={data.paymentInstructions}
+                        onChange={(e) => updateField('paymentInstructions', e.target.value)}
+                        placeholder="Bank / wallet account info"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Notes / Terms</label>
+                      <textarea
+                        rows={2}
+                        value={data.notes}
+                        onChange={(e) => updateField('notes', e.target.value)}
+                        placeholder="Thank you note or return terms"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className={labelClass}>Payment / Verification QR URL</label>
+                      <input
+                        type="url"
+                        value={data.paymentQrLink}
+                        onChange={(e) => updateField('paymentQrLink', e.target.value)}
+                        placeholder="https://..."
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
 
-          {/* Primary Generate Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Generates both <strong className="text-slate-800 dark:text-zinc-200">Invoice ({data.invoiceNumber})</strong> &amp; <strong className="text-slate-800 dark:text-zinc-200">Receipt ({data.receiptNumber})</strong> together.
-            </p>
-            <button
-              type="button"
-              onClick={() => void handleGenerate()}
-              disabled={isGenerating}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors disabled:opacity-60"
-            >
-              {isGenerating ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Receipt className="w-4 h-4" />
-              )}
-              <span>{isGenerating ? 'Generating...' : 'Generate Invoice & Receipt'}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            {/* Live Totals & Generate CTA */}
+            <div className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 flex flex-col justify-between gap-4">
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between text-slate-600 dark:text-zinc-400">
+                  <span>Subtotal</span>
+                  <span className="font-mono font-semibold tabular-nums">
+                    {formatMoney(totals.subtotal, data.currency)}
+                  </span>
+                </div>
+                {totals.discountAmount > 0 && (
+                  <div className="flex justify-between text-blue-600 dark:text-blue-400">
+                    <span>Discount</span>
+                    <span className="font-mono font-semibold tabular-nums">
+                      -{formatMoney(totals.discountAmount, data.currency)}
+                    </span>
+                  </div>
+                )}
+                {totals.taxAmount > 0 && (
+                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
+                    <span>Tax ({data.taxPercent}%)</span>
+                    <span className="font-mono font-semibold tabular-nums">
+                      {formatMoney(totals.taxAmount, data.currency)}
+                    </span>
+                  </div>
+                )}
+                <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 flex justify-between text-sm font-extrabold text-slate-900 dark:text-white">
+                  <span>Grand Total</span>
+                  <span className="font-mono tabular-nums">
+                    {formatMoney(totals.grandTotal, data.currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+                  <span>Paid</span>
+                  <span className="font-mono tabular-nums">
+                    {formatMoney(totals.amountPaid, data.currency)}
+                  </span>
+                </div>
+                {totals.balanceDue > 0 && (
+                  <div className="flex justify-between text-rose-600 dark:text-rose-400 font-semibold">
+                    <span>Balance Due</span>
+                    <span className="font-mono tabular-nums">
+                      {formatMoney(totals.balanceDue, data.currency)}
+                    </span>
+                  </div>
+                )}
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 pt-1">
+                  Generates A4 Invoice + 80mm B&amp;W Receipt for{' '}
+                  <span className="font-semibold text-slate-700 dark:text-zinc-200">
+                    {customerLabel}
+                  </span>
+                  .
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => goToStep(1)}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-blue-500 text-xs font-bold cursor-pointer transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleGenerate()}
+                  disabled={isGenerating}
+                  className="flex-1 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-extrabold cursor-pointer flex items-center justify-center gap-2 shadow-sm transition-colors"
+                >
+                  {isGenerating ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Receipt className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isGenerating ? 'Generating...' : 'Generate Invoice & 80mm Receipt'}
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* ================================================================= */}
-      {/* STEP 2: OUTPUT — INVOICE & RECEIPT TOGETHER + DIRECT SHARE        */}
+      {/* STEP 3: OUTPUT — INVOICE & 80MM B&W RECEIPT TOGETHER              */}
       {/* ================================================================= */}
-      {step === 'output' && (
+      {step === 3 && (
         <div className="space-y-5">
           {/* One-Click Download Both Bar */}
-          <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/25 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/25 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Both Documents Ready — {formatMoney(totals.grandTotal, data.currency)}
-              </p>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Invoice &amp; 80mm Receipt Ready ({customerLabel})
+                </h3>
+              </div>
               <p className="text-xs text-slate-600 dark:text-zinc-400">
-                Invoice {data.invoiceNumber} &amp; Receipt {data.receiptNumber} · Download both in one click or share directly as an image.
+                Download both files in one click or share the image with short summary text.
               </p>
             </div>
 
@@ -1362,8 +1889,8 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
               <button
                 type="button"
                 data-compact-control="true"
-                onClick={() => setStep('edit')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 text-xs font-semibold hover:border-slate-400 cursor-pointer"
+                onClick={() => goToStep(2)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold text-slate-700 dark:text-zinc-200 hover:border-blue-500 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Edit</span>
@@ -1373,7 +1900,7 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
                 type="button"
                 onClick={() => void handleDownloadBothPdf()}
                 disabled={isDownloading !== null}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold cursor-pointer shadow-sm"
               >
                 {isDownloading === 'both-pdf' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1385,45 +1912,90 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
 
               <button
                 type="button"
-                data-compact-control="true"
                 onClick={() => void handleDownloadCombinedPdf()}
                 disabled={isDownloading !== null}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-300 dark:border-blue-800 bg-white dark:bg-zinc-900 text-blue-700 dark:text-blue-300 hover:bg-blue-50 text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 text-xs font-bold cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Combined 2-Page PDF</span>
+                {isDownloading === 'combined-pdf' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileDown className="w-3.5 h-3.5" />
+                )}
+                <span>Combined PDF</span>
               </button>
 
               <button
                 type="button"
-                data-compact-control="true"
                 onClick={() => void handleDownloadBothPng()}
                 disabled={isDownloading !== null}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 hover:border-blue-500 text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-zinc-900 text-blue-700 dark:text-blue-300 hover:bg-blue-50 text-xs font-bold cursor-pointer"
               >
-                <FileImage className="w-3.5 h-3.5" />
-                <span>Download Both (PNG)</span>
+                {isDownloading === 'both-png' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileImage className="w-3.5 h-3.5" />
+                )}
+                <span>Both PNGs</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleDirectPrint('receipt-80mm')}
+                disabled={!receiptPreviewUrl}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 hover:border-blue-500 text-xs font-bold cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print 80mm Receipt</span>
               </button>
             </div>
           </div>
 
-          {/* Direct Share Panel: WhatsApp & Email (Image + Short Text) */}
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-4 space-y-3">
+          {onSendPdfToTool && (
+            <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-zinc-300">
+                Continue with Invoice PDF in:
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'pdf-sign', label: 'Sign PDF' },
+                    { id: 'pdf-compress', label: 'Compress PDF' },
+                    { id: 'pdf-split', label: 'Split / Extract' },
+                    { id: 'pdf-organize', label: 'Rotate & Reorder' },
+                  ] as const
+                ).map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    data-compact-control="true"
+                    disabled={isDownloading !== null}
+                    onClick={() => void handleSendInvoiceToPdfTool(target.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-[11px] font-bold cursor-pointer"
+                  >
+                    <span>{target.label}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Direct Share Bar: WhatsApp & Email (PNG Image + Short Described Text) */}
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-blue-600" />
+                <Share2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-zinc-200">
                   Direct Share (Image + Short Text)
                 </h3>
               </div>
 
-              {/* Image attachment selector */}
               <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                 {(
                   [
+                    { id: 'both', label: 'Both (PNG)' },
                     { id: 'invoice', label: 'Invoice PNG' },
-                    { id: 'receipt', label: 'Receipt PNG' },
-                    { id: 'both', label: 'Both Side-by-Side' },
+                    { id: 'receipt', label: '80mm Receipt PNG' },
                   ] as const
                 ).map((opt) => (
                   <button
@@ -1443,171 +2015,195 @@ export const PdfInvoiceTool: React.FC<PdfInvoiceToolProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-              <div className="lg:col-span-7 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
-                    Short description message (editable)
-                  </label>
-                  <button
-                    type="button"
-                    data-compact-control="true"
-                    onClick={() => void handleCopyShareText()}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                  >
-                    {copiedMsg ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedMsg ? 'Copied' : 'Copy Text'}</span>
-                  </button>
-                </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+              <div className="lg:col-span-7 relative">
                 <textarea
-                  rows={5}
+                  rows={4}
                   value={shareMessage}
                   onChange={(e) => setShareMessage(e.target.value)}
-                  className={`${inputClass} leading-relaxed`}
+                  className={`${inputClass} pr-20 font-sans leading-relaxed`}
                 />
-              </div>
-
-              <div className="lg:col-span-5 flex flex-col gap-2 pt-0 lg:pt-5">
                 <button
                   type="button"
                   data-compact-control="true"
+                  onClick={() => void handleCopyShareText()}
+                  className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-[10px] font-bold text-slate-700 dark:text-zinc-200 hover:border-blue-500 cursor-pointer"
+                >
+                  {copiedMsg ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-600" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="lg:col-span-5 flex flex-col justify-center gap-2">
+                <button
+                  type="button"
                   onClick={() => void handleShareWhatsApp()}
                   disabled={isDownloading !== null}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors disabled:opacity-60"
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer flex items-center justify-center gap-2 transition-colors"
                 >
-                  {isDownloading === 'share-wa' ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <MessageCircle className="w-4 h-4" />
-                  )}
+                  <MessageCircle className="w-4 h-4" />
                   <span>Share on WhatsApp (Image + Text)</span>
                 </button>
 
-                <button
-                  type="button"
-                  data-compact-control="true"
-                  onClick={() => void handleShareEmail()}
-                  disabled={isDownloading !== null}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-bold cursor-pointer transition-opacity disabled:opacity-60"
-                >
-                  {isDownloading === 'share-email' ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Mail className="w-4 h-4" />
-                  )}
-                  <span>Share via Email (Image + Text)</span>
-                </button>
-
-                {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    data-compact-control="true"
+                    onClick={() => void handleShareEmail()}
+                    disabled={isDownloading !== null}
+                    className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Email (Image)</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void handleNativeShare()}
                     disabled={isDownloading !== null}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-slate-700 dark:text-zinc-200 hover:border-blue-500 text-xs font-semibold cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 hover:border-blue-500 text-slate-800 dark:text-zinc-100 text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <Share2 className="w-3.5 h-3.5" />
-                    <span>More Share Options</span>
+                    <span>System Share</span>
                   </button>
-                )}
-
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug">
-                  On mobile, the PNG image attaches directly. On desktop, the PNG is copied to clipboard &amp; downloaded so you can paste or attach right in WhatsApp or Email.
-                </p>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Side-by-Side Invoice & Receipt Previews */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Invoice Card */}
-            <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden flex flex-col">
-              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    Invoice · {data.invoiceNumber}
-                  </p>
+          {/* Previews: A4 Invoice + 80mm Black & White Thermal Receipt */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Invoice Preview (A4) */}
+            <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-zinc-100">
+                    Invoice (A4) — {data.invoiceNumber}
+                  </h4>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     data-compact-control="true"
-                    onClick={() => void handleDownloadSingle('invoice', 'pdf')}
-                    disabled={isDownloading !== null}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer"
+                    onClick={() => handleDirectPrint('invoice-a4')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-zinc-700 text-[11px] font-bold text-slate-700 dark:text-zinc-200 hover:border-blue-500 cursor-pointer"
                   >
-                    <FileDown className="w-3 h-3" />
-                    <span>PDF</span>
+                    <Printer className="w-3 h-3" />
+                    <span>Print A4</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-compact-control="true"
+                    onClick={() => void handleDownloadSingle('invoice', 'pdf')}
+                    className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    PDF
                   </button>
                   <button
                     type="button"
                     data-compact-control="true"
                     onClick={() => void handleDownloadSingle('invoice', 'png')}
-                    disabled={isDownloading !== null}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-blue-500 text-[11px] font-bold cursor-pointer"
+                    className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-zinc-700 text-[11px] font-bold text-slate-700 dark:text-zinc-200 hover:border-blue-500 cursor-pointer"
                   >
-                    <FileImage className="w-3 h-3" />
-                    <span>PNG</span>
+                    PNG
                   </button>
                 </div>
               </div>
-              <div className="p-3 bg-slate-100/80 dark:bg-zinc-950/80 flex-1 flex items-center justify-center">
-                {invoicePreviewUrl ? (
+
+              {invoicePreviewUrl && (
+                <div className="rounded-lg border border-slate-200 dark:border-zinc-800 overflow-hidden bg-slate-100 dark:bg-zinc-950 p-2">
                   <img
                     src={invoicePreviewUrl}
                     alt={`Invoice ${data.invoiceNumber}`}
-                    className="w-full h-auto rounded-lg border border-slate-200 dark:border-zinc-800 shadow-sm bg-white"
+                    className="w-full h-auto rounded shadow-sm bg-white"
                   />
-                ) : (
-                  <div className="py-20 text-xs text-slate-400">Rendering invoice…</div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
-            {/* Receipt Card */}
-            <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden flex flex-col">
-              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    Payment Receipt · {data.receiptNumber}
+            {/* 80mm Black & White Thermal Receipt Preview */}
+            <div className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Receipt className="w-4 h-4 text-slate-900 dark:text-white shrink-0" />
+                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-zinc-100 truncate">
+                      80mm Receipt (B&amp;W)
+                    </h4>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                    For {customerLabel} • {data.receiptNumber}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-compact-control="true"
+                    onClick={() => handleDirectPrint('receipt-80mm')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-zinc-700 text-[11px] font-bold text-slate-700 dark:text-zinc-200 hover:border-blue-500 cursor-pointer"
+                  >
+                    <Printer className="w-3 h-3" />
+                    <span>Print 80mm</span>
+                  </button>
                   <button
                     type="button"
                     data-compact-control="true"
                     onClick={() => void handleDownloadSingle('receipt', 'pdf')}
-                    disabled={isDownloading !== null}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer"
                   >
-                    <FileDown className="w-3 h-3" />
-                    <span>PDF</span>
+                    80mm PDF
                   </button>
                   <button
                     type="button"
                     data-compact-control="true"
                     onClick={() => void handleDownloadSingle('receipt', 'png')}
-                    disabled={isDownloading !== null}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-blue-500 text-[11px] font-bold cursor-pointer"
+                    className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-zinc-700 text-[11px] font-bold text-slate-700 dark:text-zinc-200 hover:border-blue-500 cursor-pointer"
                   >
-                    <FileImage className="w-3 h-3" />
-                    <span>PNG</span>
+                    PNG
                   </button>
                 </div>
               </div>
-              <div className="p-3 bg-slate-100/80 dark:bg-zinc-950/80 flex-1 flex items-center justify-center">
-                {receiptPreviewUrl ? (
+
+              {receiptPreviewUrl && (
+                <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-200/80 dark:bg-zinc-950 p-4 flex justify-center">
                   <img
                     src={receiptPreviewUrl}
-                    alt={`Receipt ${data.receiptNumber}`}
-                    className="w-full h-auto rounded-lg border border-slate-200 dark:border-zinc-800 shadow-sm bg-white"
+                    alt={`80mm Black and White Receipt ${data.receiptNumber}`}
+                    className="w-full max-w-[302px] h-auto shadow-md bg-white border border-black/15"
                   />
-                ) : (
-                  <div className="py-20 text-xs text-slate-400">Rendering receipt…</div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
+
+          {typeof document !== 'undefined' &&
+            createPortal(
+              <div id="paperlink-print-stage" className="hidden" aria-hidden="true">
+                {printMode === 'receipt-80mm' && receiptPreviewUrl && (
+                  <img
+                    id="printable-80mm-receipt"
+                    src={receiptPreviewUrl}
+                    alt=""
+                  />
+                )}
+                {printMode === 'invoice-a4' && invoicePreviewUrl && (
+                  <img
+                    id="printable-a4-invoice"
+                    src={invoicePreviewUrl}
+                    alt=""
+                  />
+                )}
+              </div>,
+              document.body
+            )}
         </div>
       )}
     </div>

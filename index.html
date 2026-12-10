@@ -67,6 +67,22 @@
     <meta property="og:image" content="https://paperlink-pdf.vercel.app/pwa-512x512.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="robots" content="index, follow" />
+    <script id="paperlink-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "PaperLink — Smart Document Cover Studio & Local PDF, Image & Video Tools",
+        "url": "https://paperlink-pdf.vercel.app/",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Any",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
     <meta name="theme-color" content="#f4f7fb" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -100,17 +116,26 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('paperlink_theme_mode_v2') || 'studio';
+          var v3 = localStorage.getItem('paperlink_theme_mode_v3');
+          var v2 = localStorage.getItem('paperlink_theme_mode_v2');
+          var rawMode = v3 || (v2 === 'light' || v2 === 'dark' ? v2 : 'system');
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var mode =
+            rawMode === 'system' ? (prefersDark ? 'dark' : 'studio') : rawMode;
           var root = document.documentElement;
           if (mode === 'light') {
             root.classList.remove('dark', 'theme-studio', 'theme-green', 'theme-dark');
             root.classList.add('theme-light');
+            root.style.colorScheme = 'light';
           } else if (mode === 'dark') {
             root.classList.add('dark', 'theme-dark');
             root.classList.remove('theme-studio', 'theme-green', 'theme-light');
+            root.style.colorScheme = 'dark';
           } else {
             root.classList.remove('dark', 'theme-dark', 'theme-light', 'theme-green');
             root.classList.add('theme-studio');
+            root.style.colorScheme = 'light';
           }
           var sz = localStorage.getItem('paperlink_text_size') || localStorage.getItem('qrdrive_text_size') || 'medium';
           root.style.fontSize =

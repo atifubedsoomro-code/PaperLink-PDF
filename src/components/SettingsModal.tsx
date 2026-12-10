@@ -36,7 +36,7 @@ import { MiniAiRobot } from './MiniAiRobot';
 import { GOOGLE_APPS_SCRIPT_TEMPLATE } from '../services/feedbackSheets';
 import { FEEDBACK_ADMIN_EMAIL, saveSharedFeedbackSheetUrl } from '../firebase';
 
-export type ThemeMode = 'studio' | 'green' | 'light' | 'dark';
+export type ThemeMode = 'system' | 'studio' | 'green' | 'light' | 'dark';
 export type TextSizePreset = 'small' | 'medium' | 'large';
 export type NeonGlowMode = 'full' | 'subtle';
 export type AnimationPace = 'smooth' | 'fast' | 'off';
@@ -212,8 +212,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [isOpen, initialTab]);
 
-  const normalizedTheme: 'studio' | 'light' | 'dark' =
-    themeMode === 'light' ? 'light' : themeMode === 'dark' ? 'dark' : 'studio';
+  const normalizedTheme: 'system' | 'studio' | 'light' | 'dark' =
+    themeMode === 'light'
+      ? 'light'
+      : themeMode === 'dark'
+        ? 'dark'
+        : themeMode === 'studio' || themeMode === 'green'
+          ? 'studio'
+          : 'system';
 
   const handleClearDraftsClick = () => {
     onClearDrafts?.();
@@ -441,13 +447,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* Interactive Theme Swatch Cards */}
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(
                     [
                       {
+                        id: 'system' as const,
+                        label: 'Auto',
+                        sub: 'Match PC',
+                        bg: '#f4f7fb',
+                        surface: '#ffffff',
+                        accent: '#2563eb',
+                        ink: '#0f172a',
+                        splitDarkBg: '#09090b',
+                      },
+                      {
                         id: 'studio' as const,
                         label: 'Studio',
-                        sub: 'Cobalt',
+                        sub: 'Cobalt Light',
                         bg: '#f4f7fb',
                         surface: '#ffffff',
                         accent: '#2563eb',
@@ -465,10 +481,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {
                         id: 'dark' as const,
                         label: 'Dark',
-                        sub: 'Obsidian',
+                        sub: 'Cobalt Dark',
                         bg: '#09090b',
                         surface: '#18181b',
-                        accent: '#facc15',
+                        accent: '#2563eb',
                         ink: '#f4f4f5',
                       },
                     ]
@@ -488,7 +504,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         <div
                           className="h-10 rounded-lg p-1.5 flex flex-col justify-between border border-black/10 dark:border-white/10 overflow-hidden"
-                          style={{ backgroundColor: swatch.bg }}
+                          style={
+                            'splitDarkBg' in swatch && swatch.splitDarkBg
+                              ? {
+                                  background: `linear-gradient(120deg, ${swatch.bg} 50%, ${swatch.splitDarkBg} 50%)`,
+                                }
+                              : { backgroundColor: swatch.bg }
+                          }
                         >
                           <div className="flex items-center justify-between">
                             <span className="w-5 h-1.5 rounded-full" style={{ backgroundColor: swatch.accent }} />

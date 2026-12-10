@@ -119,6 +119,9 @@ interface ImageToolsPanelProps {
     downloadFile?: ReadyDownloadPayload;
   }) => void;
   onPreviewDocument?: (target: PreviewTarget) => void;
+  onSendImageToPdfTool?: (file: File) => void;
+  pendingImageHandoff?: { file: File; targetTool?: ImageToolTab; id: string } | null;
+  onClearPendingImageHandoff?: () => void;
 }
 
 interface BulkBgItem {
@@ -203,6 +206,9 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
   onUseAsCoverLogo,
   onTaskComplete,
   onPreviewDocument,
+  onSendImageToPdfTool,
+  pendingImageHandoff,
+  onClearPendingImageHandoff,
 }) => {
   const [isWorking, setIsWorking] = useState(false);
   const [isPreviewingField, setIsPreviewingField] = useState(false);
@@ -1191,6 +1197,84 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
     sendFileToImageTool(nextFile, target);
   };
 
+  const sendResultToPdfBuilder = (res: ProcessedImageResult) => {
+    if (!onSendImageToPdfTool) return;
+    const mime =
+      res.format === 'jpg'
+        ? 'image/jpeg'
+        : res.format === 'webp'
+        ? 'image/webp'
+        : 'image/png';
+    onSendImageToPdfTool(new File([res.blob], res.fileName, { type: mime }));
+  };
+
+  const renderImageHandoffBar = (res: ProcessedImageResult, exclude: ImageToolTab) => {
+    const targets: {
+      id: 'resize' | 'compress' | 'crop' | 'filters' | 'bg-remove';
+      label: string;
+    }[] = [
+      { id: 'resize', label: 'Resize' },
+      { id: 'compress', label: 'Compress' },
+      { id: 'crop', label: 'Crop' },
+      { id: 'filters', label: 'Filters' },
+      { id: 'bg-remove', label: 'BG Remove' },
+    ];
+    return (
+      <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mr-0.5">
+          Continue in:
+        </span>
+        {targets
+          .filter((t) => t.id !== exclude)
+          .slice(0, 3)
+          .map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              data-compact-control="true"
+              onClick={() => sendResultToTool(res, t.id)}
+              className="px-2 py-1 rounded-md border border-blue-200 dark:border-blue-800/80 bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              {t.label}
+            </button>
+          ))}
+        {onSendImageToPdfTool && (
+          <button
+            type="button"
+            data-compact-control="true"
+            onClick={() => sendResultToPdfBuilder(res)}
+            className="px-2 py-1 rounded-md border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[11px] font-bold cursor-pointer transition-colors"
+          >
+            Images to PDF
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const lastHandledImageHandoffRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pendingImageHandoff) return;
+    if (lastHandledImageHandoffRef.current === pendingImageHandoff.id) return;
+    lastHandledImageHandoffRef.current = pendingImageHandoff.id;
+    const allowed: Array<'bg-remove' | 'resize' | 'convert' | 'crop' | 'compress' | 'filters'> = [
+      'bg-remove',
+      'resize',
+      'convert',
+      'crop',
+      'compress',
+      'filters',
+    ];
+    const resolved =
+      pendingImageHandoff.targetTool && (allowed as string[]).includes(pendingImageHandoff.targetTool)
+        ? (pendingImageHandoff.targetTool as (typeof allowed)[number])
+        : (allowed as string[]).includes(activeTool)
+        ? (activeTool as (typeof allowed)[number])
+        : 'bg-remove';
+    sendFileToImageTool(pendingImageHandoff.file, resolved);
+    onClearPendingImageHandoff?.();
+  });
+
   // Track latest object URLs in a ref so unmount cleanup never uses stale initial nulls
   const objectUrlsRef = useRef<{
     bgOrigUrl: string | null;
@@ -2041,6 +2125,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                         </button>
                       )}
                     </div>
+                    {renderImageHandoffBar(bgResult, 'bg-remove')}
                   </>
                 )}
               </div>
@@ -2700,6 +2785,7 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                         <Download className="w-3 h-3" />
                         <span>Download .{res.format}</span>
                       </button>
+                      {renderImageHandoffBar(res, 'resize')}
                     </div>
                   </div>
                 ))}
@@ -2886,32 +2972,35 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 {convertResults.map((res) => (
                   <div
                     key={res.id}
-                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center justify-between gap-3"
+                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-2"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={res.dataUrl}
-                        alt={res.fileName}
-                        className="w-12 h-12 rounded-lg object-contain border border-zinc-200 dark:border-zinc-800 bg-white shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-                          {res.fileName}
-                        </p>
-                        <p className="text-[11px] font-mono text-zinc-500 tabular-nums">
-                          {res.width}×{res.height} · {formatBytes(res.originalSizeBytes)} → {formatBytes(res.sizeBytes)}
-                        </p>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={res.dataUrl}
+                          alt={res.fileName}
+                          className="w-12 h-12 rounded-lg object-contain border border-zinc-200 dark:border-zinc-800 bg-white shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                            {res.fileName}
+                          </p>
+                          <p className="text-[11px] font-mono text-zinc-500 tabular-nums">
+                            {res.width}×{res.height} · {formatBytes(res.originalSizeBytes)} → {formatBytes(res.sizeBytes)}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => triggerDownload(res.blob, res.fileName)}
-                      className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Save</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => triggerDownload(res.blob, res.fileName)}
+                        className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Save</span>
+                      </button>
+                    </div>
+                    {renderImageHandoffBar(res, 'convert')}
                   </div>
                 ))}
               </div>
@@ -3212,8 +3301,11 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
             </div>
 
             {cropResult ? (
-              <div className="h-[380px] rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center p-4" style={CHECKERBOARD_STYLE}>
-                <img src={cropResult.dataUrl} alt="Cropped export" className="max-h-full max-w-full object-contain shadow" />
+              <div className="space-y-3">
+                <div className="h-[340px] rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center p-4" style={CHECKERBOARD_STYLE}>
+                  <img src={cropResult.dataUrl} alt="Cropped export" className="max-h-full max-w-full object-contain shadow" />
+                </div>
+                {renderImageHandoffBar(cropResult, 'crop')}
               </div>
             ) : cropOrigUrl ? (
               <div className="h-[380px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950 flex items-center justify-center p-4 overflow-hidden">
@@ -3451,35 +3543,38 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                   return (
                     <div
                       key={res.id}
-                      className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center justify-between gap-3"
+                      className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-2"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={res.dataUrl}
-                          alt={res.fileName}
-                          className="w-12 h-12 rounded-lg object-cover border border-zinc-200 dark:border-zinc-800 shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-                            {res.fileName}
-                          </p>
-                          <p className="text-[11px] font-mono text-zinc-500 tabular-nums">
-                            {formatBytes(res.originalSizeBytes)} → {formatBytes(res.sizeBytes)} ·{' '}
-                            <span className={pctSaved > 0 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : ''}>
-                              {pctSaved >= 0 ? `${pctSaved}% smaller` : 'Encoded'}
-                            </span>
-                          </p>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={res.dataUrl}
+                            alt={res.fileName}
+                            className="w-12 h-12 rounded-lg object-cover border border-zinc-200 dark:border-zinc-800 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                              {res.fileName}
+                            </p>
+                            <p className="text-[11px] font-mono text-zinc-500 tabular-nums">
+                              {formatBytes(res.originalSizeBytes)} → {formatBytes(res.sizeBytes)} ·{' '}
+                              <span className={pctSaved > 0 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : ''}>
+                                {pctSaved >= 0 ? `${pctSaved}% smaller` : 'Encoded'}
+                              </span>
+                            </p>
+                          </div>
                         </div>
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => triggerDownload(res.blob, res.fileName)}
-                        className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Save</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => triggerDownload(res.blob, res.fileName)}
+                          className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Save</span>
+                        </button>
+                      </div>
+                      {renderImageHandoffBar(res, 'compress')}
                     </div>
                   );
                 })}
@@ -3773,9 +3868,12 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 </div>
 
                 {filterResult && (
-                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/35 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Rendered full-resolution graded asset ({formatBytes(filterResult.sizeBytes)}).</span>
+                  <div className="space-y-2">
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/35 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Rendered full-resolution graded asset ({formatBytes(filterResult.sizeBytes)}).</span>
+                    </div>
+                    {renderImageHandoffBar(filterResult, 'filters')}
                   </div>
                 )}
 
@@ -4144,13 +4242,13 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                         />
                       </div>
                       <div
-                        className="absolute inset-y-0 w-0.5 bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.9)] pointer-events-none"
+                        className="absolute inset-y-0 w-0.5 bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)] pointer-events-none"
                         style={{ left: `${enhCompareSplit}%` }}
                       />
                       <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/70 text-white text-[11px] font-bold">
                         Before
                       </span>
-                      <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-yellow-400 text-black text-[11px] font-extrabold">
+                      <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-extrabold">
                         After ({enhScale}× HD)
                       </span>
                     </>
@@ -4164,18 +4262,21 @@ export const ImageToolsPanel: React.FC<ImageToolsPanelProps> = ({
                 </div>
 
                 {enhResult && (
-                  <div className="flex items-center gap-3 text-xs">
-                    <span className="font-semibold text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-                      Split Slider
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={enhCompareSplit}
-                      onChange={(e) => setEnhCompareSplit(Number(e.target.value))}
-                      className="w-full accent-yellow-400 cursor-pointer"
-                    />
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="font-semibold text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+                        Split Slider
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={enhCompareSplit}
+                        onChange={(e) => setEnhCompareSplit(Number(e.target.value))}
+                        className="w-full accent-yellow-400 cursor-pointer"
+                      />
+                    </div>
+                    {renderImageHandoffBar(enhResult, 'quality-enhance')}
                   </div>
                 )}
               </div>

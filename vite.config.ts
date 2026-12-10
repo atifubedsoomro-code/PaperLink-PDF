@@ -43,6 +43,20 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          file_handlers: [
+            {
+              action: '/tools/pdf-sign',
+              accept: {
+                'application/pdf': ['.pdf'],
+              },
+            },
+            {
+              action: '/image-tools/bg-remove',
+              accept: {
+                'image/*': ['.png', '.jpg', '.jpeg', '.webp'],
+              },
+            },
+          ],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}', 'pwa-*.png', 'apple-touch-icon.png'],

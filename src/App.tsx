@@ -28,6 +28,7 @@ import {
 } from './firebase';
 import { Navbar, AppView } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { GlobalCommandPalette, SearchableToolItem } from './components/TopToolSearch';
 const CoverSuggestionsCard = lazy(() =>
   import('./components/CoverSuggestionsCard').then((m) => ({ default: m.CoverSuggestionsCard }))
 );
@@ -556,13 +557,17 @@ function pushRoutePath(targetPath: string, state?: Record<string, unknown>) {
 
 function readInitialThemeMode(): ThemeMode {
   try {
-    const val = localStorage.getItem('paperlink_theme_mode_v2');
-    if (val === 'light' || val === 'dark' || val === 'studio' || val === 'green') {
-      return val === 'green' ? 'studio' : val;
+    const v3 = localStorage.getItem('paperlink_theme_mode_v3');
+    if (v3 === 'system' || v3 === 'light' || v3 === 'dark' || v3 === 'studio' || v3 === 'green') {
+      return v3 === 'green' ? 'studio' : v3;
     }
-    return 'studio';
+    const v2 = localStorage.getItem('paperlink_theme_mode_v2');
+    if (v2 === 'light' || v2 === 'dark') {
+      return v2;
+    }
+    return 'system';
   } catch {
-    return 'studio';
+    return 'system';
   }
 }
 
@@ -694,6 +699,15 @@ export default function App() {
 
   // Display & Workspace Preferences
   const [themeMode, setThemeMode] = useState<ThemeMode>(readInitialThemeMode);
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)').matches
+        : false;
+    } catch {
+      return false;
+    }
+  });
   const [textSize, setTextSize] = useState<TextSizePreset>(readInitialTextSize);
   const [neonGlowMode, setNeonGlowMode] = useState<NeonGlowMode>(readInitialNeonMode);
   const [animationPace, setAnimationPace] = useState<AnimationPace>(readInitialAnimationPace);
@@ -953,6 +967,8 @@ export default function App() {
   const [stampPresets, setStampPresets] = useState<CustomStampPreset[]>([]);
   const [letterheadPresets, setLetterheadPresets] = useState<LetterheadPresetRecord[]>([]);
   const [pendingLetterheadPreset, setPendingLetterheadPreset] = useState<LetterheadPresetRecord | null>(null);
+  const [pendingPdfHandoff, setPendingPdfHandoff] = useState<{ file: File; targetTool?: PdfToolTab; id: string } | null>(null);
+  const [pendingImageHandoff, setPendingImageHandoff] = useState<{ file: File; targetTool?: ImageToolTab; id: string } | null>(null);
 
   // Route switcher syncing full URL paths for every view and tool
   const navigateView = useCallback((view: AppView | 'batch' | 'library') => {
@@ -1041,6 +1057,53 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // PWA File Handling API: open OS-launched PDFs or Images directly in matching workspace tool
+  useEffect(() => {
+    const navWindow = window as Window & {
+      launchQueue?: {
+        setConsumer: (
+          cb: (params: { files?: Array<{ getFile: () => Promise<File> }> }) => void
+        ) => void;
+      };
+    };
+    if (!navWindow.launchQueue || typeof navWindow.launchQueue.setConsumer !== 'function') {
+      return;
+    }
+    navWindow.launchQueue.setConsumer(async (launchParams) => {
+      const handles = launchParams?.files;
+      if (!handles || handles.length === 0) return;
+      try {
+        const file = await handles[0].getFile();
+        if (!file) return;
+        const lowerName = file.name.toLowerCase();
+        if (file.type === 'application/pdf' || lowerName.endsWith('.pdf')) {
+          const target: PdfToolTab =
+            activeView === 'tools' ? activePdfToolRef.current : 'pdf-sign';
+          setPendingPdfHandoff({
+            file,
+            targetTool: target,
+            id: `launch_pdf_${Date.now()}`,
+          });
+          openPdfTool(target);
+        } else if (
+          file.type.startsWith('image/') ||
+          /\.(png|jpe?g|webp|bmp|gif)$/i.test(lowerName)
+        ) {
+          const target: ImageToolTab =
+            activeView === 'image-tools' ? activeImageToolRef.current : 'bg-remove';
+          setPendingImageHandoff({
+            file,
+            targetTool: target,
+            id: `launch_img_${Date.now()}`,
+          });
+          openImageTool(target);
+        }
+      } catch (err) {
+        console.warn('Could not open launched PWA file:', err);
+      }
+    });
+  }, [activeView, openImageTool, openPdfTool]);
+
   // Update unique document.title and meta description on every route/tool change
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -1091,14 +1154,35 @@ export default function App() {
     canonicalEl.setAttribute('href', canonicalUrl);
   }, [activeView, studioSection, activePdfTool, activeImageTool, isNotFound]);
 
-  // Sync 3-mode Theme (Default Studio Cobalt, Light Gold, Dark Gold) to document root
+  // Track live PC/OS light & dark mode preference when Auto (system) is active
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    setSystemPrefersDark(mql.matches);
+    const onChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  const resolvedThemeMode: 'studio' | 'light' | 'dark' =
+    themeMode === 'system'
+      ? systemPrefersDark
+        ? 'dark'
+        : 'studio'
+      : themeMode === 'light'
+        ? 'light'
+        : themeMode === 'dark'
+          ? 'dark'
+          : 'studio';
+
+  // Sync Theme (Auto System, Studio Cobalt Light, Light Gold, Cobalt Dark) to document root
   useEffect(() => {
     const root = document.documentElement;
-    if (themeMode === 'light') {
+    if (resolvedThemeMode === 'light') {
       root.classList.remove('dark', 'theme-studio', 'theme-green', 'theme-dark');
       root.classList.add('theme-light');
       root.style.colorScheme = 'light';
-    } else if (themeMode === 'dark') {
+    } else if (resolvedThemeMode === 'dark') {
       root.classList.add('dark', 'theme-dark');
       root.classList.remove('theme-studio', 'theme-green', 'theme-light');
       root.style.colorScheme = 'dark';
@@ -1111,15 +1195,19 @@ export default function App() {
     if (themeMeta) {
       themeMeta.setAttribute(
         'content',
-        themeMode === 'light' ? '#fafafa' : themeMode === 'dark' ? '#09090b' : '#f4f7fb'
+        resolvedThemeMode === 'light'
+          ? '#fafafa'
+          : resolvedThemeMode === 'dark'
+            ? '#09090b'
+            : '#f4f7fb'
       );
     }
     try {
-      localStorage.setItem('paperlink_theme_mode_v2', themeMode);
+      localStorage.setItem('paperlink_theme_mode_v3', themeMode);
     } catch {
       // ignore storage errors
     }
-  }, [themeMode]);
+  }, [themeMode, resolvedThemeMode]);
 
   // Sync Text Size preset to document root
   useEffect(() => {
@@ -1207,7 +1295,7 @@ export default function App() {
   };
 
   const handleResetPreferences = () => {
-    setThemeMode('studio');
+    setThemeMode('system');
     setTextSize('medium');
     setNeonGlowMode('full');
     setAnimationPace('smooth');
@@ -2597,7 +2685,7 @@ export default function App() {
         <Suspense fallback={<ToolLoadingFallback label="Loading PaperLink AI…" />}>
           <AiWorkspacePage
             user={user}
-            theme={themeMode === 'dark' ? 'dark' : 'light'}
+            theme={resolvedThemeMode === 'dark' ? 'dark' : 'light'}
             defaultSpeedMode={aiDefaultSpeed}
             onSpeedModeChange={setAiDefaultSpeed}
             onCloseAi={() => navigateView('home')}
@@ -2655,7 +2743,7 @@ export default function App() {
             <PricingPage
               user={user}
               subscription={subscription}
-              theme={themeMode === 'dark' ? 'dark' : 'light'}
+              theme={resolvedThemeMode === 'dark' ? 'dark' : 'light'}
               onBack={() => navigateView('home')}
               onLogin={() => void handleLogin()}
               onOpenLegal={(page) => navigateView(page)}
@@ -2666,7 +2754,7 @@ export default function App() {
             <CheckoutPage
               user={user}
               subscription={subscription}
-              theme={themeMode === 'dark' ? 'dark' : 'light'}
+              theme={resolvedThemeMode === 'dark' ? 'dark' : 'light'}
               onBackToPricing={() => navigateView('pricing')}
               onOpenStudio={() => navigateView('studio')}
               onOpenTools={() => navigateView('tools')}
@@ -2712,6 +2800,8 @@ export default function App() {
               onLetterheadPresetsChanged={() => void refreshDocuments()}
               isPro={isPro}
               onRequestUpgrade={openProUpgradeModal}
+              pendingFileHandoff={pendingPdfHandoff}
+              onClearPendingFileHandoff={() => setPendingPdfHandoff(null)}
               onApplyCoverCopy={(copy) => {
                 setCoverData((prev) => ({
                   ...prev,
@@ -2737,6 +2827,16 @@ export default function App() {
               }}
               onTaskComplete={triggerTaskTypewriter}
               onPreviewDocument={setPreviewTarget}
+              onSendImageToPdfTool={(file) => {
+                setPendingPdfHandoff({
+                  file,
+                  targetTool: 'image-to-pdf',
+                  id: `img2pdf_${Date.now()}`,
+                });
+                openPdfTool('image-to-pdf');
+              }}
+              pendingImageHandoff={pendingImageHandoff}
+              onClearPendingImageHandoff={() => setPendingImageHandoff(null)}
             />
           ) : (
             /* COVER STUDIO WORKSPACE: ENLARGED FITTED PREVIEW + STREAMLINED EDITOR + COMPACT COVER STEPS */
@@ -3587,11 +3687,31 @@ export default function App() {
           reasonDescription={proModalState.description}
           userEmail={user?.email}
           userId={user?.uid}
-          theme={themeMode === 'dark' ? 'dark' : 'light'}
+          theme={resolvedThemeMode === 'dark' ? 'dark' : 'light'}
           onCheckoutCompleted={refreshSubscription}
         />
       )}
       </Suspense>
+
+      <GlobalCommandPalette
+        themeMode={themeMode}
+        onChangeThemeMode={setThemeMode}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        onOpenSettings={() => {
+          setSettingsInitialTab('preferences');
+          setIsSettingsOpen(true);
+        }}
+        onOpenAiWorkspace={() => navigateView('ai')}
+        onSelectTool={(item: SearchableToolItem) => {
+          if (item.target.kind === 'pdf') {
+            openPdfTool(item.target.tool);
+          } else if (item.target.kind === 'image') {
+            openImageTool(item.target.tool);
+          } else {
+            navigateView(item.target.view);
+          }
+        }}
+      />
       </div>
     </MotionConfig>
   );

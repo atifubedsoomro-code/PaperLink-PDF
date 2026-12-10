@@ -1570,7 +1570,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                   {/* Split Original Layer for Quality Enhancer comparison */}
                   {activeTool === 'video-enhance' && showCompareOverlay && (
                     <div
-                      className="pointer-events-none absolute inset-y-0 left-0 bg-black/5 backdrop-filter-none overflow-hidden border-r-2 border-yellow-400 shadow-[2px_0_12px_rgba(250,204,21,0.75)]"
+                      className="pointer-events-none absolute inset-y-0 left-0 bg-black/5 backdrop-filter-none overflow-hidden border-r-2 border-blue-500 shadow-[2px_0_12px_rgba(59,130,246,0.75)]"
                       style={{ width: `${compareSplit}%` }}
                     >
                       <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 text-white text-[11px] font-bold">
@@ -1580,7 +1580,7 @@ export const VideoStudioTools: React.FC<VideoStudioToolsProps> = ({
                   )}
 
                   {activeTool === 'video-enhance' && showCompareOverlay && (
-                    <span className="pointer-events-none absolute top-3 right-3 px-2 py-0.5 rounded bg-yellow-400 text-black text-[11px] font-extrabold">
+                    <span className="pointer-events-none absolute top-3 right-3 px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-extrabold">
                       Enhanced ({enhance.upscaleTarget === 'original' ? 'HD' : enhance.upscaleTarget.toUpperCase()})
                     </span>
                   )}

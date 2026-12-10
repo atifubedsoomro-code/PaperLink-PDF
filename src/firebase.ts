@@ -40,6 +40,10 @@ import {
   PhotoBatchPresetRecord,
   UserProfileData,
   UserBiodataPreset,
+  InvoiceClientRecord,
+  InvoiceCatalogItem,
+  InvoicePresetCloudRecord,
+  InvoiceCounterRecord,
 } from './types';
 import appletConfig from '../firebase-applet-config.json';
 
@@ -1653,4 +1657,321 @@ export const saveUserProfile = async (
   return savedLocal;
 };
 
+// ==========================================
+// Cloud Invoice Workspace (Clients, Catalog, Presets, Counters)
+// ==========================================
+const LOCAL_INVOICE_CLIENTS_KEY = 'paperlink_invoice_clients_v1';
+const LOCAL_INVOICE_CATALOG_KEY = 'paperlink_invoice_catalog_v1';
+const LOCAL_INVOICE_PRESETS_CLOUD_KEY = 'paperlink_invoice_presets_cloud_v1';
+const LOCAL_INVOICE_COUNTER_KEY = 'paperlink_invoice_counter_v1';
+
+function readLocalList<T>(key: string): T[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalList<T>(key: string, items: T[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(key, JSON.stringify(items.slice(0, 60)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export const getInvoiceClients = async (userEmail?: string): Promise<InvoiceClientRecord[]> => {
+  const email = userEmail || auth.currentUser?.email || '';
+  let cloud: InvoiceClientRecord[] = [];
+  if (auth.currentUser && email && auth.currentUser.email === email) {
+    try {
+      const q = query(collection(db, 'invoiceClients'), where('userEmail', '==', email), limit(50));
+      const snap = await getDocs(q);
+      cloud = snap.docs.map((d) => d.data() as InvoiceClientRecord);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'invoiceClients');
+    }
+  }
+  const local = readLocalList<InvoiceClientRecord>(LOCAL_INVOICE_CLIENTS_KEY).filter(
+    (c) => !email || !c.userEmail || c.userEmail === email
+  );
+  const map = new Map<string, InvoiceClientRecord>();
+  [...cloud, ...local].forEach((c) => {
+    if (c?.id && c?.name) map.set(c.id, c);
+  });
+  return Array.from(map.values()).sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+};
+
+export const saveInvoiceClient = async (client: InvoiceClientRecord): Promise<InvoiceClientRecord> => {
+  const now = Date.now();
+  const id = sanitizePresetDocId(client.id || `cli_${now}`);
+  const ownerEmail = auth.currentUser?.email || client.userEmail || 'guest@local';
+  const normalized: InvoiceClientRecord = {
+    id,
+    name: String(client.name || '').trim().slice(0, 160),
+    phone: client.phone ? String(client.phone).trim().slice(0, 48) : undefined,
+    email: client.email ? String(client.email).trim().slice(0, 254) : undefined,
+    address: client.address ? String(client.address).trim().slice(0, 350) : undefined,
+    taxId: client.taxId ? String(client.taxId).trim().slice(0, 64) : undefined,
+    notes: client.notes ? String(client.notes).trim().slice(0, 300) : undefined,
+    userEmail: ownerEmail.slice(0, 254),
+    createdAt: client.createdAt > 0 ? client.createdAt : now,
+    updatedAt: now,
+  };
+
+  const existingLocal = readLocalList<InvoiceClientRecord>(LOCAL_INVOICE_CLIENTS_KEY);
+  writeLocalList(LOCAL_INVOICE_CLIENTS_KEY, [normalized, ...existingLocal.filter((c) => c.id !== id)]);
+
+  if (auth.currentUser?.email && normalized.name) {
+    try {
+      await setDoc(doc(db, 'invoiceClients', id), sanitizeForFirestore(normalized));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `invoiceClients/${id}`);
+    }
+  }
+  return normalized;
+};
+
+export const deleteInvoiceClient = async (clientId: string): Promise<void> => {
+  const id = sanitizePresetDocId(clientId);
+  const existingLocal = readLocalList<InvoiceClientRecord>(LOCAL_INVOICE_CLIENTS_KEY);
+  writeLocalList(LOCAL_INVOICE_CLIENTS_KEY, existingLocal.filter((c) => c.id !== id));
+  if (auth.currentUser) {
+    try {
+      await deleteDoc(doc(db, 'invoiceClients', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `invoiceClients/${id}`);
+    }
+  }
+};
+
+export const getInvoiceCatalogItems = async (userEmail?: string): Promise<InvoiceCatalogItem[]> => {
+  const email = userEmail || auth.currentUser?.email || '';
+  let cloud: InvoiceCatalogItem[] = [];
+  if (auth.currentUser && email && auth.currentUser.email === email) {
+    try {
+      const q = query(collection(db, 'invoiceCatalogItems'), where('userEmail', '==', email), limit(50));
+      const snap = await getDocs(q);
+      cloud = snap.docs.map((d) => d.data() as InvoiceCatalogItem);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'invoiceCatalogItems');
+    }
+  }
+  const local = readLocalList<InvoiceCatalogItem>(LOCAL_INVOICE_CATALOG_KEY).filter(
+    (item) => !email || !item.userEmail || item.userEmail === email
+  );
+  const map = new Map<string, InvoiceCatalogItem>();
+  [...cloud, ...local].forEach((item) => {
+    if (item?.id && item?.description) map.set(item.id, item);
+  });
+  return Array.from(map.values()).sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+};
+
+export const saveInvoiceCatalogItem = async (item: InvoiceCatalogItem): Promise<InvoiceCatalogItem> => {
+  const now = Date.now();
+  const id = sanitizePresetDocId(item.id || `item_${now}`);
+  const ownerEmail = auth.currentUser?.email || item.userEmail || 'guest@local';
+  const normalized: InvoiceCatalogItem = {
+    id,
+    description: String(item.description || '').trim().slice(0, 200),
+    unitPrice: Math.max(0, Math.min(1_000_000_000, Number(item.unitPrice) || 0)),
+    defaultQty: Math.max(1, Math.min(100_000, Number(item.defaultQty) || 1)),
+    category: item.category ? String(item.category).trim().slice(0, 60) : undefined,
+    userEmail: ownerEmail.slice(0, 254),
+    createdAt: item.createdAt > 0 ? item.createdAt : now,
+    updatedAt: now,
+  };
+
+  const existingLocal = readLocalList<InvoiceCatalogItem>(LOCAL_INVOICE_CATALOG_KEY);
+  writeLocalList(LOCAL_INVOICE_CATALOG_KEY, [normalized, ...existingLocal.filter((i) => i.id !== id)]);
+
+  if (auth.currentUser?.email && normalized.description) {
+    try {
+      await setDoc(doc(db, 'invoiceCatalogItems', id), sanitizeForFirestore(normalized));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `invoiceCatalogItems/${id}`);
+    }
+  }
+  return normalized;
+};
+
+export const deleteInvoiceCatalogItem = async (itemId: string): Promise<void> => {
+  const id = sanitizePresetDocId(itemId);
+  const existingLocal = readLocalList<InvoiceCatalogItem>(LOCAL_INVOICE_CATALOG_KEY);
+  writeLocalList(LOCAL_INVOICE_CATALOG_KEY, existingLocal.filter((i) => i.id !== id));
+  if (auth.currentUser) {
+    try {
+      await deleteDoc(doc(db, 'invoiceCatalogItems', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `invoiceCatalogItems/${id}`);
+    }
+  }
+};
+
+export const getCloudInvoicePresets = async (userEmail?: string): Promise<InvoicePresetCloudRecord[]> => {
+  const email = userEmail || auth.currentUser?.email || '';
+  let cloud: InvoicePresetCloudRecord[] = [];
+  if (auth.currentUser && email && auth.currentUser.email === email) {
+    try {
+      const q = query(collection(db, 'invoicePresets'), where('userEmail', '==', email), limit(50));
+      const snap = await getDocs(q);
+      cloud = snap.docs.map((d) => d.data() as InvoicePresetCloudRecord);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'invoicePresets');
+    }
+  }
+  const local = readLocalList<InvoicePresetCloudRecord>(LOCAL_INVOICE_PRESETS_CLOUD_KEY).filter(
+    (p) => !email || !p.userEmail || p.userEmail === email
+  );
+  const map = new Map<string, InvoicePresetCloudRecord>();
+  [...cloud, ...local].forEach((p) => {
+    if (p?.id && p?.name) map.set(p.id, p);
+  });
+  return Array.from(map.values()).sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+};
+
+export const saveCloudInvoicePreset = async (
+  preset: InvoicePresetCloudRecord
+): Promise<InvoicePresetCloudRecord> => {
+  const now = Date.now();
+  const id = sanitizePresetDocId(preset.id || `inv_pre_${now}`);
+  const ownerEmail = auth.currentUser?.email || preset.userEmail || 'guest@local';
+  const normalized: InvoicePresetCloudRecord = {
+    id,
+    name: String(preset.name || 'Custom Preset').trim().slice(0, 80),
+    currency: String(preset.currency || 'USD').trim().slice(0, 16),
+    prefix: preset.prefix ? String(preset.prefix).trim().slice(0, 24) : 'INV-',
+    taxRate: Math.max(0, Math.min(100, Number(preset.taxRate) || 0)),
+    discount: Math.max(0, Math.min(1_000_000_000, Number(preset.discount) || 0)),
+    discountType: preset.discountType === 'fixed' ? 'fixed' : 'percent',
+    paymentStatus:
+      preset.paymentStatus === 'unpaid' || preset.paymentStatus === 'partial' ? preset.paymentStatus : 'paid',
+    paymentMethod: String(preset.paymentMethod || '').slice(0, 48),
+    notes: String(preset.notes || '').slice(0, 600),
+    accentColor: String(preset.accentColor || '#2563eb').slice(0, 32),
+    templateStyle:
+      preset.templateStyle === 'minimal' || preset.templateStyle === 'bold' ? preset.templateStyle : 'executive',
+    userEmail: ownerEmail.slice(0, 254),
+    createdAt: preset.createdAt > 0 ? preset.createdAt : now,
+    updatedAt: now,
+  };
+
+  const existingLocal = readLocalList<InvoicePresetCloudRecord>(LOCAL_INVOICE_PRESETS_CLOUD_KEY);
+  writeLocalList(LOCAL_INVOICE_PRESETS_CLOUD_KEY, [normalized, ...existingLocal.filter((p) => p.id !== id)]);
+
+  if (auth.currentUser?.email && normalized.name) {
+    try {
+      await setDoc(doc(db, 'invoicePresets', id), sanitizeForFirestore(normalized));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `invoicePresets/${id}`);
+    }
+  }
+  return normalized;
+};
+
+export const deleteCloudInvoicePreset = async (presetId: string): Promise<void> => {
+  const id = sanitizePresetDocId(presetId);
+  const existingLocal = readLocalList<InvoicePresetCloudRecord>(LOCAL_INVOICE_PRESETS_CLOUD_KEY);
+  writeLocalList(LOCAL_INVOICE_PRESETS_CLOUD_KEY, existingLocal.filter((p) => p.id !== id));
+  if (auth.currentUser) {
+    try {
+      await deleteDoc(doc(db, 'invoicePresets', id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `invoicePresets/${id}`);
+    }
+  }
+};
+
+export const getInvoiceCounter = async (
+  user: User | null,
+  defaultPrefix = 'INV-'
+): Promise<InvoiceCounterRecord> => {
+  const now = Date.now();
+  const fallback: InvoiceCounterRecord = {
+    uid: user?.uid || 'local',
+    userEmail: user?.email || 'guest@local',
+    prefix: defaultPrefix.slice(0, 24) || 'INV-',
+    nextNumber: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+  if (user?.uid && auth.currentUser?.uid === user.uid) {
+    try {
+      const snap = await getDoc(doc(db, 'invoiceCounters', user.uid));
+      if (snap.exists()) {
+        const d = snap.data() as Partial<InvoiceCounterRecord>;
+        const hydrated: InvoiceCounterRecord = {
+          uid: user.uid,
+          userEmail: String(d.userEmail || user.email || ''),
+          prefix: String(d.prefix || defaultPrefix).slice(0, 24),
+          nextNumber: Math.max(1, Number(d.nextNumber) || 1),
+          createdAt: Number(d.createdAt) || now,
+          updatedAt: Number(d.updatedAt) || now,
+        };
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(`${LOCAL_INVOICE_COUNTER_KEY}_${user.uid}`, JSON.stringify(hydrated));
+          } catch {
+            // ignore
+          }
+        }
+        return hydrated;
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `invoiceCounters/${user.uid}`);
+    }
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(`${LOCAL_INVOICE_COUNTER_KEY}_${user?.uid || 'local'}`);
+      if (raw) {
+        return { ...fallback, ...(JSON.parse(raw) as Partial<InvoiceCounterRecord>) };
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return fallback;
+};
+
+export const bumpInvoiceCounter = async (
+  user: User | null,
+  prefix = 'INV-',
+  explicitNextNumber?: number
+): Promise<InvoiceCounterRecord> => {
+  const current = await getInvoiceCounter(user, prefix);
+  const now = Date.now();
+  const nextNumber =
+    typeof explicitNextNumber === 'number' && explicitNextNumber >= 1
+      ? Math.min(99_999_999, Math.floor(explicitNextNumber))
+      : Math.min(99_999_999, current.nextNumber + 1);
+  const updated: InvoiceCounterRecord = {
+    uid: user?.uid || 'local',
+    userEmail: user?.email || current.userEmail || 'guest@local',
+    prefix: String(prefix || current.prefix || 'INV-').slice(0, 24),
+    nextNumber,
+    createdAt: current.createdAt || now,
+    updatedAt: now,
+  };
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`${LOCAL_INVOICE_COUNTER_KEY}_${user?.uid || 'local'}`, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+  }
+  if (user?.uid && user.email && auth.currentUser?.uid === user.uid) {
+    try {
+      await setDoc(doc(db, 'invoiceCounters', user.uid), sanitizeForFirestore(updated));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `invoiceCounters/${user.uid}`);
+    }
+  }
+  return updated;
+};
 

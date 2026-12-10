@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
+  Check,
   Crop,
   Droplets,
   Edit3,
@@ -20,6 +22,9 @@ import {
   Lock,
   Maximize2,
   Minimize2,
+  Monitor,
+  Moon,
+  Palette,
   PenTool,
   Presentation,
   QrCode,
@@ -28,11 +33,15 @@ import {
   ScanLine,
   Scissors,
   Search,
+  Settings,
   Sliders,
+  Sparkles,
   Stamp,
+  Sun,
   Table2,
   Building2,
   Briefcase,
+  User as UserIcon,
   Wand2,
   UserSquare2,
   Receipt,
@@ -41,6 +50,7 @@ import {
 import { AppView } from './Navbar';
 import { PdfToolTab } from './PdfToolsPanel';
 import { ImageToolTab } from './ImageToolsPanel';
+import type { ThemeMode } from './SettingsModal';
 
 export interface SearchableToolItem {
   id: string;
@@ -65,6 +75,15 @@ export const ALL_SEARCHABLE_TOOLS: SearchableToolItem[] = [
     keywords: 'cover page builder qr drive sync theme print studio',
     icon: QrCode,
     target: { kind: 'view', view: 'studio' },
+  },
+  {
+    id: 'ai-workspace',
+    title: 'PaperLink AI Workspace',
+    category: 'Cover Studio',
+    description: 'Full-screen AI workspace for chat, drafting, OCR & analysis',
+    keywords: 'ai workspace chat assistant gemini prompt smart helper',
+    icon: Sparkles,
+    target: { kind: 'view', view: 'ai' },
   },
   {
     id: 'studio-batch',
@@ -464,6 +483,7 @@ export const ALL_SEARCHABLE_TOOLS: SearchableToolItem[] = [
 ];
 
 const QUICK_PICKS = new Set([
+  'pdf-invoice',
   'pdf-merge',
   'pdf-edit',
   'pdf-organize',
@@ -471,7 +491,465 @@ const QUICK_PICKS = new Set([
   'img-bg-remove',
   'img-photo-batch',
   'studio-cover',
+  'ai-workspace',
 ]);
+
+export const OPEN_COMMAND_PALETTE_EVENT = 'paperlink:open-command-palette';
+
+export function openGlobalCommandPalette() {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT));
+}
+
+export interface CommandQuickAction {
+  id: string;
+  title: string;
+  subtitle: string;
+  keywords: string;
+  badge?: string;
+  isActive?: boolean;
+  icon: React.ComponentType<{ className?: string }>;
+  run: () => void;
+}
+
+export interface GlobalCommandPaletteProps {
+  onSelectTool: (tool: SearchableToolItem) => void;
+  themeMode: ThemeMode;
+  onChangeThemeMode: (mode: ThemeMode) => void;
+  onOpenProfile: () => void;
+  onOpenSettings: () => void;
+  onOpenAiWorkspace: () => void;
+}
+
+function scoreToolMatches(q: string): SearchableToolItem[] {
+  const trimmed = q.trim().toLowerCase();
+  if (!trimmed) {
+    return ALL_SEARCHABLE_TOOLS.filter((t) => QUICK_PICKS.has(t.id));
+  }
+  const terms = trimmed.split(/\s+/).filter(Boolean);
+  const scored = ALL_SEARCHABLE_TOOLS.map((tool) => {
+    const titleLow = tool.title.toLowerCase();
+    const catLow = tool.category.toLowerCase();
+    const haystack = `${titleLow} ${catLow} ${tool.description.toLowerCase()} ${tool.keywords.toLowerCase()}`;
+    if (!terms.every((t) => haystack.includes(t))) return null;
+
+    let score = 0;
+    if (titleLow === trimmed) score += 100;
+    else if (titleLow.startsWith(trimmed)) score += 60;
+    else if (titleLow.includes(trimmed)) score += 35;
+    else if (catLow.includes(trimmed)) score += 15;
+    else score += 5;
+    return { tool, score };
+  }).filter((x): x is { tool: SearchableToolItem; score: number } => x !== null);
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 8).map((s) => s.tool);
+}
+
+export const GlobalCommandPalette: React.FC<GlobalCommandPaletteProps> = ({
+  onSelectTool,
+  themeMode,
+  onChangeThemeMode,
+  onOpenProfile,
+  onOpenSettings,
+  onOpenAiWorkspace,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [highlightIdx, setHighlightIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const activeTag = (document.activeElement?.tagName || '').toLowerCase();
+        const isEditable =
+          activeTag === 'input' ||
+          activeTag === 'textarea' ||
+          activeTag === 'select' ||
+          (document.activeElement as HTMLElement | null)?.isContentEditable;
+        if (!isEditable) {
+          e.preventDefault();
+          setIsOpen(true);
+        }
+      }
+    };
+
+    const onCustomOpen = () => setIsOpen(true);
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onCustomOpen);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onCustomOpen);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setQuery('');
+      setHighlightIdx(0);
+      return;
+    }
+    const raf = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.cancelAnimationFrame(raf);
+  }, [isOpen]);
+
+  const quickActions: CommandQuickAction[] = useMemo(
+    () => [
+      {
+        id: 'act-ai-workspace',
+        title: 'Open PaperLink AI Workspace',
+        subtitle: 'Full-screen AI assistant, summarizing & smart drafting',
+        keywords: 'ai chat assistant workspace gemini draft open',
+        badge: 'Workspace',
+        icon: Sparkles,
+        run: onOpenAiWorkspace,
+      },
+      {
+        id: 'act-profile',
+        title: 'Open Profile & Business Vault',
+        subtitle: 'Manage saved business info, brand kits, stamps & biodata',
+        keywords: 'profile business vault logo signature tax id account',
+        badge: 'Account',
+        icon: UserIcon,
+        run: onOpenProfile,
+      },
+      {
+        id: 'act-settings',
+        title: 'Open Settings & Preferences',
+        subtitle: 'Configure themes, layout size, tutorials & defaults',
+        keywords: 'settings preferences defaults font paper size tutorial',
+        badge: 'Prefs',
+        icon: Settings,
+        run: onOpenSettings,
+      },
+      {
+        id: 'act-theme-system',
+        title: 'Theme: Auto (System Light/Dark)',
+        subtitle: 'Automatically match your device light or dark appearance',
+        keywords: 'theme auto system dark light pc appearance mode',
+        badge: 'Theme',
+        isActive: themeMode === 'system',
+        icon: Monitor,
+        run: () => onChangeThemeMode('system'),
+      },
+      {
+        id: 'act-theme-dark',
+        title: 'Theme: Dark Cobalt',
+        subtitle: 'Switch to low-glare dark workspace with crisp blue buttons',
+        keywords: 'theme dark night mode cobalt blue appearance',
+        badge: 'Theme',
+        isActive: themeMode === 'dark',
+        icon: Moon,
+        run: () => onChangeThemeMode('dark'),
+      },
+      {
+        id: 'act-theme-light',
+        title: 'Theme: Clean Light',
+        subtitle: 'Switch to high-contrast daylight workspace',
+        keywords: 'theme light white day mode appearance',
+        badge: 'Theme',
+        isActive: themeMode === 'light',
+        icon: Sun,
+        run: () => onChangeThemeMode('light'),
+      },
+      {
+        id: 'act-theme-studio',
+        title: 'Theme: Studio Slate',
+        subtitle: 'Switch to balanced studio slate & warm paper palette',
+        keywords: 'theme studio slate gray palette mode appearance',
+        badge: 'Theme',
+        isActive: themeMode === 'studio',
+        icon: Palette,
+        run: () => onChangeThemeMode('studio'),
+      },
+    ],
+    [onChangeThemeMode, onOpenAiWorkspace, onOpenProfile, onOpenSettings, themeMode]
+  );
+
+  const filteredTools = useMemo(() => scoreToolMatches(query), [query]);
+
+  const filteredActions = useMemo(() => {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) {
+      return quickActions.slice(0, 6);
+    }
+    const terms = trimmed.split(/\s+/).filter(Boolean);
+    return quickActions.filter((action) => {
+      const haystack = `${action.title} ${action.subtitle} ${action.keywords} ${action.badge || ''}`.toLowerCase();
+      return terms.every((t) => haystack.includes(t));
+    });
+  }, [query, quickActions]);
+
+  const combinedItems = useMemo(
+    () => [
+      ...filteredTools.map((tool) => ({ kind: 'tool' as const, tool })),
+      ...filteredActions.map((action) => ({ kind: 'action' as const, action })),
+    ],
+    [filteredTools, filteredActions]
+  );
+
+  useEffect(() => {
+    setHighlightIdx(0);
+  }, [query, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !listRef.current) return;
+    const activeEl = listRef.current.querySelector(`[data-palette-idx="${highlightIdx}"]`) as HTMLElement | null;
+    activeEl?.scrollIntoView({ block: 'nearest' });
+  }, [highlightIdx, isOpen]);
+
+  const executeItem = (idx: number) => {
+    const entry = combinedItems[idx];
+    if (!entry) return;
+    setIsOpen(false);
+    if (entry.kind === 'tool') {
+      onSelectTool(entry.tool);
+    } else {
+      entry.action.run();
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setIsOpen(false);
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (combinedItems.length > 0) {
+        setHighlightIdx((prev) => (prev + 1) % combinedItems.length);
+      }
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (combinedItems.length > 0) {
+        setHighlightIdx((prev) => (prev - 1 + combinedItems.length) % combinedItems.length);
+      }
+      return;
+    }
+    if (e.key === 'Enter' && combinedItems.length > 0) {
+      e.preventDefault();
+      executeItem(highlightIdx);
+    }
+  };
+
+  if (!isOpen || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[95] bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-start justify-center px-3 pt-14 sm:pt-20 pb-6"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) setIsOpen(false);
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Global command palette"
+        className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-[0_24px_70px_-16px_rgba(15,23,42,0.35)] dark:shadow-[0_28px_80px_-16px_rgba(0,0,0,0.85)] overflow-hidden"
+      >
+        <div className="p-3 border-b border-slate-100 dark:border-zinc-800/80 bg-slate-50/75 dark:bg-zinc-900/50">
+          <div className="relative flex items-center">
+            <Search className="w-4 h-4 absolute left-3.5 text-blue-600 dark:text-blue-400 pointer-events-none" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Search tools, Invoice & 80mm Receipt, themes, or settings..."
+              aria-label="Search tools and quick actions"
+              className="w-full h-11 pl-10 pr-20 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-950 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/20 transition-all"
+            />
+            <div className="absolute right-2.5 flex items-center gap-1.5">
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="p-1 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-900 text-[11px] font-mono text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
+                ESC
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div ref={listRef} className="max-h-[62vh] overflow-y-auto p-2 space-y-3">
+          {combinedItems.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs text-slate-500 dark:text-zinc-400">
+              No matching tools or actions. Try &ldquo;invoice&rdquo;, &ldquo;dark&rdquo;, &ldquo;merge&rdquo;, or &ldquo;profile&rdquo;.
+            </div>
+          ) : (
+            <>
+              {filteredTools.length > 0 && (
+                <div>
+                  <div className="px-2.5 pb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                    <span>{query.trim() ? 'Matching Tools' : 'Quick Jump Tools'}</span>
+                    <span className="font-mono tabular-nums">{filteredTools.length}</span>
+                  </div>
+                  <div className="space-y-0.5">
+                    {filteredTools.map((tool, toolIdx) => {
+                      const Icon = tool.icon;
+                      const active = toolIdx === highlightIdx;
+                      return (
+                        <button
+                          key={tool.id}
+                          type="button"
+                          data-palette-idx={toolIdx}
+                          onMouseEnter={() => setHighlightIdx(toolIdx)}
+                          onClick={() => executeItem(toolIdx)}
+                          className={`w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-blue-50 dark:bg-blue-500/15 ring-1 ring-blue-200 dark:ring-blue-500/35'
+                              : 'hover:bg-slate-50 dark:hover:bg-zinc-900/60'
+                          }`}
+                        >
+                          <span
+                            className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                              active
+                                ? 'border-blue-300 dark:border-blue-500/40 bg-white dark:bg-zinc-950 text-blue-600 dark:text-blue-400 shadow-2xs'
+                                : 'border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-slate-600 dark:text-zinc-300'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                              <span className="truncate">{tool.title}</span>
+                              <span className="text-slate-300 dark:text-zinc-600 font-normal shrink-0">·</span>
+                              <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                                {tool.category}
+                              </span>
+                            </span>
+                            <span className="block text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                              {tool.description}
+                            </span>
+                          </span>
+                          <ArrowRight
+                            className={`w-3.5 h-3.5 shrink-0 transition-all ${
+                              active
+                                ? 'text-blue-600 dark:text-blue-400 translate-x-0 opacity-100'
+                                : 'text-slate-300 dark:text-zinc-600 -translate-x-1 opacity-0'
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {filteredActions.length > 0 && (
+                <div>
+                  <div className="px-2.5 pb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                    <span>Quick Actions &amp; Themes</span>
+                    <span className="font-mono tabular-nums">{filteredActions.length}</span>
+                  </div>
+                  <div className="space-y-0.5">
+                    {filteredActions.map((action, actionOffset) => {
+                      const idx = filteredTools.length + actionOffset;
+                      const Icon = action.icon;
+                      const active = idx === highlightIdx;
+                      return (
+                        <button
+                          key={action.id}
+                          type="button"
+                          data-palette-idx={idx}
+                          onMouseEnter={() => setHighlightIdx(idx)}
+                          onClick={() => executeItem(idx)}
+                          className={`w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-3 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-blue-50 dark:bg-blue-500/15 ring-1 ring-blue-200 dark:ring-blue-500/35'
+                              : 'hover:bg-slate-50 dark:hover:bg-zinc-900/60'
+                          }`}
+                        >
+                          <span
+                            className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                              active
+                                ? 'border-blue-300 dark:border-blue-500/40 bg-white dark:bg-zinc-950 text-blue-600 dark:text-blue-400 shadow-2xs'
+                                : 'border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-slate-600 dark:text-zinc-300'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                              <span className="truncate">{action.title}</span>
+                              {action.isActive && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-bold shrink-0">
+                                  <Check className="w-2.5 h-2.5" />
+                                  Active
+                                </span>
+                              )}
+                            </span>
+                            <span className="block text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                              {action.subtitle}
+                            </span>
+                          </span>
+                          {action.badge && (
+                            <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 shrink-0">
+                              {action.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="px-3.5 py-2 border-t border-slate-100 dark:border-zinc-800/80 bg-slate-50/75 dark:bg-zinc-900/50 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center gap-3">
+            <span>
+              <kbd className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[10px]">
+                ↑↓
+              </kbd>{' '}
+              Navigate
+            </span>
+            <span>
+              <kbd className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[10px]">
+                Enter
+              </kbd>{' '}
+              Select
+            </span>
+          </div>
+          <span>
+            <kbd className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-[10px]">
+              ⌘/Ctrl K
+            </kbd>{' '}
+            Toggle
+          </span>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};
 
 interface TopToolSearchProps {
   onSelectTool: (tool: SearchableToolItem) => void;
@@ -496,43 +974,15 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (autoFocus || (variant === 'mini' && isOpen)) {
+    if (autoFocus) {
       const raf = window.requestAnimationFrame(() => inputRef.current?.focus());
       return () => window.cancelAnimationFrame(raf);
     }
-  }, [autoFocus, variant, isOpen]);
+  }, [autoFocus]);
 
-  // Global keyboard shortcuts: Cmd/Ctrl + K or "/" (when not typing in a field)
+  // Close dropdown on outside click (for inline fallback)
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        if (containerRef.current && containerRef.current.offsetParent !== null) {
-          e.preventDefault();
-          setIsOpen(true);
-          window.requestAnimationFrame(() => inputRef.current?.focus());
-        }
-        return;
-      }
-      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const activeTag = (document.activeElement?.tagName || '').toLowerCase();
-        const isEditable =
-          activeTag === 'input' ||
-          activeTag === 'textarea' ||
-          activeTag === 'select' ||
-          (document.activeElement as HTMLElement | null)?.isContentEditable;
-        if (!isEditable && containerRef.current && containerRef.current.offsetParent !== null) {
-          e.preventDefault();
-          setIsOpen(true);
-          window.requestAnimationFrame(() => inputRef.current?.focus());
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  // Close dropdown on outside click
-  useEffect(() => {
+    if (variant === 'mini') return;
     const onPointerDown = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
@@ -540,32 +990,9 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
     };
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
-  }, []);
+  }, [variant]);
 
-  const filteredTools = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      return ALL_SEARCHABLE_TOOLS.filter((t) => QUICK_PICKS.has(t.id));
-    }
-    const terms = q.split(/\s+/).filter(Boolean);
-    const scored = ALL_SEARCHABLE_TOOLS.map((tool) => {
-      const titleLow = tool.title.toLowerCase();
-      const catLow = tool.category.toLowerCase();
-      const haystack = `${titleLow} ${catLow} ${tool.description.toLowerCase()} ${tool.keywords.toLowerCase()}`;
-      if (!terms.every((t) => haystack.includes(t))) return null;
-
-      let score = 0;
-      if (titleLow === q) score += 100;
-      else if (titleLow.startsWith(q)) score += 60;
-      else if (titleLow.includes(q)) score += 35;
-      else if (catLow.includes(q)) score += 15;
-      else score += 5;
-      return { tool, score };
-    }).filter((x): x is { tool: SearchableToolItem; score: number } => x !== null);
-
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, 10).map((s) => s.tool);
-  }, [query]);
+  const filteredTools = useMemo(() => scoreToolMatches(query), [query]);
 
   useEffect(() => {
     setHighlightIdx(0);
@@ -608,140 +1035,18 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
     }
   };
 
-  const resultsListNode = (
-    <>
-      <div className="px-3.5 py-2 border-b border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
-        <span className="font-semibold tracking-tight">
-          {query.trim() ? `Results for "${query.trim()}"` : 'Quick Jump'}
-        </span>
-        <span className="tabular-nums font-mono text-[11px] text-slate-400 dark:text-zinc-500">
-          {filteredTools.length} {filteredTools.length === 1 ? 'tool' : 'tools'}
-        </span>
-      </div>
-
-      {filteredTools.length === 0 ? (
-        <div className="px-4 py-6 text-center text-xs text-slate-500 dark:text-zinc-400">
-          No matching tools. Try &ldquo;merge&rdquo;, &ldquo;letterhead&rdquo;, &ldquo;word&rdquo;, or &ldquo;enhance&rdquo;.
-        </div>
-      ) : (
-        <div className="max-h-80 overflow-y-auto p-1.5 space-y-0.5">
-          {filteredTools.map((tool, idx) => {
-            const Icon = tool.icon;
-            const active = idx === highlightIdx;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                role="option"
-                aria-selected={active}
-                onMouseEnter={() => setHighlightIdx(idx)}
-                onClick={() => handlePick(tool)}
-                className={`w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-slate-100 dark:bg-zinc-900'
-                    : 'hover:bg-slate-50 dark:hover:bg-zinc-900/60'
-                }`}
-              >
-                <span
-                  className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
-                    active
-                      ? 'border-[var(--pl-accent)]/40 bg-white dark:bg-zinc-950 text-[var(--pl-accent-text)] dark:text-yellow-400 shadow-2xs'
-                      : 'border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-slate-600 dark:text-zinc-300'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
-                    <span className="truncate">{tool.title}</span>
-                    <span className="text-slate-300 dark:text-zinc-600 font-normal shrink-0">·</span>
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 shrink-0">
-                      {tool.category}
-                    </span>
-                  </span>
-                  <span className="block text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                    {tool.description}
-                  </span>
-                </span>
-                <ArrowRight
-                  className={`w-3.5 h-3.5 shrink-0 transition-all ${
-                    active
-                      ? 'text-[var(--pl-accent-text)] dark:text-yellow-400 translate-x-0 opacity-100'
-                      : 'text-slate-300 dark:text-zinc-600 -translate-x-1 opacity-0'
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </>
-  );
-
   if (variant === 'mini') {
     return (
       <div ref={containerRef} className={`relative ${className}`}>
         <button
           type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          aria-expanded={isOpen}
-          aria-controls="paperlink-tool-search-list"
-          aria-label="Search tools"
-          title="Search tools (/ or Cmd+K)"
-          className={`w-9 h-9 rounded-full inline-flex items-center justify-center border transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
-            isOpen
-              ? 'border-[var(--pl-accent)] bg-white dark:bg-zinc-900 text-[var(--pl-accent-text)] dark:text-yellow-400 ring-2 ring-[var(--pl-accent)]/20 shadow-xs'
-              : 'border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-slate-300 dark:hover:border-zinc-700 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-800/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
-          }`}
+          onClick={() => openGlobalCommandPalette()}
+          aria-label="Search tools and quick actions (Cmd+K)"
+          title="Command Palette (Cmd/Ctrl + K or /)"
+          className="w-9 h-9 rounded-full inline-flex items-center justify-center border border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-50 dark:hover:bg-zinc-800/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         >
           <Search className="w-4 h-4" />
         </button>
-
-        {isOpen && (
-          <div
-            id="paperlink-tool-search-list"
-            role="listbox"
-            className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2.5 sm:w-[400px] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] z-50 overflow-hidden"
-          >
-            <div className="p-2.5 border-b border-slate-100 dark:border-zinc-800/80 bg-slate-50/75 dark:bg-zinc-900/50">
-              <div className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 absolute left-3 text-slate-400 dark:text-zinc-500 pointer-events-none" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  role="combobox"
-                  aria-expanded={isOpen}
-                  aria-controls="paperlink-tool-search-list"
-                  aria-label="Search tools"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={handleInputKeyDown}
-                  placeholder="Jump to PDF, Office, Cover, or Image tool..."
-                  className="w-full h-9 pl-8.5 pr-12 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-950 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-[var(--pl-accent)] focus:ring-2 focus:ring-[var(--pl-accent)]/20 transition-all"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery('');
-                      inputRef.current?.focus();
-                    }}
-                    aria-label="Clear search"
-                    className="absolute right-2.5 p-0.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                ) : (
-                  <kbd className="inline-flex items-center justify-center px-1.5 h-5 text-[11px] font-mono text-slate-400 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800 rounded-md bg-slate-50 dark:bg-zinc-900 absolute right-2 pointer-events-none">
-                    /
-                  </kbd>
-                )}
-              </div>
-            </div>
-
-            {resultsListNode}
-          </div>
-        )}
       </div>
     );
   }
@@ -765,7 +1070,7 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
           }}
           onKeyDown={handleInputKeyDown}
           placeholder="Search PDF, Cover, Letterhead, or Image tools..."
-          className="relative z-10 w-full h-10 pl-10 pr-10 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-950 focus:border-[var(--pl-accent)] focus:ring-2 focus:ring-[var(--pl-accent)]/20 transition-all duration-150"
+          className="relative z-10 w-full h-10 pl-10 pr-10 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-950 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all duration-150"
         />
         {query ? (
           <button
@@ -792,7 +1097,71 @@ export const TopToolSearch: React.FC<TopToolSearchProps> = ({
           role="listbox"
           className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-full sm:w-[380px] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] z-50 overflow-hidden"
         >
-          {resultsListNode}
+          <div className="px-3.5 py-2 border-b border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+            <span className="font-semibold tracking-tight">
+              {query.trim() ? `Results for "${query.trim()}"` : 'Quick Jump'}
+            </span>
+            <span className="tabular-nums font-mono text-[11px] text-slate-400 dark:text-zinc-500">
+              {filteredTools.length} {filteredTools.length === 1 ? 'tool' : 'tools'}
+            </span>
+          </div>
+
+          {filteredTools.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-slate-500 dark:text-zinc-400">
+              No matching tools. Try &ldquo;merge&rdquo;, &ldquo;letterhead&rdquo;, &ldquo;word&rdquo;, or &ldquo;enhance&rdquo;.
+            </div>
+          ) : (
+            <div className="max-h-80 overflow-y-auto p-1.5 space-y-0.5">
+              {filteredTools.map((tool, idx) => {
+                const Icon = tool.icon;
+                const active = idx === highlightIdx;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onMouseEnter={() => setHighlightIdx(idx)}
+                    onClick={() => handlePick(tool)}
+                    className={`w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-blue-50 dark:bg-blue-500/15'
+                        : 'hover:bg-slate-50 dark:hover:bg-zinc-900/60'
+                    }`}
+                  >
+                    <span
+                      className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                        active
+                          ? 'border-blue-300 dark:border-blue-500/40 bg-white dark:bg-zinc-950 text-blue-600 dark:text-blue-400 shadow-2xs'
+                          : 'border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-slate-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        <span className="truncate">{tool.title}</span>
+                        <span className="text-slate-300 dark:text-zinc-600 font-normal shrink-0">·</span>
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                          {tool.category}
+                        </span>
+                      </span>
+                      <span className="block text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                        {tool.description}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      className={`w-3.5 h-3.5 shrink-0 transition-all ${
+                        active
+                          ? 'text-blue-600 dark:text-blue-400 translate-x-0 opacity-100'
+                          : 'text-slate-300 dark:text-zinc-600 -translate-x-1 opacity-0'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

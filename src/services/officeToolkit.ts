@@ -1,6 +1,6 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
-import JSZip from 'jszip';
-import * as XLSX from 'xlsx';
+import type * as XLSXModule from 'xlsx';
+import type JSZip from 'jszip';
 import { getBundledPdfJs } from './pdfjsClient';
 import { ImageOutputFormat } from './imageToolkit';
 
@@ -314,6 +314,7 @@ async function parsePptxDeck(
   }
 
   onProgress?.(6, 'Opening PowerPoint (.pptx) archive...');
+  const { default: JSZip } = await import('jszip');
   const buf = await file.arrayBuffer();
   const zip = await JSZip.loadAsync(buf);
 
@@ -954,6 +955,7 @@ export async function convertPptToImages(
   let zipBlob: Blob | null = null;
   if (rendered.length > 1) {
     onProgress?.(94, 'Packaging slides into ZIP archive...');
+    const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     for (const sl of rendered) {
       zip.file(sl.fileName, sl.blob);
@@ -1107,6 +1109,7 @@ export async function convertPptToPdf(
  * Read workbook metadata & sheet preview rows
  */
 export async function inspectExcelWorkbook(file: File): Promise<ExcelWorkbookInspection> {
+  const XLSX = await import('xlsx');
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
   const sheets = wb.SheetNames.map((name) => {
@@ -1130,9 +1133,10 @@ interface ExcelCanvasRenderOptions {
 }
 
 function renderExcelSheetCanvases(
-  wb: XLSX.WorkBook,
+  wb: XLSXModule.WorkBook,
   sourceFileName: string,
-  opts: ExcelCanvasRenderOptions
+  opts: ExcelCanvasRenderOptions,
+  XLSX: typeof XLSXModule
 ): { sheetName: string; canvas: HTMLCanvasElement }[] {
   const targetSheets =
     opts.sheetNames && opts.sheetNames.length > 0
@@ -1298,6 +1302,7 @@ export async function convertExcelToImages(
   const quality = options.quality ?? 0.92;
 
   onProgress?.(15, 'Reading workbook & formatting worksheets...');
+  const XLSX = await import('xlsx');
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
   if (wb.SheetNames.length === 0) {
@@ -1305,11 +1310,16 @@ export async function convertExcelToImages(
   }
 
   onProgress?.(42, 'Rendering spreadsheet gridlines & cells...');
-  const sheetCanvases = renderExcelSheetCanvases(wb, file.name, {
-    sheetNames: options.sheetNames,
-    widthPx,
-    rowsPerPage: 34,
-  });
+  const sheetCanvases = renderExcelSheetCanvases(
+    wb,
+    file.name,
+    {
+      sheetNames: options.sheetNames,
+      widthPx,
+      rowsPerPage: 34,
+    },
+    XLSX
+  );
 
   const base = cleanBaseName(file.name);
   const pages: ExcelRenderedPage[] = [];
@@ -1336,6 +1346,7 @@ export async function convertExcelToImages(
   let zipBlob: Blob | null = null;
   if (pages.length > 1) {
     onProgress?.(94, 'Archiving spreadsheet images into ZIP...');
+    const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     for (const p of pages) {
       zip.file(p.fileName, p.blob);
@@ -1368,6 +1379,7 @@ export async function convertExcelToPdf(
   const paper = options.paperSize || 'a4';
 
   onProgress?.(16, 'Parsing spreadsheet workbook...');
+  const XLSX = await import('xlsx');
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
   if (wb.SheetNames.length === 0) {
@@ -1378,11 +1390,16 @@ export async function convertExcelToPdf(
   const rowsPerPage = orientation === 'landscape' ? 32 : 44;
 
   onProgress?.(45, 'Composing formatted spreadsheet pages...');
-  const renderedSheets = renderExcelSheetCanvases(wb, file.name, {
-    sheetNames: options.sheetNames,
-    widthPx,
-    rowsPerPage,
-  });
+  const renderedSheets = renderExcelSheetCanvases(
+    wb,
+    file.name,
+    {
+      sheetNames: options.sheetNames,
+      widthPx,
+      rowsPerPage,
+    },
+    XLSX
+  );
 
   const baseDims = paper === 'letter' ? { s: 612, l: 792 } : { s: 595.28, l: 841.89 };
   const pageW = orientation === 'landscape' ? baseDims.l : baseDims.s;
@@ -1457,6 +1474,7 @@ export async function convertPdfToExcel(
   const pdf = await pdfjsLib.getDocument({ data: buffer, useSystemFonts: true }).promise;
   const pageCount: number = pdf.numPages;
 
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const combinedRows: string[][] = [];
   let totalRows = 0;
@@ -1603,6 +1621,7 @@ export async function convertPdfToPpt(
   const pdf = await pdfjsLib.getDocument({ data: buffer, useSystemFonts: true }).promise;
   const numPages: number = pdf.numPages;
 
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   const thumbnails: string[] = [];
 

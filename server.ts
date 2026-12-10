@@ -1,8 +1,10 @@
 import 'dotenv/config';
 import express from 'express';
 import type { Request, Response } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { injectRouteSeoIntoHtml } from './src/constants/routeMeta.ts';
 import { executePaperLinkChat } from './api/chat.ts';
 import type { ChatRequestBody } from './api/chat.ts';
 import {
@@ -150,12 +152,47 @@ async function createAppServer() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
+    app.use(async (req: Request, res: Response, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      const reqPath = req.path || '/';
+      if (
+        reqPath.startsWith('/api') ||
+        reqPath.startsWith('/@') ||
+        reqPath.startsWith('/src/') ||
+        reqPath.startsWith('/node_modules/') ||
+        reqPath.startsWith('/assets/') ||
+        reqPath.startsWith('/__') ||
+        path.extname(reqPath)
+      ) {
+        return next();
+      }
+      try {
+        const indexPath = path.resolve(__dirname, 'index.html');
+        const template = fs.readFileSync(indexPath, 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, template);
+        const { html, isNotFound } = injectRouteSeoIntoHtml(transformed, reqPath);
+        res
+          .status(isNotFound ? 404 : 200)
+          .set({ 'Content-Type': 'text/html; charset=utf-8' })
+          .end(html);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.use(express.static(distPath, { index: false }));
+    app.get('*', (req: Request, res: Response) => {
+      const template = fs.readFileSync(path.join(distPath, 'index.html'), 'utf-8');
+      const { html, isNotFound } = injectRouteSeoIntoHtml(template, req.path || '/');
+      res
+        .status(isNotFound ? 404 : 200)
+        .set({ 'Content-Type': 'text/html; charset=utf-8' })
+        .end(html);
     });
   }
 

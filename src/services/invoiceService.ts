@@ -1,4 +1,3 @@
-import { PDFDocument } from 'pdf-lib';
 import QRCode from 'qrcode';
 
 export type InvoicePaymentStatus = 'paid' | 'partial' | 'pending';
@@ -7,7 +6,6 @@ export type InvoiceThemeId =
   | 'cobalt'
   | 'slate'
   | 'emerald'
-  | 'gold'
   | 'indigo'
   | 'mono';
 
@@ -17,16 +15,14 @@ export interface InvoiceTheme {
   primary: string;
   accent: string;
   softBg: string;
-  ink: string;
 }
 
 export const INVOICE_THEMES: InvoiceTheme[] = [
-  { id: 'cobalt', name: 'Classic Cobalt', primary: '#1D4ED8', accent: '#2563EB', softBg: '#EFF6FF', ink: '#0F172A' },
-  { id: 'slate', name: 'Executive Slate', primary: '#0F172A', accent: '#334155', softBg: '#F1F5F9', ink: '#0F172A' },
-  { id: 'emerald', name: 'Emerald Ledger', primary: '#047857', accent: '#10B981', softBg: '#ECFDF5', ink: '#064E3B' },
-  { id: 'indigo', name: 'Royal Indigo', primary: '#4338CA', accent: '#6366F1', softBg: '#EEF2FF', ink: '#1E1B4B' },
-  { id: 'gold', name: 'Warm Gold', primary: '#92400E', accent: '#D97706', softBg: '#FFFBEB', ink: '#1C1917' },
-  { id: 'mono', name: 'Minimal Mono', primary: '#18181B', accent: '#52525B', softBg: '#F4F4F5', ink: '#18181B' },
+  { id: 'cobalt', name: 'Classic Blue', primary: '#1D4ED8', accent: '#2563EB', softBg: '#EFF6FF' },
+  { id: 'slate', name: 'Executive Slate', primary: '#0F172A', accent: '#334155', softBg: '#F1F5F9' },
+  { id: 'emerald', name: 'Emerald', primary: '#047857', accent: '#10B981', softBg: '#ECFDF5' },
+  { id: 'indigo', name: 'Royal Indigo', primary: '#4338CA', accent: '#6366F1', softBg: '#EEF2FF' },
+  { id: 'mono', name: 'Minimal Black', primary: '#18181B', accent: '#52525B', softBg: '#F4F4F5' },
 ];
 
 export interface InvoiceCurrency {
@@ -51,10 +47,9 @@ export const PAYMENT_METHODS = [
   'Bank Transfer',
   'Cash',
   'Credit / Debit Card',
-  'EasyPaisa / JazzCash',
-  'PayPal / Wise',
+  'Mobile Wallet',
+  'Online Transfer',
   'Cheque',
-  'Online Link',
 ];
 
 export interface InvoiceLineItem {
@@ -76,7 +71,7 @@ export interface InvoiceData {
   paymentMethod: string;
   transactionRef: string;
 
-  // Sender / Business (auto-filled from profile)
+  // Sender / Business (auto-filled from profile if available)
   businessName: string;
   senderName: string;
   senderRole: string;
@@ -125,10 +120,14 @@ export interface InvoiceTotals {
   balanceDue: number;
 }
 
+/**
+ * Clean configuration presets (theme, currency, default tax/payment mode)
+ * with NO fabricated mock items, amounts, or bank account numbers.
+ */
 export const BUILTIN_INVOICE_PRESETS: InvoiceSavedPreset[] = [
   {
-    id: 'builtin-freelance',
-    name: 'Freelance & Design',
+    id: 'builtin-standard',
+    name: 'Standard Blue',
     createdAt: 0,
     isBuiltIn: true,
     data: {
@@ -136,18 +135,25 @@ export const BUILTIN_INVOICE_PRESETS: InvoiceSavedPreset[] = [
       currency: 'USD',
       taxPercent: 0,
       paymentMethod: 'Bank Transfer',
-      items: [
-        { id: 'f1', description: 'Brand Identity & Logo Design Package', quantity: 1, unitPrice: 450 },
-        { id: 'f2', description: 'UI/UX Landing Page Design (Figma)', quantity: 1, unitPrice: 350 },
-        { id: 'f3', description: 'Source Files & Exported Asset Kit', quantity: 1, unitPrice: 100 },
-      ],
-      paymentInstructions: 'Bank: Meezan / Wise / Wire\nAccount Title: Your Name\nIBAN / Routing: Add your account number here',
-      notes: 'Thank you for your business! Please retain the attached receipt for your records.',
+      paymentStatus: 'paid',
     },
   },
   {
-    id: 'builtin-software',
-    name: 'IT & Software Dev',
+    id: 'builtin-retail-pos',
+    name: 'Retail / Cash POS',
+    createdAt: 0,
+    isBuiltIn: true,
+    data: {
+      themeId: 'slate',
+      currency: 'PKR',
+      taxPercent: 0,
+      paymentMethod: 'Cash',
+      paymentStatus: 'paid',
+    },
+  },
+  {
+    id: 'builtin-taxed-service',
+    name: 'Service + Tax',
     createdAt: 0,
     isBuiltIn: true,
     data: {
@@ -155,83 +161,33 @@ export const BUILTIN_INVOICE_PRESETS: InvoiceSavedPreset[] = [
       currency: 'USD',
       taxPercent: 5,
       paymentMethod: 'Bank Transfer',
-      items: [
-        { id: 's1', description: 'Full-Stack Web Application Development (Milestone 1)', quantity: 20, unitPrice: 45 },
-        { id: 's2', description: 'Cloud Hosting & Domain Configuration', quantity: 1, unitPrice: 120 },
-        { id: 's3', description: 'QA Testing & Deployment Support', quantity: 4, unitPrice: 40 },
-      ],
-      paymentInstructions: 'Payment accepted via Bank Wire, Wise, or PayPal.\nReference invoice number when transferring.',
-      notes: 'Includes 14 days of post-launch bug-fix warranty.',
+      paymentStatus: 'paid',
     },
   },
   {
-    id: 'builtin-retail',
-    name: 'Retail / Store Sale',
-    createdAt: 0,
-    isBuiltIn: true,
-    data: {
-      themeId: 'emerald',
-      currency: 'PKR',
-      taxPercent: 0,
-      paymentMethod: 'Cash',
-      items: [
-        { id: 'r1', description: 'Standard Product Item A', quantity: 2, unitPrice: 2500 },
-        { id: 'r2', description: 'Accessory Pack B', quantity: 1, unitPrice: 1200 },
-        { id: 'r3', description: 'Home Delivery / Packaging', quantity: 1, unitPrice: 300 },
-      ],
-      paymentInstructions: 'Cash / EasyPaisa / JazzCash / Bank Transfer accepted.',
-      notes: 'Goods once sold can be exchanged within 7 days with this receipt.',
-    },
-  },
-  {
-    id: 'builtin-consulting',
-    name: 'Consulting / Agency',
+    id: 'builtin-corporate',
+    name: 'Corporate Net-15',
     createdAt: 0,
     isBuiltIn: true,
     data: {
       themeId: 'slate',
       currency: 'USD',
-      taxPercent: 10,
-      paymentMethod: 'Bank Transfer',
-      items: [
-        { id: 'c1', description: 'Monthly Strategy & Growth Retainer', quantity: 1, unitPrice: 1200 },
-        { id: 'c2', description: 'Performance Audit & Executive Report', quantity: 1, unitPrice: 400 },
-      ],
-      paymentInstructions: 'Net 15 via Bank Transfer or Corporate Card.',
-      notes: 'Thank you for partnering with us. Reach out anytime for follow-up support.',
-    },
-  },
-  {
-    id: 'builtin-tuition',
-    name: 'Education / Tuition',
-    createdAt: 0,
-    isBuiltIn: true,
-    data: {
-      themeId: 'gold',
-      currency: 'PKR',
       taxPercent: 0,
-      paymentMethod: 'EasyPaisa / JazzCash',
-      items: [
-        { id: 'e1', description: 'Monthly Tuition / Course Fee', quantity: 1, unitPrice: 15000 },
-        { id: 'e2', description: 'Study Notes & Practice Material', quantity: 1, unitPrice: 1500 },
-      ],
-      paymentInstructions: 'Payable by the 10th of each month via Bank / EasyPaisa / JazzCash.',
-      notes: 'Keep this official fee receipt for academic registration verification.',
+      paymentMethod: 'Bank Transfer',
+      paymentStatus: 'pending',
     },
   },
   {
     id: 'builtin-minimal',
-    name: 'Blank / Minimal',
+    name: 'Minimal Mono',
     createdAt: 0,
     isBuiltIn: true,
     data: {
       themeId: 'mono',
       currency: 'USD',
       taxPercent: 0,
-      paymentMethod: 'Bank Transfer',
-      items: [{ id: 'm1', description: 'Service / Product Description', quantity: 1, unitPrice: 100 }],
-      paymentInstructions: '',
-      notes: 'Thank you for your business.',
+      paymentMethod: 'Cash',
+      paymentStatus: 'paid',
     },
   },
 ];
@@ -313,29 +269,28 @@ export function calculateInvoiceTotals(data: InvoiceData): InvoiceTotals {
 
 export function buildShortShareMessage(data: InvoiceData): string {
   const totals = calculateInvoiceTotals(data);
-  const from = data.businessName || data.senderName || 'Our Team';
-  const to = data.clientName || data.clientCompany || 'Valued Client';
+  const from = data.businessName.trim() || data.senderName.trim() || 'Us';
+  const to = data.clientName.trim() || data.clientCompany.trim() || 'Customer';
   const statusLabel =
     data.paymentStatus === 'paid'
-      ? 'PAID IN FULL'
+      ? 'Paid'
       : data.paymentStatus === 'partial'
-      ? `PARTIALLY PAID (Balance: ${formatMoney(totals.balanceDue, data.currency)})`
-      : `PAYMENT PENDING (Due: ${data.dueDate || 'On receipt'})`;
+      ? `Partial (Balance ${formatMoney(totals.balanceDue, data.currency)})`
+      : `Due (${formatMoney(totals.balanceDue, data.currency)})`;
 
   const lines = [
-    `Hello ${to},`,
+    `Hi ${to},`,
     ``,
-    `Please find attached your Invoice (${data.invoiceNumber}) & Receipt (${data.receiptNumber}) from ${from}.`,
-    `• Total Amount: ${formatMoney(totals.grandTotal, data.currency)}`,
-    `• Amount Paid: ${formatMoney(totals.amountPaid, data.currency)}`,
+    `Attached is Invoice ${data.invoiceNumber} & Receipt ${data.receiptNumber} from ${from}.`,
+    `• Total: ${formatMoney(totals.grandTotal, data.currency)}`,
+    `• Paid: ${formatMoney(totals.amountPaid, data.currency)}`,
     ...(totals.balanceDue > 0
       ? [`• Balance Due: ${formatMoney(totals.balanceDue, data.currency)}`]
       : []),
     `• Status: ${statusLabel}`,
     `• Date: ${data.issueDate}`,
-    ...(data.paymentMethod ? [`• Method: ${data.paymentMethod}`] : []),
     ``,
-    `Thank you for your business!`,
+    `Thank you!`,
     `— ${from}`,
   ];
   return lines.join('\n');
@@ -372,12 +327,13 @@ export function receiptNumberFromInvoice(invNo: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// High-DPI A4 Canvas Renderer (1240 x 1754 px — crisp at 150+ DPI)
+// Canvas Helpers
 // ---------------------------------------------------------------------------
 const PAGE_W = 1240;
 const PAGE_H = 1754;
+const RECEIPT_W = 576; // Authentic 80mm thermal printer width (~183 DPI)
 const FONT_SANS = '"Inter", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
-const FONT_MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+const FONT_MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 function loadImageSafe(src?: string): Promise<HTMLImageElement | null> {
   if (!src) return Promise.resolve(null);
@@ -456,6 +412,9 @@ function getTheme(id: InvoiceThemeId): InvoiceTheme {
   return INVOICE_THEMES.find((t) => t.id === id) || INVOICE_THEMES[0];
 }
 
+// ---------------------------------------------------------------------------
+// 1. A4 Professional Invoice Renderer (1240 x 1754)
+// ---------------------------------------------------------------------------
 export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   canvas.width = PAGE_W;
@@ -463,6 +422,11 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   const ctx = canvas.getContext('2d')!;
   const theme = getTheme(data.themeId);
   const totals = calculateInvoiceTotals(data);
+  const activeItems = data.items.filter(
+    (it) => it.description.trim() || (Number(it.unitPrice) || 0) > 0
+  );
+  const rowsToDraw = activeItems.length > 0 ? activeItems : data.items.slice(0, 1);
+
   const [logoImg, sigImg] = await Promise.all([
     loadImageSafe(data.logoUrl),
     loadImageSafe(data.signatureUrl),
@@ -481,18 +445,15 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
     }
   }
 
-  // White paper background
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
 
-  // Top accent bar
   ctx.fillStyle = theme.primary;
   ctx.fillRect(0, 0, PAGE_W, 18);
 
   const margin = 76;
   const contentW = PAGE_W - margin * 2;
 
-  // Header band
   let y = 70;
   let textStartX = margin;
 
@@ -505,10 +466,9 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
     textStartX = margin + drawW + 24;
   }
 
-  // Business name & sender details (left)
   ctx.fillStyle = '#0F172A';
   ctx.font = `800 32px ${FONT_SANS}`;
-  const brandTitle = data.businessName.trim() || data.senderName.trim() || 'Your Business Name';
+  const brandTitle = data.businessName.trim() || data.senderName.trim() || 'Invoice';
   ctx.fillText(brandTitle.slice(0, 38), textStartX, y + 32);
 
   ctx.fillStyle = '#475569';
@@ -533,7 +493,6 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
     leftY += 22;
   }
 
-  // Document title & status badge (right)
   ctx.textAlign = 'right';
   ctx.fillStyle = theme.primary;
   ctx.font = `900 50px ${FONT_SANS}`;
@@ -541,13 +500,12 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
 
   ctx.fillStyle = '#334155';
   ctx.font = `700 19px ${FONT_MONO}`;
-  ctx.fillText(data.invoiceNumber || 'INV-2026-001', PAGE_W - margin, y + 74);
+  ctx.fillText(data.invoiceNumber || 'INV-001', PAGE_W - margin, y + 74);
 
-  // Status pill
   const statusMap = {
     paid: { text: 'PAID', bg: '#DCFCE7', fg: '#166534', border: '#86EFAC' },
-    partial: { text: 'PARTIALLY PAID', bg: '#FEF3C7', fg: '#92400E', border: '#FCD34D' },
-    pending: { text: 'PAYMENT DUE', bg: '#FEE2E2', fg: '#991B1B', border: '#FCA5A5' },
+    partial: { text: 'PARTIAL', bg: '#DBEAFE', fg: '#1E40AF', border: '#93C5FD' },
+    pending: { text: 'DUE', bg: '#FEE2E2', fg: '#991B1B', border: '#FCA5A5' },
   }[data.paymentStatus];
   ctx.font = `800 14px ${FONT_SANS}`;
   const pillW = ctx.measureText(statusMap.text).width + 32;
@@ -564,7 +522,6 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   ctx.fillText(statusMap.text, pillX + pillW / 2, pillY + 20);
   ctx.textAlign = 'left';
 
-  // Divider
   y = Math.max(leftY + 24, 245);
   ctx.strokeStyle = '#E2E8F0';
   ctx.lineWidth = 2;
@@ -573,13 +530,11 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   ctx.lineTo(PAGE_W - margin, y);
   ctx.stroke();
 
-  // Bill To + Invoice Metadata card strip
   y += 30;
   const billW = 590;
   const metaX = margin + billW + 30;
   const metaW = contentW - billW - 30;
 
-  // Bill To card
   drawRoundedRect(ctx, margin, y, billW, 168, 16);
   ctx.fillStyle = '#F8FAFC';
   ctx.fill();
@@ -593,7 +548,7 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
 
   ctx.fillStyle = '#0F172A';
   ctx.font = `800 23px ${FONT_SANS}`;
-  ctx.fillText((data.clientName.trim() || 'Client Name').slice(0, 36), margin + 26, y + 64);
+  ctx.fillText((data.clientName.trim() || 'Customer').slice(0, 36), margin + 26, y + 64);
 
   ctx.fillStyle = '#475569';
   ctx.font = `500 16px ${FONT_SANS}`;
@@ -610,7 +565,6 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
     cy += 23;
   }
 
-  // Invoice meta card
   drawRoundedRect(ctx, metaX, y, metaW, 168, 16);
   ctx.fillStyle = theme.softBg;
   ctx.fill();
@@ -621,8 +575,8 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   const metaRows: [string, string][] = [
     ['ISSUE DATE', formatDisplayDate(data.issueDate)],
     ['DUE DATE', formatDisplayDate(data.dueDate)],
-    ['PAYMENT METHOD', data.paymentMethod || 'Bank Transfer'],
-    ['RECEIPT REF', data.receiptNumber || '—'],
+    ['METHOD', data.paymentMethod || '—'],
+    ['RECEIPT #', data.receiptNumber || '—'],
   ];
   let my = y + 36;
   for (const [label, val] of metaRows) {
@@ -638,14 +592,12 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   }
   ctx.textAlign = 'left';
 
-  // Items Table
   y += 206;
   const colDescX = margin + 22;
   const colQtyX = margin + contentW - 360;
   const colPriceX = margin + contentW - 200;
   const colTotalX = PAGE_W - margin - 22;
 
-  // Header bar
   drawRoundedRect(ctx, margin, y, contentW, 48, 12);
   ctx.fillStyle = theme.primary;
   ctx.fill();
@@ -661,11 +613,11 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   ctx.textAlign = 'left';
 
   y += 56;
-  const maxVisibleRows = Math.min(data.items.length, 10);
+  const maxVisibleRows = Math.min(rowsToDraw.length, 10);
   for (let i = 0; i < maxVisibleRows; i++) {
-    const item = data.items[i];
+    const item = rowsToDraw[i];
     ctx.font = `600 17px ${FONT_SANS}`;
-    const descLines = wrapText(ctx, item.description || 'Untitled item', 560, 2);
+    const descLines = wrapText(ctx, item.description || `Item ${i + 1}`, 560, 2);
     const rowH = descLines.length > 1 ? 66 : 52;
 
     if (i % 2 === 1) {
@@ -707,21 +659,23 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
     y += rowH;
   }
 
-  if (data.items.length > maxVisibleRows) {
+  if (rowsToDraw.length > maxVisibleRows) {
     ctx.fillStyle = '#64748B';
     ctx.font = `italic 14px ${FONT_SANS}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`+ ${data.items.length - maxVisibleRows} additional line item(s) included in subtotal`, colDescX, y + 26);
+    ctx.fillText(
+      `+ ${rowsToDraw.length - maxVisibleRows} additional item(s) included in total`,
+      colDescX,
+      y + 26
+    );
     y += 38;
   }
 
-  // Summary Block (Right) + Payment Instructions (Left)
   y += 32;
   const summaryW = 430;
   const summaryX = PAGE_W - margin - summaryW;
   const leftNotesW = contentW - summaryW - 44;
 
-  // Left: Payment Instructions & Notes
   let noteY = y;
   if (data.paymentInstructions.trim()) {
     ctx.fillStyle = theme.primary;
@@ -766,7 +720,7 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
       ctx.drawImage(qrImg, margin + 8, qy + 8, 108, 108);
       ctx.fillStyle = '#64748B';
       ctx.font = `600 12px ${FONT_MONO}`;
-      ctx.fillText('SCAN TO PAY / VERIFY', margin + 138, qy + 56);
+      ctx.fillText('SCAN TO PAY', margin + 138, qy + 56);
       ctx.fillStyle = '#0F172A';
       ctx.font = `500 13px ${FONT_SANS}`;
       const qrHint = wrapText(ctx, data.paymentQrLink.trim(), 380, 2);
@@ -774,7 +728,6 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
     }
   }
 
-  // Right: Totals Card
   let sy = y + 8;
   const drawTotalRow = (label: string, value: string, bold = false, color = '#334155') => {
     ctx.textAlign = 'left';
@@ -820,7 +773,6 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   );
   ctx.textAlign = 'left';
 
-  // Signature block near bottom right
   const footerTop = PAGE_H - 210;
   if (sigImg) {
     const maxSigW = 220;
@@ -850,7 +802,6 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   ctx.fillText(data.senderRole.trim() || 'Authorized Signature', PAGE_W - margin - 120, footerTop + 104);
   ctx.textAlign = 'left';
 
-  // Bottom bar
   ctx.strokeStyle = '#E2E8F0';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -860,11 +811,7 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
 
   ctx.fillStyle = '#64748B';
   ctx.font = `500 13px ${FONT_SANS}`;
-  ctx.fillText(
-    `${brandTitle}  ·  Invoice ${data.invoiceNumber}`,
-    margin,
-    PAGE_H - 42
-  );
+  ctx.fillText(`${brandTitle}  ·  Invoice ${data.invoiceNumber}`, margin, PAGE_H - 42);
   ctx.textAlign = 'right';
   ctx.fillText(`Issued ${formatDisplayDate(data.issueDate)}`, PAGE_W - margin, PAGE_H - 42);
   ctx.textAlign = 'left';
@@ -872,342 +819,344 @@ export async function renderInvoiceCanvas(data: InvoiceData): Promise<HTMLCanvas
   return canvas;
 }
 
+// ---------------------------------------------------------------------------
+// 2. Authentic 80mm Black & White Thermal POS Receipt Renderer (576px wide)
+//    Strictly #000000 on #FFFFFF for the SAME Customer
+// ---------------------------------------------------------------------------
 export async function renderReceiptCanvas(data: InvoiceData): Promise<HTMLCanvasElement> {
-  const canvas = document.createElement('canvas');
-  canvas.width = PAGE_W;
-  canvas.height = PAGE_H;
-  const ctx = canvas.getContext('2d')!;
-  const theme = getTheme(data.themeId);
   const totals = calculateInvoiceTotals(data);
+  const activeItems = data.items.filter(
+    (it) => it.description.trim() || (Number(it.unitPrice) || 0) > 0
+  );
+  const rowsToDraw = activeItems.length > 0 ? activeItems : data.items.slice(0, 1);
+
   const [logoImg, sigImg] = await Promise.all([
     loadImageSafe(data.logoUrl),
     loadImageSafe(data.signatureUrl),
   ]);
 
-  // Subtle paper background with framed official receipt card
-  ctx.fillStyle = '#F8FAFC';
-  ctx.fillRect(0, 0, PAGE_W, PAGE_H);
-
-  const pad = 54;
-  const cardW = PAGE_W - pad * 2;
-  const cardH = PAGE_H - pad * 2;
-
-  drawRoundedRect(ctx, pad, pad, cardW, cardH, 24);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.strokeStyle = '#CBD5E1';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Top banner inside card
-  ctx.save();
-  drawRoundedRect(ctx, pad, pad, cardW, 210, 24);
-  ctx.clip();
-  ctx.fillStyle = theme.primary;
-  ctx.fillRect(pad, pad, cardW, 210);
-  // Crisp bottom square edges
-  ctx.fillRect(pad, pad + 160, cardW, 50);
-  ctx.restore();
-
-  const innerX = pad + 56;
-  const innerRight = pad + cardW - 56;
-  const innerW = innerRight - innerX;
-
-  let textX = innerX;
-  if (logoImg) {
-    const boxSize = 86;
-    drawRoundedRect(ctx, innerX, pad + 58, boxSize, boxSize, 16);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
-    const ratio = logoImg.width / Math.max(1, logoImg.height);
-    const dw = Math.min(72, 72 * ratio);
-    const dh = dw / Math.max(0.1, ratio);
-    ctx.drawImage(logoImg, innerX + (boxSize - dw) / 2, pad + 58 + (boxSize - dh) / 2, dw, dh);
-    textX = innerX + boxSize + 24;
-  }
-
-  const brandTitle = data.businessName.trim() || data.senderName.trim() || 'Your Business Name';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `800 32px ${FONT_SANS}`;
-  ctx.fillText(brandTitle.slice(0, 34), textX, pad + 96);
-
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = `500 16px ${FONT_SANS}`;
-  const subContact = [data.senderPhone.trim(), data.senderEmail.trim()].filter(Boolean).join('  ·  ');
-  if (subContact) ctx.fillText(subContact.slice(0, 56), textX, pad + 128);
-  if (data.senderAddress.trim()) {
-    ctx.fillText(data.senderAddress.trim().slice(0, 58), textX, pad + 154);
-  }
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  ctx.font = `800 14px ${FONT_MONO}`;
-  ctx.fillText('OFFICIAL PAYMENT', innerRight, pad + 78);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `900 44px ${FONT_SANS}`;
-  ctx.fillText('RECEIPT', innerRight, pad + 126);
-  ctx.font = `700 18px ${FONT_MONO}`;
-  ctx.fillText(data.receiptNumber || receiptNumberFromInvoice(data.invoiceNumber), innerRight, pad + 158);
-  ctx.textAlign = 'left';
-
-  // Big Amount Received Hero Strip
-  let y = pad + 252;
-  drawRoundedRect(ctx, innerX, y, innerW, 138, 18);
-  ctx.fillStyle = data.paymentStatus === 'paid' ? '#ECFDF5' : data.paymentStatus === 'partial' ? '#FFFBEB' : '#FEF2F2';
-  ctx.fill();
-  ctx.strokeStyle = data.paymentStatus === 'paid' ? '#6EE7B7' : data.paymentStatus === 'partial' ? '#FCD34D' : '#FCA5A5';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  const heroTitle =
-    data.paymentStatus === 'paid'
-      ? 'AMOUNT RECEIVED — PAID IN FULL'
-      : data.paymentStatus === 'partial'
-      ? 'PARTIAL PAYMENT RECEIVED'
-      : 'AWAITING PAYMENT';
-  const heroColor =
-    data.paymentStatus === 'paid' ? '#047857' : data.paymentStatus === 'partial' ? '#B45309' : '#B91C1C';
-
-  ctx.fillStyle = heroColor;
-  ctx.font = `800 15px ${FONT_MONO}`;
-  ctx.fillText(heroTitle, innerX + 34, y + 44);
-
-  ctx.fillStyle = '#0F172A';
-  ctx.font = `900 48px ${FONT_MONO}`;
-  ctx.fillText(formatMoney(totals.amountPaid, data.currency), innerX + 34, y + 104);
-
-  // Circular stamp badge on right of hero strip
-  const stampCx = innerRight - 108;
-  const stampCy = y + 69;
-  ctx.save();
-  ctx.translate(stampCx, stampCy);
-  ctx.rotate(-0.18);
-  ctx.beginPath();
-  ctx.arc(0, 0, 48, 0, Math.PI * 2);
-  ctx.strokeStyle = heroColor;
-  ctx.lineWidth = 3.5;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, 40, 0, Math.PI * 2);
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = heroColor;
-  ctx.font = `900 16px ${FONT_MONO}`;
-  ctx.fillText(
-    data.paymentStatus === 'paid' ? 'PAID' : data.paymentStatus === 'partial' ? 'PARTIAL' : 'PENDING',
-    0,
-    5
-  );
-  ctx.restore();
-  ctx.textAlign = 'left';
-
-  // Received From & Payment Metadata Grid
-  y += 176;
-  const halfW = (innerW - 28) / 2;
-
-  const drawInfoBox = (bx: number, title: string, rows: [string, string][]) => {
-    drawRoundedRect(ctx, bx, y, halfW, 198, 16);
-    ctx.fillStyle = '#F8FAFC';
-    ctx.fill();
-    ctx.strokeStyle = '#E2E8F0';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.fillStyle = theme.primary;
-    ctx.font = `800 13px ${FONT_MONO}`;
-    ctx.fillText(title, bx + 24, y + 34);
-
-    let ry = y + 66;
-    for (const [k, v] of rows) {
-      ctx.fillStyle = '#64748B';
-      ctx.font = `600 13px ${FONT_SANS}`;
-      ctx.textAlign = 'left';
-      ctx.fillText(k, bx + 24, ry);
-      ctx.fillStyle = '#0F172A';
-      ctx.font = `700 15px ${FONT_SANS}`;
-      ctx.textAlign = 'right';
-      ctx.fillText((v || '—').slice(0, 28), bx + halfW - 24, ry);
-      ry += 32;
+  let qrImg: HTMLImageElement | null = null;
+  if (data.paymentQrLink?.trim()) {
+    try {
+      const qrUrl = await QRCode.toDataURL(data.paymentQrLink.trim(), {
+        width: 140,
+        margin: 1,
+        color: { dark: '#000000', light: '#FFFFFF' },
+      });
+      qrImg = await loadImageSafe(qrUrl);
+    } catch {
+      qrImg = null;
     }
-    ctx.textAlign = 'left';
+  }
+
+  // First pass: measure exact thermal roll height dynamically
+  const padX = 28;
+  const innerW = RECEIPT_W - padX * 2;
+  const dummy = document.createElement('canvas').getContext('2d')!;
+
+  let estimatedH = 38;
+  if (logoImg) estimatedH += 78;
+  estimatedH += 34; // Business Name
+  if (data.senderAddress.trim()) estimatedH += 22;
+  if (data.senderPhone.trim() || data.senderEmail.trim()) estimatedH += 22;
+  if (data.senderTaxId.trim()) estimatedH += 22;
+  estimatedH += 72; // Banner + dashed divider
+
+  // Customer & Receipt Meta
+  estimatedH += 26 * 4;
+  if (data.clientCompany.trim()) estimatedH += 24;
+  if (data.clientPhone.trim()) estimatedH += 24;
+  if (data.clientAddress.trim()) estimatedH += 24;
+  if (data.transactionRef.trim()) estimatedH += 24;
+  estimatedH += 34; // Dashed divider + item header
+
+  // Items
+  dummy.font = `700 15px ${FONT_MONO}`;
+  for (const it of rowsToDraw) {
+    const lines = wrapText(dummy, it.description || 'Item', 280, 3);
+    estimatedH += 28 + Math.max(0, lines.length - 1) * 19 + 22;
+  }
+
+  // Totals
+  estimatedH += 44; // Dashed line + Subtotal
+  if (totals.discountAmount > 0) estimatedH += 26;
+  if (totals.taxAmount > 0) estimatedH += 26;
+  estimatedH += 94; // Bold Total + Paid + Balance
+  estimatedH += 80; // B&W Stamp box
+  if (sigImg) estimatedH += 82;
+  if (qrImg) estimatedH += 146;
+  if (data.notes.trim()) estimatedH += 66;
+  estimatedH += 110; // Barcode strip + Thank you footer + tear edge
+
+  const totalH = Math.max(820, estimatedH);
+  const canvas = document.createElement('canvas');
+  canvas.width = RECEIPT_W;
+  canvas.height = totalH;
+  const ctx = canvas.getContext('2d')!;
+
+  // Pure white paper & pure black ink
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, RECEIPT_W, totalH);
+  ctx.fillStyle = '#000000';
+  ctx.strokeStyle = '#000000';
+
+  const drawDashedLine = (lineY: number, thick = false) => {
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = thick ? 2 : 1.5;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(padX, lineY);
+    ctx.lineTo(RECEIPT_W - padX, lineY);
+    ctx.stroke();
+    ctx.restore();
   };
 
-  drawInfoBox(innerX, 'RECEIVED FROM', [
-    ['Name', data.clientName.trim() || 'Client'],
-    ['Company', data.clientCompany.trim() || '—'],
-    ['Email', data.clientEmail.trim() || '—'],
-    ['Phone', data.clientPhone.trim() || '—'],
-  ]);
+  let y = 34;
 
-  drawInfoBox(innerX + halfW + 28, 'PAYMENT DETAILS', [
-    ['Invoice #', data.invoiceNumber || '—'],
-    ['Payment Date', formatDisplayDate(data.paymentDate || data.issueDate)],
-    ['Method', data.paymentMethod || 'Bank Transfer'],
-    ['Reference', data.transactionRef.trim() || '—'],
-  ]);
+  // Optional B&W grayscale logo centered
+  if (logoImg) {
+    const ratio = logoImg.width / Math.max(1, logoImg.height);
+    const drawH = 60;
+    const drawW = Math.min(160, drawH * ratio);
+    ctx.save();
+    ctx.filter = 'grayscale(100%) contrast(135%)';
+    ctx.drawImage(logoImg, (RECEIPT_W - drawW) / 2, y, drawW, drawH);
+    ctx.restore();
+    y += 74;
+  }
 
-  // Compact Itemized Breakdown
-  y += 238;
-  ctx.fillStyle = '#0F172A';
-  ctx.font = `800 15px ${FONT_MONO}`;
-  ctx.fillText('PAYMENT FOR (SUMMARY)', innerX, y);
-  y += 18;
+  // Centered Business Header
+  const brandTitle = (data.businessName.trim() || data.senderName.trim() || 'STORE RECEIPT').toUpperCase();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#000000';
+  ctx.font = `900 22px ${FONT_MONO}`;
+  ctx.fillText(brandTitle.slice(0, 32), RECEIPT_W / 2, y + 20);
+  y += 30;
 
-  drawRoundedRect(ctx, innerX, y, innerW, 42, 10);
-  ctx.fillStyle = theme.softBg;
-  ctx.fill();
-  ctx.fillStyle = theme.primary;
-  ctx.font = `800 12px ${FONT_MONO}`;
-  ctx.fillText('DESCRIPTION', innerX + 20, y + 26);
-  ctx.textAlign = 'right';
-  ctx.fillText('QTY × RATE', innerRight - 180, y + 26);
-  ctx.fillText('TOTAL', innerRight - 20, y + 26);
+  ctx.font = `500 13px ${FONT_MONO}`;
+  if (data.senderAddress.trim()) {
+    ctx.fillText(data.senderAddress.trim().slice(0, 44), RECEIPT_W / 2, y + 12);
+    y += 20;
+  }
+  const contactLine = [data.senderPhone.trim(), data.senderEmail.trim()].filter(Boolean).join(' | ');
+  if (contactLine) {
+    ctx.fillText(contactLine.slice(0, 46), RECEIPT_W / 2, y + 12);
+    y += 20;
+  }
+  if (data.senderTaxId.trim()) {
+    ctx.fillText(`TAX ID: ${data.senderTaxId.trim()}`, RECEIPT_W / 2, y + 12);
+    y += 20;
+  }
+
+  y += 10;
+  // Crisp Inverted B&W Banner: 80mm Official Receipt
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(padX, y, innerW, 38);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `900 16px ${FONT_MONO}`;
+  ctx.fillText('OFFICIAL PAYMENT RECEIPT', RECEIPT_W / 2, y + 25);
+  ctx.fillStyle = '#000000';
   ctx.textAlign = 'left';
 
-  y += 48;
-  const maxRows = Math.min(data.items.length, 8);
-  for (let i = 0; i < maxRows; i++) {
-    const it = data.items[i];
+  y += 58;
+  const drawPair = (label: string, val: string) => {
+    ctx.font = `600 13px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(label, padX, y);
+    ctx.font = `800 13px ${FONT_MONO}`;
+    ctx.textAlign = 'right';
+    ctx.fillText((val || '—').slice(0, 28), RECEIPT_W - padX, y);
+    ctx.textAlign = 'left';
+    y += 23;
+  };
+
+  drawPair('RECEIPT #:', data.receiptNumber || 'RCP-001');
+  drawPair('INVOICE #:', data.invoiceNumber || 'INV-001');
+  drawPair('DATE:', formatDisplayDate(data.paymentDate || data.issueDate));
+  drawPair('CUSTOMER:', data.clientName.trim() || 'Walk-in Customer');
+  if (data.clientCompany.trim()) drawPair('COMPANY:', data.clientCompany.trim());
+  if (data.clientPhone.trim()) drawPair('PHONE:', data.clientPhone.trim());
+  if (data.clientAddress.trim()) drawPair('ADDRESS:', data.clientAddress.trim());
+  drawPair('PAY METHOD:', data.paymentMethod || 'Cash');
+  if (data.transactionRef.trim()) drawPair('TXN REF:', data.transactionRef.trim());
+
+  y += 4;
+  drawDashedLine(y, true);
+  y += 22;
+
+  // Item Table Header
+  ctx.font = `800 13px ${FONT_MONO}`;
+  ctx.textAlign = 'left';
+  ctx.fillText('ITEM', padX, y);
+  ctx.textAlign = 'right';
+  ctx.fillText('TOTAL', RECEIPT_W - padX, y);
+  ctx.textAlign = 'left';
+  y += 10;
+  drawDashedLine(y);
+  y += 22;
+
+  // Item Rows
+  for (let i = 0; i < rowsToDraw.length; i++) {
+    const it = rowsToDraw[i];
     const qty = Math.max(0, Number(it.quantity) || 0);
     const rate = Math.max(0, Number(it.unitPrice) || 0);
-    ctx.fillStyle = '#0F172A';
-    ctx.font = `600 16px ${FONT_SANS}`;
-    const desc = wrapText(ctx, it.description || 'Item', 540, 1)[0] || '';
-    ctx.fillText(desc, innerX + 20, y + 30);
+    const amt = qty * rate;
 
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#64748B';
-    ctx.font = `500 14px ${FONT_MONO}`;
-    ctx.fillText(`${qty} × ${formatMoney(rate, data.currency)}`, innerRight - 180, y + 30);
-    ctx.fillStyle = '#0F172A';
-    ctx.font = `700 16px ${FONT_MONO}`;
-    ctx.fillText(formatMoney(qty * rate, data.currency), innerRight - 20, y + 30);
-    ctx.textAlign = 'left';
-
-    ctx.strokeStyle = '#E2E8F0';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(innerX, y + 46);
-    ctx.lineTo(innerRight, y + 46);
-    ctx.stroke();
-    y += 46;
-  }
-
-  if (data.items.length > maxRows) {
-    ctx.fillStyle = '#64748B';
-    ctx.font = `italic 14px ${FONT_SANS}`;
-    ctx.fillText(`+ ${data.items.length - maxRows} more item(s)`, innerX + 20, y + 26);
-    y += 34;
-  }
-
-  // Receipt Totals Strip
-  y += 28;
-  drawRoundedRect(ctx, innerX, y, innerW, 130, 16);
-  ctx.fillStyle = '#F8FAFC';
-  ctx.fill();
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  const third = innerW / 3;
-  const cols: { label: string; value: string; color: string }[] = [
-    { label: 'INVOICE TOTAL', value: formatMoney(totals.grandTotal, data.currency), color: '#0F172A' },
-    { label: 'AMOUNT PAID', value: formatMoney(totals.amountPaid, data.currency), color: '#047857' },
-    {
-      label: 'BALANCE REMAINING',
-      value: formatMoney(totals.balanceDue, data.currency),
-      color: totals.balanceDue > 0 ? '#B91C1C' : '#047857',
-    },
-  ];
-  cols.forEach((col, i) => {
-    const cx = innerX + i * third + third / 2;
-    if (i > 0) {
-      ctx.strokeStyle = '#E2E8F0';
-      ctx.beginPath();
-      ctx.moveTo(innerX + i * third, y + 24);
-      ctx.lineTo(innerX + i * third, y + 106);
-      ctx.stroke();
+    ctx.font = `700 14px ${FONT_MONO}`;
+    const descLines = wrapText(ctx, it.description || `Item ${i + 1}`, 320, 3);
+    for (const dl of descLines) {
+      ctx.fillText(dl, padX, y);
+      y += 19;
     }
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#64748B';
-    ctx.font = `800 12px ${FONT_MONO}`;
-    ctx.fillText(col.label, cx, y + 46);
-    ctx.fillStyle = col.color;
-    ctx.font = `900 28px ${FONT_MONO}`;
-    ctx.fillText(col.value, cx, y + 90);
-  });
-  ctx.textAlign = 'left';
 
-  if (totals.taxAmount > 0 || totals.discountAmount > 0) {
-    ctx.fillStyle = '#64748B';
-    ctx.font = `500 13px ${FONT_SANS}`;
-    const meta = [
-      `Subtotal: ${formatMoney(totals.subtotal, data.currency)}`,
-      totals.discountAmount > 0 ? `Discount: -${formatMoney(totals.discountAmount, data.currency)}` : '',
-      totals.taxAmount > 0 ? `Tax (${data.taxPercent}%): ${formatMoney(totals.taxAmount, data.currency)}` : '',
-    ]
-      .filter(Boolean)
-      .join('   ·   ');
-    ctx.fillText(meta, innerX + 8, y + 154);
+    ctx.font = `500 13px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(`  ${qty} x ${formatMoney(rate, data.currency)}`, padX, y);
+    ctx.font = `800 14px ${FONT_MONO}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(formatMoney(amt, data.currency), RECEIPT_W - padX, y);
+    ctx.textAlign = 'left';
+    y += 25;
   }
 
-  // Footer: Thank you note + Signature
-  const sigY = PAGE_H - pad - 185;
-  ctx.fillStyle = '#334155';
-  ctx.font = `600 17px ${FONT_SANS}`;
-  ctx.fillText('Acknowledgement', innerX, sigY + 14);
-  ctx.fillStyle = '#64748B';
-  ctx.font = `500 15px ${FONT_SANS}`;
-  const ackText =
-    data.notes.trim() ||
-    'This receipt confirms the recorded payment against the referenced invoice. Thank you for your business!';
-  wrapText(ctx, ackText, 560, 3).forEach((ln, idx) => {
-    ctx.fillText(ln, innerX, sigY + 42 + idx * 22);
-  });
+  drawDashedLine(y, true);
+  y += 24;
+
+  // Totals Section
+  const drawTotal = (label: string, val: string, isGrand = false) => {
+    ctx.font = `${isGrand ? '900 19px' : '600 14px'} ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(label, padX, y);
+    ctx.font = `${isGrand ? '900 20px' : '700 14px'} ${FONT_MONO}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(val, RECEIPT_W - padX, y);
+    ctx.textAlign = 'left';
+    y += isGrand ? 30 : 24;
+  };
+
+  drawTotal('SUBTOTAL', formatMoney(totals.subtotal, data.currency));
+  if (totals.discountAmount > 0) {
+    drawTotal('DISCOUNT', `- ${formatMoney(totals.discountAmount, data.currency)}`);
+  }
+  if (totals.taxAmount > 0) {
+    drawTotal(`TAX (${data.taxPercent}%)`, formatMoney(totals.taxAmount, data.currency));
+  }
+
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padX, y - 6);
+  ctx.lineTo(RECEIPT_W - padX, y - 6);
+  ctx.stroke();
+  y += 18;
+
+  drawTotal('TOTAL', formatMoney(totals.grandTotal, data.currency), true);
+  drawTotal('AMOUNT PAID', formatMoney(totals.amountPaid, data.currency));
+  drawTotal('BALANCE DUE', formatMoney(totals.balanceDue, data.currency));
+
+  y += 10;
+  // Monochrome Status Stamp Box
+  const statusText =
+    data.paymentStatus === 'paid'
+      ? '** PAID IN FULL **'
+      : data.paymentStatus === 'partial'
+      ? '** PARTIAL PAYMENT **'
+      : '** PAYMENT DUE **';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(padX + 52, y, innerW - 104, 42);
+  ctx.textAlign = 'center';
+  ctx.font = `900 16px ${FONT_MONO}`;
+  ctx.fillText(statusText, RECEIPT_W / 2, y + 27);
+  ctx.textAlign = 'left';
+  y += 62;
 
   if (sigImg) {
     const ratio = sigImg.width / Math.max(1, sigImg.height);
-    const sw = Math.min(210, 68 * ratio);
+    const sw = Math.min(160, 48 * ratio);
     const sh = sw / Math.max(0.1, ratio);
-    ctx.drawImage(sigImg, innerRight - 240 + (240 - sw) / 2, sigY + 48 - sh, sw, sh);
+    ctx.save();
+    ctx.filter = 'grayscale(100%) contrast(150%)';
+    ctx.drawImage(sigImg, (RECEIPT_W - sw) / 2, y, sw, sh);
+    ctx.restore();
+    y += sh + 6;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(RECEIPT_W / 2 - 90, y);
+    ctx.lineTo(RECEIPT_W / 2 + 90, y);
+    ctx.stroke();
+    y += 18;
+    ctx.textAlign = 'center';
+    ctx.font = `600 11px ${FONT_MONO}`;
+    ctx.fillText(
+      (data.senderName.trim() || 'Authorized Signature').slice(0, 30),
+      RECEIPT_W / 2,
+      y
+    );
+    ctx.textAlign = 'left';
+    y += 22;
   }
-  ctx.strokeStyle = '#CBD5E1';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(innerRight - 240, sigY + 56);
-  ctx.lineTo(innerRight, sigY + 56);
-  ctx.stroke();
+
+  if (qrImg) {
+    ctx.drawImage(qrImg, (RECEIPT_W - 110) / 2, y, 110, 110);
+    y += 126;
+  }
+
+  if (data.notes.trim()) {
+    drawDashedLine(y);
+    y += 20;
+    ctx.textAlign = 'center';
+    ctx.font = `500 12px ${FONT_MONO}`;
+    const nLines = wrapText(ctx, data.notes, innerW, 3);
+    for (const nl of nLines) {
+      ctx.fillText(nl, RECEIPT_W / 2, y);
+      y += 18;
+    }
+    ctx.textAlign = 'left';
+    y += 8;
+  }
+
+  drawDashedLine(y, true);
+  y += 24;
+
+  // Authentic POS receipt barcode bars at bottom
+  const seedStr = `${data.receiptNumber}${data.invoiceNumber}`;
+  let bx = padX + 44;
+  const barEnd = RECEIPT_W - padX - 44;
+  let idx = 0;
+  while (bx < barEnd) {
+    const ch = seedStr.charCodeAt(idx % Math.max(1, seedStr.length)) || 65;
+    const bw = ((ch + idx * 3) % 3) + 1.5;
+    const gap = ((ch + idx) % 3) + 2;
+    if (bx + bw <= barEnd) {
+      ctx.fillRect(bx, y, bw, 32);
+    }
+    bx += bw + gap;
+    idx++;
+  }
+  y += 50;
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#0F172A';
-  ctx.font = `700 15px ${FONT_SANS}`;
+  ctx.font = `800 13px ${FONT_MONO}`;
+  ctx.fillText('THANK YOU FOR YOUR BUSINESS!', RECEIPT_W / 2, y);
+  ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillText(
-    data.senderName.trim() || data.businessName.trim() || 'Authorized Signatory',
-    innerRight - 120,
-    sigY + 80
+    `${data.receiptNumber} · ${formatDisplayDate(data.paymentDate || data.issueDate)}`,
+    RECEIPT_W / 2,
+    y + 18
   );
-  ctx.fillStyle = '#64748B';
-  ctx.font = `500 13px ${FONT_SANS}`;
-  ctx.fillText('Received By', innerRight - 120, sigY + 100);
-  ctx.textAlign = 'left';
 
-  // Bottom verification line
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.beginPath();
-  ctx.moveTo(innerX, PAGE_H - pad - 54);
-  ctx.lineTo(innerRight, PAGE_H - pad - 54);
-  ctx.stroke();
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = `600 12px ${FONT_MONO}`;
-  ctx.fillText(
-    `RECEIPT ${data.receiptNumber}  ·  LINKED TO ${data.invoiceNumber}`,
-    innerX,
-    PAGE_H - pad - 24
-  );
-  ctx.textAlign = 'right';
-  ctx.fillText(formatDisplayDate(data.paymentDate || data.issueDate), innerRight, PAGE_H - pad - 24);
-  ctx.textAlign = 'left';
+  // Crisp serrated thermal cut bottom border
+  const finalH = y + 40;
+  if (finalH < totalH) {
+    const cropped = document.createElement('canvas');
+    cropped.width = RECEIPT_W;
+    cropped.height = finalH;
+    const cctx = cropped.getContext('2d')!;
+    cctx.fillStyle = '#FFFFFF';
+    cctx.fillRect(0, 0, RECEIPT_W, finalH);
+    cctx.drawImage(canvas, 0, 0);
+    return cropped;
+  }
 
   return canvas;
 }
@@ -1229,22 +1178,29 @@ export async function renderCombinedPngBlob(
   invoiceCanvas: HTMLCanvasElement,
   receiptCanvas: HTMLCanvasElement
 ): Promise<Blob> {
-  const gap = 40;
+  const gap = 48;
+  const targetH = Math.max(invoiceCanvas.height, receiptCanvas.height);
   const out = document.createElement('canvas');
-  out.width = PAGE_W * 2 + gap * 3;
-  out.height = PAGE_H + gap * 2;
+  out.width = invoiceCanvas.width + receiptCanvas.width + gap * 3;
+  out.height = targetH + gap * 2;
   const ctx = out.getContext('2d')!;
   ctx.fillStyle = '#E2E8F0';
   ctx.fillRect(0, 0, out.width, out.height);
   ctx.drawImage(invoiceCanvas, gap, gap);
-  ctx.drawImage(receiptCanvas, gap * 2 + PAGE_W, gap);
+  ctx.drawImage(receiptCanvas, gap * 2 + invoiceCanvas.width, gap);
   return canvasToPngBlob(out);
 }
 
+/**
+ * Exports one or more canvases to PDF.
+ * A4 canvases (1240x1754) export at A4 (595.28 x 841.89 pt).
+ * Narrow 80mm thermal receipt canvases (576px wide) export at true 80mm thermal PDF width (226.77 pt).
+ */
 export async function canvasesToPdfBlob(canvases: HTMLCanvasElement[]): Promise<Blob> {
+  const { PDFDocument } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const A4_W = 595.28;
-  const A4_H = 841.89;
+  const THERMAL_80MM_W = 226.77; // 80mm in PostScript points
 
   for (const canvas of canvases) {
     const jpegUrl = canvas.toDataURL('image/jpeg', 0.94);
@@ -1253,8 +1209,12 @@ export async function canvasesToPdfBlob(canvases: HTMLCanvasElement[]): Promise<
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     const embedded = await pdfDoc.embedJpg(bytes);
-    const page = pdfDoc.addPage([A4_W, A4_H]);
-    page.drawImage(embedded, { x: 0, y: 0, width: A4_W, height: A4_H });
+
+    const isThermal = canvas.width <= 700;
+    const pageW = isThermal ? THERMAL_80MM_W : A4_W;
+    const pageH = (canvas.height / Math.max(1, canvas.width)) * pageW;
+    const page = pdfDoc.addPage([pageW, pageH]);
+    page.drawImage(embedded, { x: 0, y: 0, width: pageW, height: pageH });
   }
 
   const pdfBytes = await pdfDoc.save();

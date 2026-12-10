@@ -168,6 +168,79 @@ service cloud.firestore {
         && (!('updatedAt' in data) || (data.updatedAt is number && data.updatedAt > 0));
     }
 
+    function isValidInvoiceClient(data) {
+      return data.keys().hasAll(['id', 'name', 'userEmail', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'phone', 'email', 'address', 'taxId', 'notes', 'userEmail', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
+        && data.userEmail is string && data.userEmail.size() <= 254
+        && isOwnerEmail(data.userEmail)
+        && data.createdAt is number && data.createdAt > 0
+        && data.updatedAt is number && data.updatedAt > 0
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 48))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 350))
+        && (!('taxId' in data) || (data.taxId is string && data.taxId.size() <= 64))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    function isValidInvoiceCatalogItem(data) {
+      return data.keys().hasAll(['id', 'description', 'unitPrice', 'defaultQty', 'userEmail', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'description', 'unitPrice', 'defaultQty', 'category', 'userEmail', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 200
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000000
+        && data.defaultQty is number && data.defaultQty > 0 && data.defaultQty <= 100000
+        && data.userEmail is string && data.userEmail.size() <= 254
+        && isOwnerEmail(data.userEmail)
+        && data.createdAt is number && data.createdAt > 0
+        && data.updatedAt is number && data.updatedAt > 0
+        && (!('category' in data) || (data.category is string && data.category.size() <= 60));
+    }
+
+    function isValidInvoicePreset(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'currency', 'taxRate', 'discount', 'discountType',
+          'paymentStatus', 'paymentMethod', 'notes', 'accentColor', 'templateStyle',
+          'userEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'currency', 'prefix', 'taxRate', 'discount', 'discountType',
+          'paymentStatus', 'paymentMethod', 'notes', 'accentColor', 'templateStyle',
+          'userEmail', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.currency is string && data.currency.size() > 0 && data.currency.size() <= 16
+        && (!('prefix' in data) || (data.prefix is string && data.prefix.size() <= 24))
+        && data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 100
+        && data.discount is number && data.discount >= 0 && data.discount <= 1000000000
+        && data.discountType is string && (data.discountType == 'percent' || data.discountType == 'fixed')
+        && data.paymentStatus is string && (data.paymentStatus in ['paid', 'unpaid', 'partial'])
+        && data.paymentMethod is string && data.paymentMethod.size() <= 48
+        && data.notes is string && data.notes.size() <= 600
+        && data.accentColor is string && data.accentColor.size() <= 32
+        && data.templateStyle is string && (data.templateStyle in ['executive', 'minimal', 'bold'])
+        && data.userEmail is string && data.userEmail.size() <= 254
+        && isOwnerEmail(data.userEmail)
+        && data.createdAt is number && data.createdAt > 0
+        && data.updatedAt is number && data.updatedAt > 0;
+    }
+
+    function isValidInvoiceCounter(data, userId) {
+      return data.keys().hasAll(['uid', 'userEmail', 'prefix', 'nextNumber', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'userEmail', 'prefix', 'nextNumber', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.userEmail is string && data.userEmail.size() <= 254
+        && isOwnerEmail(data.userEmail)
+        && data.prefix is string && data.prefix.size() <= 24
+        && data.nextNumber is number && data.nextNumber >= 1 && data.nextNumber <= 99999999
+        && data.createdAt is number && data.createdAt > 0
+        && data.updatedAt is number && data.updatedAt > 0;
+    }
+
     function isFeedbackAdmin() {
       return isSignedInVerified() && request.auth.token.email.lower() == 'atifubedsoomro@gmail.com';
     }
@@ -305,6 +378,69 @@ service cloud.firestore {
         && incoming().userEmail == existing().userEmail
         && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(stampId) && isOwnerEmail(existing().userEmail);
+    }
+
+    match /invoiceClients/{clientId} {
+      allow get: if isValidId(clientId) && isOwnerEmail(existing().userEmail);
+      allow list: if isSignedInVerified() && existing().userEmail == request.auth.token.email;
+      allow create: if isValidId(clientId) && isValidInvoiceClient(incoming()) && incoming().id == clientId;
+      allow update: if isValidId(clientId)
+        && isOwnerEmail(existing().userEmail)
+        && isValidInvoiceClient(incoming())
+        && incoming().id == existing().id
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(clientId) && isOwnerEmail(existing().userEmail);
+    }
+
+    match /invoiceCatalogItems/{itemId} {
+      allow get: if isValidId(itemId) && isOwnerEmail(existing().userEmail);
+      allow list: if isSignedInVerified() && existing().userEmail == request.auth.token.email;
+      allow create: if isValidId(itemId) && isValidInvoiceCatalogItem(incoming()) && incoming().id == itemId;
+      allow update: if isValidId(itemId)
+        && isOwnerEmail(existing().userEmail)
+        && isValidInvoiceCatalogItem(incoming())
+        && incoming().id == existing().id
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(itemId) && isOwnerEmail(existing().userEmail);
+    }
+
+    match /invoicePresets/{presetId} {
+      allow get: if isValidId(presetId) && isOwnerEmail(existing().userEmail);
+      allow list: if isSignedInVerified() && existing().userEmail == request.auth.token.email;
+      allow create: if isValidId(presetId) && isValidInvoicePreset(incoming()) && incoming().id == presetId;
+      allow update: if isValidId(presetId)
+        && isOwnerEmail(existing().userEmail)
+        && isValidInvoicePreset(incoming())
+        && incoming().id == existing().id
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(presetId) && isOwnerEmail(existing().userEmail);
+    }
+
+    match /invoiceCounters/{userId} {
+      allow get: if isSignedInVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && (resource == null || existing().uid == request.auth.uid);
+      allow list: if false;
+      allow create: if isSignedInVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidInvoiceCounter(incoming(), userId);
+      allow update: if isSignedInVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && existing().uid == request.auth.uid
+        && isValidInvoiceCounter(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedInVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && existing().uid == request.auth.uid;
     }
 
     match /publicReviews/{reviewId} {

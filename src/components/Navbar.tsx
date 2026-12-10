@@ -52,7 +52,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { MiniAiRobot, RobotExpression, RobotPromptItem } from './MiniAiRobot';
 import { PaperLinkLogo } from './PaperLinkLogo';
-import { SearchableToolItem, TopToolSearch } from './TopToolSearch';
+import { SearchableToolItem, TopToolSearch, openGlobalCommandPalette } from './TopToolSearch';
 import type { PdfToolTab } from './PdfToolsPanel';
 import type { ImageToolTab } from './ImageToolsPanel';
 import { BILLING_ENABLED } from '../services/subscriptionService';
@@ -344,7 +344,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<'tools' | 'image-tools' | null>(null);
   const [expandedMobileNav, setExpandedMobileNav] = useState<'tools' | 'image-tools' | null>(null);
   const [googleBtnHovered, setGoogleBtnHovered] = useState(false);
@@ -465,7 +464,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
     setOpenDropdown(null);
     setMobileMenuOpen(false);
-    setMobileSearchOpen(false);
   };
 
   // Measure exact button/rail landmarks inside barRef so the robot aligns cleanly without clipping
@@ -1061,16 +1059,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => {
-              setMobileSearchOpen((prev) => !prev);
               setMobileMenuOpen(false);
+              openGlobalCommandPalette();
             }}
-            className={`lg:hidden w-11 h-11 min-[480px]:w-9 min-[480px]:h-9 inline-flex items-center justify-center border rounded-full transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
-              mobileSearchOpen
-                ? 'border-[var(--pl-accent)] bg-white dark:bg-zinc-900 text-[var(--pl-accent-text)] dark:text-yellow-400 ring-2 ring-[var(--pl-accent)]/20'
-                : 'border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
-            }`}
-            aria-label={mobileSearchOpen ? 'Close tool search' : 'Search tools'}
-            title="Search tools"
+            className="lg:hidden w-11 h-11 min-[480px]:w-9 min-[480px]:h-9 inline-flex items-center justify-center border border-slate-200/95 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-blue-400 rounded-full shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all duration-150 cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            aria-label="Open command palette and tool search"
+            title="Command Palette (Cmd/Ctrl + K)"
           >
             <Search className="w-4 h-4" />
           </button>
@@ -1193,7 +1187,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={() => {
               setMobileMenuOpen((prev) => !prev);
-              setMobileSearchOpen(false);
             }}
             className="lg:hidden w-11 h-11 min-[480px]:w-9 min-[480px]:h-9 inline-flex items-center justify-center text-slate-700 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white border border-slate-200/95 dark:border-zinc-800 rounded-full bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] cursor-pointer shrink-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
@@ -1203,17 +1196,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Mobile / Tablet Tool Search Bar */}
-      {mobileSearchOpen && (
-        <div className="lg:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface-soft)] px-4 py-2.5">
-          <TopToolSearch
-            autoFocus
-            onSelectTool={handleSelectSearchTool}
-            onAfterSelect={() => setMobileSearchOpen(false)}
-          />
-        </div>
-      )}
 
       {/* Collapsible Mobile / Tablet Drawer */}
       {mobileMenuOpen && (

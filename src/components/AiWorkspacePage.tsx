@@ -353,11 +353,11 @@ const PaperLinkDoubleLogo: React.FC<{
   }[size];
 
   const backSheetStyle = dark
-    ? 'bg-gradient-to-br from-blue-500 via-blue-600 to-cyan-500 border-cyan-300/60 shadow-[0_6px_18px_-4px_rgba(56,189,248,0.45)]'
+    ? 'bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-700 border-blue-400/60 shadow-[0_6px_18px_-4px_rgba(37,99,235,0.45)]'
     : 'bg-gradient-to-br from-yellow-300 via-yellow-400 to-amber-400 border-amber-500/40 shadow-[0_6px_14px_-4px_rgba(234,179,8,0.4)]';
 
   const frontSheetStyle = dark
-    ? 'bg-gradient-to-b from-yellow-300 via-yellow-400 to-amber-400 border-yellow-200/80 shadow-[0_8px_20px_-4px_rgba(250,204,21,0.45)]'
+    ? 'bg-gradient-to-br from-blue-500 via-blue-600 to-sky-500 border-sky-300/75 shadow-[0_8px_20px_-4px_rgba(37,99,235,0.5)]'
     : 'bg-gradient-to-br from-blue-800 via-blue-600 to-sky-500 border-blue-400/70 shadow-[0_8px_20px_-4px_rgba(37,99,235,0.4)]';
 
   return (
@@ -406,7 +406,7 @@ const PaperLinkDoubleLogo: React.FC<{
           <line x1="7.5" y1="16" x2="12.2" y2="16" stroke="#2563eb" strokeWidth="1.5" strokeLinecap="round" />
           <path
             d="M15.6 8.6V4.6C15.6 3.4 16.55 2.45 17.75 2.45C18.95 2.45 19.9 3.4 19.9 4.6V9.2C19.9 10 19.25 10.65 18.45 10.65C17.65 10.65 17 10 17 9.2V5.1"
-            stroke={dark ? '#0f172a' : '#facc15'}
+            stroke={dark ? '#93c5fd' : '#facc15'}
             strokeWidth="1.7"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -1417,8 +1417,8 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
     ? 'bg-sky-500/20 text-white border border-sky-400/30'
     : 'bg-blue-600/12 text-blue-950 border border-blue-600/20';
   const borderSubtle = workspaceDark ? 'border-white/[0.10]' : 'border-slate-900/[0.10]';
-  const accentText = workspaceDark ? 'text-[#facc15]' : 'text-blue-600';
-  const accentHoverText = workspaceDark ? 'hover:text-[#fde047]' : 'hover:text-blue-600';
+  const accentText = workspaceDark ? 'text-blue-400' : 'text-blue-600';
+  const accentHoverText = workspaceDark ? 'hover:text-blue-300' : 'hover:text-blue-600';
   const accentLink = workspaceDark ? 'text-sky-300' : 'text-blue-700';
 
   const renderSidebarContent = (isMobile = false) => (
@@ -1429,7 +1429,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           type="button"
           onClick={handleNewChat}
           className={`inline-flex items-center gap-2.5 text-left rounded-lg px-1 py-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 ${
-            workspaceDark ? 'focus-visible:outline-yellow-400' : 'focus-visible:outline-blue-600'
+            workspaceDark ? 'focus-visible:outline-blue-400' : 'focus-visible:outline-blue-600'
           }`}
         >
           <PaperLinkDoubleLogo size="sm" dark={workspaceDark} />
@@ -1460,7 +1460,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           className={`flex w-full min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
             !activeConvId
               ? workspaceDark
-                ? 'bg-gradient-to-r from-blue-600/20 to-yellow-400/10 text-white border border-white/[0.10]'
+                ? 'bg-gradient-to-r from-blue-600/25 to-sky-500/15 text-white border border-white/[0.10]'
                 : 'bg-blue-600/10 text-blue-950 border border-blue-600/15'
               : `${hoverItem}`
           }`}
@@ -1627,7 +1627,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
       {/* Bottom User & Theme Bar */}
       <div className={`border-t ${borderSubtle} px-3 py-2.5 flex items-center justify-between gap-2`}>
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-zinc-950">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
             {userInitial}
           </div>
           <div className="min-w-0">
@@ -1740,7 +1740,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           <div
             className={`absolute -right-2 bottom-0 h-full w-3/5 rounded-full ${
               workspaceDark
-                ? 'bg-[radial-gradient(ellipse_at_center,rgba(250,204,21,0.34)_0%,rgba(56,189,248,0.18)_48%,transparent_75%)]'
+                ? 'bg-[radial-gradient(ellipse_at_center,rgba(59,130,246,0.34)_0%,rgba(56,189,248,0.18)_48%,transparent_75%)]'
                 : 'bg-[radial-gradient(ellipse_at_center,rgba(250,204,21,0.24)_0%,rgba(96,165,250,0.14)_50%,transparent_75%)]'
             }`}
           />
@@ -1751,7 +1751,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
           aria-hidden="true"
           className={`pointer-events-none absolute -inset-[1px] rounded-[17px] transition-opacity duration-300 ${
             workspaceDark
-              ? 'bg-gradient-to-r from-blue-500/65 via-cyan-400/55 to-yellow-400/65 opacity-45 group-focus-within/composer:opacity-95'
+              ? 'bg-gradient-to-r from-blue-500/65 via-sky-400/55 to-indigo-400/65 opacity-45 group-focus-within/composer:opacity-95'
               : 'bg-gradient-to-r from-blue-600/45 via-sky-400/40 to-amber-400/45 opacity-30 group-focus-within/composer:opacity-80'
           }`}
         />
@@ -1882,7 +1882,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                   title="Send (Enter)"
                   className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                     workspaceDark
-                      ? 'bg-yellow-400 hover:bg-yellow-300 text-slate-950 shadow-[0_0_16px_-2px_rgba(250,204,21,0.55)]'
+                      ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_16px_-2px_rgba(59,130,246,0.55)]'
                       : 'bg-blue-600 hover:bg-blue-700 text-white shadow-[0_6px_16px_-4px_rgba(37,99,235,0.45)]'
                   }`}
                 >
@@ -1937,7 +1937,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
       {isDragOver && (
         <div className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm">
           <div className="rounded-2xl border-2 border-dashed border-sky-400 bg-[#101521]/95 px-8 py-6 text-center text-[#EEF2F7] shadow-[0_0_40px_-8px_rgba(56,189,248,0.45)]">
-            <Paperclip className="mx-auto mb-2 h-7 w-7 text-yellow-400" />
+            <Paperclip className="mx-auto mb-2 h-7 w-7 text-blue-400" />
             <p className="text-sm font-semibold">Drop files to attach to PaperLink AI</p>
             <p className="mt-1 text-xs text-[#8F9BB3]">PDF, Word, PowerPoint, Excel, Text, Images, or Videos</p>
           </div>
@@ -2102,7 +2102,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                   />
                   <div
                     className={`absolute right-1/4 top-1/3 h-48 w-48 sm:h-64 sm:w-64 rounded-full blur-3xl ${
-                      workspaceDark ? 'bg-yellow-400/8' : 'bg-amber-300/14'
+                      workspaceDark ? 'bg-blue-500/12' : 'bg-amber-300/14'
                     }`}
                   />
                 </div>
@@ -2116,7 +2116,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                         <span className={workspaceDark ? 'text-sky-400' : 'text-blue-600'}>
                           PaperLink
                         </span>{' '}
-                        <span className={workspaceDark ? 'text-[#facc15]' : 'text-amber-600'}>
+                        <span className={workspaceDark ? 'text-blue-400' : 'text-amber-600'}>
                           AI
                         </span>
                       </div>
@@ -2165,7 +2165,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                             <span className={workspaceDark ? 'text-sky-400' : 'text-blue-600'}>
                               PaperLink
                             </span>{' '}
-                            <span className={workspaceDark ? 'text-[#facc15]' : 'text-amber-600'}>
+                            <span className={workspaceDark ? 'text-blue-400' : 'text-amber-600'}>
                               Studio AI
                             </span>
                           </div>
@@ -2350,7 +2350,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                                 {msg.isFallback && (
                                   <span
                                     className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                                      workspaceDark ? 'text-amber-300' : 'text-amber-700'
+                                      workspaceDark ? 'text-sky-300' : 'text-amber-700'
                                     }`}
                                   >
                                     <WifiOff className="w-3 h-3" />
@@ -2429,7 +2429,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                                           <span
                                             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-[10px] font-bold uppercase ${
                                               workspaceDark
-                                                ? 'border-yellow-400/30 bg-yellow-400/12 text-yellow-300'
+                                                ? 'border-blue-400/35 bg-blue-500/15 text-blue-300'
                                                 : 'border-blue-600/20 bg-blue-50 text-blue-700'
                                             }`}
                                           >
@@ -2515,7 +2515,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                                         className={`inline-flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                                           isActive
                                             ? workspaceDark
-                                              ? 'border-yellow-400/75 bg-yellow-400/12 text-white'
+                                              ? 'border-blue-400/75 bg-blue-500/15 text-white'
                                               : 'border-blue-600 bg-blue-600/10 text-blue-950'
                                             : bgCard
                                         }`}
@@ -2586,7 +2586,7 @@ export const AiWorkspacePage: React.FC<AiWorkspacePageProps> = ({
                                     disabled={isBusy}
                                     onClick={() => void handleSend(msg.retryPrompt)}
                                     className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] ${
-                                      workspaceDark ? 'text-amber-300' : 'text-amber-700'
+                                      workspaceDark ? 'text-sky-300' : 'text-amber-700'
                                     } ${hoverItem} cursor-pointer disabled:opacity-50`}
                                   >
                                     <RotateCcw className="w-3 h-3" />

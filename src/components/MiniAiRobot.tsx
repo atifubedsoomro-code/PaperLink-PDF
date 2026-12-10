@@ -336,7 +336,7 @@ export const MiniAiRobot: React.FC<MiniAiRobotProps> = ({
     : isDance
     ? '#a78bfa'
     : isThinking || isCurious
-    ? '#facc15'
+    ? '#60a5fa'
     : isBlush || isChildPeek
     ? '#f472b6'
     : 'var(--pl-robot-led, #38bdf8)';

@@ -1,5 +1,4 @@
 import { PDFDocument } from 'pdf-lib';
-import * as mammoth from 'mammoth';
 import { UploadedDocInfo } from '../types';
 import { getBundledPdfJs } from './pdfjsClient';
 import { convertWordToPdf, convertTextToPdf } from './pdfToolkit';
@@ -65,6 +64,7 @@ export async function parseUploadedDocument(file: File): Promise<UploadedDocInfo
     }
 
     if (extension === 'docx') {
+      const mammoth = await import('mammoth');
       const result = await mammoth.extractRawText({ arrayBuffer: cloneArrayBuffer(arrayBuffer) });
       const rawText = result.value || '';
       const lines = rawText.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -245,6 +245,7 @@ export async function extractDocumentText(
   const arrayBuffer = new Uint8Array(await file.arrayBuffer()).slice().buffer;
 
   if (extension === 'docx') {
+    const mammoth = await import('mammoth');
     const result = await mammoth.extractRawText({ arrayBuffer: cloneArrayBuffer(arrayBuffer) });
     return { text: (result.value || '').slice(0, maxChars) };
   }
