@@ -103,6 +103,15 @@ export const ALL_SEARCHABLE_TOOLS: SearchableToolItem[] = [
     icon: FolderOpen,
     target: { kind: 'view', view: 'library' },
   },
+  {
+    id: 'reviews-page',
+    title: 'Reviews & Write a Review',
+    category: 'Cover Studio',
+    description: 'View live community ratings, team solutions, and submit a review',
+    keywords: 'review reviews rating ratings feedback write comment testimonial',
+    icon: Sparkles,
+    target: { kind: 'view', view: 'review' },
+  },
 
   // PDF Tools
   {

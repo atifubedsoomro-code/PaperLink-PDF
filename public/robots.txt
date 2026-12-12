@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /checkout
+Disallow: /welcome
 
 Sitemap: https://paperlink-pdf.vercel.app/sitemap.xml

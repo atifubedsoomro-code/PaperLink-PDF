@@ -3,6 +3,8 @@ import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Bug,
   Check,
   CheckCircle2,
@@ -12,6 +14,7 @@ import {
   Loader2,
   MessageSquare,
   MessageSquarePlus,
+  PenLine,
   RefreshCw,
   Reply,
   Send,
@@ -52,13 +55,15 @@ import {
 } from '../services/feedbackSheets';
 
 interface FeedbackSectionProps {
-  variant?: 'landing' | 'settings';
+  variant?: 'landing' | 'settings' | 'review';
   userEmail?: string;
   accessToken?: string | null;
   sheetUrl: string;
   webhookUrl: string;
   neonGlowMode?: NeonGlowMode;
   onTaskComplete?: (info: { headline: string; subtext: string; statusLabel?: string }) => void;
+  onOpenReviewPage?: () => void;
+  onBackHome?: () => void;
 }
 
 const CATEGORIES = Object.keys(TOOL_OPTIONS_BY_CATEGORY) as ToolCategory[];
@@ -80,7 +85,7 @@ const PRIORITIES: FeedbackPriority[] = ['Low', 'Medium', 'High', 'Urgent'];
 const RATING_LABELS: Record<number, { text: string; tone: string }> = {
   1: { text: 'Needs Work', tone: 'text-rose-600 dark:text-rose-400' },
   2: { text: 'Fair', tone: 'text-orange-600 dark:text-orange-400' },
-  3: { text: 'Good', tone: 'text-blue-600 dark:text-yellow-400' },
+  3: { text: 'Good', tone: 'text-blue-600 dark:text-blue-400' },
   4: { text: 'Great!', tone: 'text-cyan-600 dark:text-cyan-400' },
   5: { text: 'Loved It!', tone: 'text-emerald-600 dark:text-emerald-400' },
 };
@@ -97,7 +102,7 @@ function getStatusBadgeStyle(status: string, hasSolution: boolean): { label: str
   if (low.includes('review') || low.includes('progress')) {
     return {
       label: 'In Review',
-      className: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30',
+      className: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/30',
     };
   }
   if (clean === 'Saved Locally') {
@@ -108,7 +113,7 @@ function getStatusBadgeStyle(status: string, hasSolution: boolean): { label: str
   }
   return {
     label: clean || 'New',
-    className: 'bg-blue-500/12 text-blue-700 dark:text-yellow-300 border-blue-500/30 dark:border-yellow-400/30',
+    className: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30 dark:border-blue-400/30',
   };
 }
 
@@ -120,8 +125,11 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
   webhookUrl,
   neonGlowMode = 'full',
   onTaskComplete,
+  onOpenReviewPage,
+  onBackHome,
 }) => {
   const isLanding = variant === 'landing';
+  const isReviewPage = variant === 'review';
   const isAdmin =
     Boolean(userEmail) &&
     userEmail.trim().toLowerCase() === FEEDBACK_ADMIN_EMAIL.toLowerCase();
@@ -295,6 +303,19 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
   }, []);
 
   const stats: FeedbackTrackerStats = useMemo(() => computeLocalStats(entries), [entries]);
+
+  const ratingDistribution = useMemo(() => {
+    const counts: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    for (const item of entries) {
+      const r = Math.min(5, Math.max(1, Math.round(Number(item.rating) || 5)));
+      counts[r] = (counts[r] || 0) + 1;
+    }
+    return ([5, 4, 3, 2, 1] as const).map((star) => {
+      const count = counts[star] || 0;
+      const pct = entries.length > 0 ? Math.round((count / entries.length) * 100) : 0;
+      return { star, count, pct };
+    });
+  }, [entries]);
 
   const filteredReviews = useMemo(() => {
     const base = entries.filter((item) => {
@@ -534,7 +555,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
                 <span>
                   {pendingEntry.userName} · {pendingEntry.feedbackType}
                 </span>
-                <span className="font-bold text-blue-700 dark:text-yellow-400">
+                <span className="font-bold text-blue-700 dark:text-blue-400">
                   {pendingEntry.rating}/5 ★ · {pendingEntry.priority}
                 </span>
               </div>
@@ -679,7 +700,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
               onClick={() => setFeedbackType(ft.id)}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
                 active
-                  ? 'border-[var(--pl-accent)] bg-blue-500/12 dark:bg-yellow-400/15 text-blue-700 dark:text-yellow-300 font-bold'
+                  ? 'border-[var(--pl-accent)] bg-blue-500/12 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 font-bold'
                   : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
               }`}
             >
@@ -692,7 +713,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
 
       <div className="relative">
         <textarea
-          rows={isLanding ? 3 : 2}
+          rows={isReviewPage ? 4 : isLanding ? 3 : 2}
           maxLength={600}
           value={details}
           onChange={(e) => {
@@ -723,7 +744,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-          <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-yellow-400" />
+          <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
           <span>100% Anonymous · Instant Live Sync</span>
         </span>
 
@@ -734,7 +755,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
           className="px-4 py-2 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] hover:opacity-95 text-[var(--pl-cta-text)] font-bold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
         >
           <Send className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>Send Feedback</span>
+          <span>{isReviewPage ? 'Publish Review' : 'Send Feedback'}</span>
         </motion.button>
       </div>
     </form>
@@ -747,7 +768,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
         {
           label: 'Rating',
           value: stats.averageRating > 0 ? `${stats.averageRating}★` : '—',
-          tone: 'text-blue-700 dark:text-yellow-400',
+          tone: 'text-blue-700 dark:text-blue-400',
         },
         { label: 'Open', value: String(stats.openIssues), tone: 'text-cyan-600 dark:text-cyan-400' },
         { label: 'Resolved', value: `${stats.resolutionRate}%`, tone: 'text-emerald-600 dark:text-emerald-400' },
@@ -764,7 +785,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
   );
 
   const reviewsFeedList = (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {([
@@ -776,7 +797,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setReviewFilter(tab.id)}
-              className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
                 reviewFilter === tab.id
                   ? 'bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)]'
                   : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
@@ -792,7 +813,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
           onClick={() => void refreshLiveReviews()}
           disabled={isRefreshingFeed}
           title="Refresh live reviews and team solutions"
-          className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-blue-700 dark:text-yellow-400 hover:underline cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className={`w-3 h-3 ${isRefreshingFeed ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
@@ -918,7 +939,7 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => handleStartSolutionEdit(item)}
-                        className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-yellow-400 hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
                       >
                         <Reply className="w-2.5 h-2.5" />
                         <span>{solutionText ? 'Edit Solution' : 'Reply / Solution'}</span>
@@ -938,7 +959,11 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
     </div>
   );
 
-  if (!isLanding) {
+  const bigRatingDisplay =
+    stats.totalSubmissions > 0 ? stats.averageRating.toFixed(1) : '—';
+  const filledStarsCount = Math.round(stats.averageRating || 0);
+
+  if (variant === 'settings') {
     return (
       <div className="space-y-3">
         {confirmationModal}
@@ -953,58 +978,263 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
     );
   }
 
+  if (isReviewPage) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+        {confirmationModal}
+
+        {/* Review Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/10 pb-6">
+          <div className="space-y-2">
+            {onBackHome && (
+              <button
+                type="button"
+                onClick={onBackHome}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Home</span>
+              </button>
+            )}
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white">
+              Write a Review &amp; Feedback
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+              Rate PaperLink tools, share suggestions, or track live fixes and team replies in real time.
+            </p>
+          </div>
+
+          <div className="inline-flex items-center gap-4 px-5 py-3.5 rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-[#0d1424]/85 shrink-0">
+            <div>
+              <p className="text-[11px] font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 font-bold">
+                Current Rating
+              </p>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-display text-3xl font-black tabular-nums text-slate-950 dark:text-white">
+                  {bigRatingDisplay}
+                </span>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  / 5.0
+                </span>
+              </div>
+            </div>
+            <div className="h-9 w-px bg-slate-200 dark:bg-white/10" aria-hidden="true" />
+            <div className="text-xs">
+              <div className="flex items-center gap-0.5 mb-0.5">
+                {[1, 2, 3, 4, 5].map((idx) => (
+                  <Star
+                    key={idx}
+                    className={`w-3.5 h-3.5 ${
+                      idx <= filledStarsCount
+                        ? 'fill-amber-400 text-amber-400'
+                        : 'text-slate-300 dark:text-slate-700'
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-slate-600 dark:text-slate-300 font-medium tabular-nums">
+                {stats.totalSubmissions} {stats.totalSubmissions === 1 ? 'review' : 'reviews'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Dedicated /review Split Workspace */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: Write a Review Form Card */}
+          <div className="lg:col-span-7 relative rounded-2xl border border-slate-200/95 dark:border-white/10 bg-white/95 dark:bg-[#0b101d]/90 backdrop-blur-xl p-5 sm:p-7 shadow-[0_20px_60px_-24px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_70px_-24px_rgba(0,0,0,0.75)] overflow-hidden">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-blue-500/80 to-transparent"
+            />
+            <div className="flex items-start gap-3 mb-5">
+              <div className="w-10 h-10 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center shrink-0">
+                <PenLine className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
+                  Submit Your Review
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  No sign-in required — your rating updates our live score immediately.
+                </p>
+              </div>
+            </div>
+
+            {formBody}
+          </div>
+
+          {/* Right: Live Reviews & Solutions Feed */}
+          <div className="lg:col-span-5 relative rounded-2xl border border-slate-200/95 dark:border-white/10 bg-white/95 dark:bg-[#0b101d]/90 backdrop-blur-xl p-5 sm:p-6 space-y-4 shadow-[0_20px_60px_-24px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_70px_-24px_rgba(0,0,0,0.75)] overflow-hidden">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent"
+            />
+            <div>
+              <p className="text-[11px] font-mono text-blue-600 dark:text-blue-400 uppercase tracking-wider font-bold">
+                Live Community Feed
+              </p>
+              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                Recent Reviews &amp; Solutions
+              </h2>
+            </div>
+
+            {compactStatsBar}
+            {reviewsFeedList}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Landing Page Full-Width Dual Cards: Card 1 (Big Actual Current Rating) + Card 2 (Live Reviews & Solutions)
   return (
     <section
       id="user-feedback"
-      className="border-t border-zinc-200 dark:border-zinc-900 bg-zinc-100/75 dark:bg-[var(--pl-surface-soft)] py-10 lg:py-12 transition-colors"
+      aria-labelledby="feedback-ratings-heading"
+      className="border-t border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.015] py-14 md:py-18 transition-colors"
     >
       {confirmationModal}
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative">
-          {neonGlowMode === 'full' && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none -inset-2.5 absolute rounded-3xl bg-gradient-to-tr from-blue-500/12 via-sky-400/8 to-transparent dark:from-yellow-400/8 dark:via-amber-500/5 dark:to-transparent blur-2xl"
-            />
-          )}
-
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* CARD 1: Actual Current Rating in Big Bold Display Typography */}
           <div
-            className={`relative rounded-2xl border border-zinc-200/95 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface)] overflow-hidden ring-1 ring-inset ring-black/[0.03] dark:ring-white/[0.04] transition-shadow duration-300 ${
+            className={`lg:col-span-5 relative flex flex-col justify-between rounded-2xl border border-slate-200/95 dark:border-white/10 bg-white/95 dark:bg-[#0b101d]/90 backdrop-blur-xl p-6 sm:p-7 overflow-hidden ${
               neonGlowMode === 'full'
-                ? 'shadow-[0_12px_36px_-12px_rgba(15,23,42,0.12),0_0_24px_-8px_rgba(var(--pl-accent-rgb),0.15)] dark:shadow-[0_18px_46px_-14px_rgba(0,0,0,0.6),0_0_26px_-10px_rgba(var(--pl-accent-rgb),0.12)]'
-                : 'shadow-md'
+                ? 'shadow-[0_18px_50px_-20px_rgba(37,99,235,0.22)] dark:shadow-[0_24px_65px_-22px_rgba(37,99,235,0.25)]'
+                : 'shadow-[0_18px_50px_-20px_rgba(15,23,42,0.14)] dark:shadow-[0_24px_65px_-22px_rgba(0,0,0,0.75)]'
             }`}
           >
-            <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[var(--pl-accent)] to-transparent" />
-            <div className="relative p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-              {/* Left Column: Header + KPI Stats + Live Reviews & Google Sheet Solutions */}
-              <div className="lg:col-span-5 space-y-3.5">
-                <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center shrink-0 mt-0.5">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-blue-500/80 to-transparent"
+            />
+
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-mono tracking-wide text-blue-600 dark:text-blue-400 font-bold uppercase">
+                  Current Live Rating
+                </span>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  {feedSource === 'google-sheet' ? 'Sheet Synced' : 'Live Verified'}
+                </span>
+              </div>
+
+              {/* Big Rating Hero Number */}
+              <div className="flex flex-wrap items-end gap-4">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-display text-6xl sm:text-7xl font-black tracking-tight tabular-nums text-slate-950 dark:text-white leading-none">
+                    {bigRatingDisplay}
+                  </span>
+                  <span className="text-xl sm:text-2xl font-bold text-slate-400 dark:text-slate-500 tabular-nums">
+                    / 5.0
+                  </span>
+                </div>
+
+                <div className="pb-1 space-y-1">
+                  <div className="flex items-center gap-1" aria-label={`Rated ${bigRatingDisplay} out of 5`}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`w-5 h-5 ${
+                          star <= filledStarsCount
+                            ? 'fill-amber-400 text-amber-400 drop-shadow-[0_0_6px_rgba(245,158,11,0.35)]'
+                            : 'text-slate-300 dark:text-slate-700'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
+                    Based on <strong className="text-slate-950 dark:text-white">{stats.totalSubmissions}</strong>{' '}
+                    {stats.totalSubmissions === 1 ? 'verified review' : 'verified reviews'}
+                  </p>
+                </div>
+              </div>
+
+              {/* 5-Star Live Breakdown Bars */}
+              <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-white/10">
+                {ratingDistribution.map((row) => (
+                  <div key={row.star} className="flex items-center gap-2.5 text-xs">
+                    <span className="w-7 font-mono font-bold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">
+                      {row.star}★
+                    </span>
+                    <div className="flex-1 h-2 rounded-full bg-slate-100 dark:bg-white/[0.06] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-blue-600 to-sky-400 transition-all duration-500"
+                        style={{ width: `${row.pct}%` }}
+                      />
+                    </div>
+                    <span className="w-9 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                      {row.pct}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bottom Call to Action -> /review */}
+            <div className="mt-6 pt-5 border-t border-slate-200/80 dark:border-white/10 flex flex-col gap-3">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  Team solutions posted: <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">{stats.resolutionRate}%</strong>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  Anonymous welcome
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenReviewPage?.()}
+                className="w-full py-3 px-5 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] hover:opacity-95 text-[var(--pl-cta-text)] font-bold text-sm inline-flex items-center justify-center gap-2 shadow-[0_8px_22px_-6px_rgba(37,99,235,0.5)] cursor-pointer transition-all"
+              >
+                <PenLine className="w-4 h-4 stroke-[2.25]" />
+                <span>Write a Review</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* CARD 2: Community Reviews & Team Solutions Feed */}
+          <div className="lg:col-span-7 relative flex flex-col justify-between rounded-2xl border border-slate-200/95 dark:border-white/10 bg-white/95 dark:bg-[#0b101d]/90 backdrop-blur-xl p-6 sm:p-7 overflow-hidden shadow-[0_18px_50px_-20px_rgba(15,23,42,0.14)] dark:shadow-[0_24px_65px_-22px_rgba(0,0,0,0.75)]">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/75 to-transparent"
+            />
+
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center shrink-0 mt-0.5">
                     <MessageSquarePlus className="w-4 h-4 stroke-[2.5]" />
                   </div>
                   <div>
-                    <p className="text-[11px] font-mono text-blue-700 dark:text-yellow-400 uppercase tracking-wider font-bold">
+                    <p className="text-[11px] font-mono text-blue-600 dark:text-blue-400 uppercase tracking-wider font-bold">
                       Live Reviews &amp; Solutions
                     </p>
-                    <h2 className="text-lg font-extrabold text-zinc-950 dark:text-white tracking-tight leading-snug">
-                      Help improve PaperLink
+                    <h2
+                      id="feedback-ratings-heading"
+                      className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white tracking-tight leading-snug"
+                    >
+                      What people say about PaperLink
                     </h2>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      Submit anonymous feedback and track live team solutions.
-                    </p>
                   </div>
                 </div>
 
-                {compactStatsBar}
-                {reviewsFeedList}
+                <button
+                  type="button"
+                  onClick={() => onOpenReviewPage?.()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-white/15 bg-slate-50 dark:bg-white/[0.04] hover:border-blue-500/60 text-xs font-bold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <PenLine className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Write Review</span>
+                </button>
               </div>
 
-              {/* Right Column: Compact Submission Form */}
-              <div className="lg:col-span-7 p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-[var(--pl-surface-soft)]">
-                {formBody}
-              </div>
+              {compactStatsBar}
+              {reviewsFeedList}
             </div>
           </div>
         </div>

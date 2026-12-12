@@ -64,6 +64,9 @@ const WelcomePage = lazy(() =>
 const ExtensionPolicyPage = lazy(() =>
   import('./components/ExtensionPolicyPage').then((m) => ({ default: m.ExtensionPolicyPage }))
 );
+const FeedbackSection = lazy(() =>
+  import('./components/FeedbackSection').then((m) => ({ default: m.FeedbackSection }))
+);
 const AiWorkspacePage = lazy(() =>
   import('./components/AiWorkspacePage').then((m) => ({ default: m.AiWorkspacePage }))
 );
@@ -151,7 +154,7 @@ import type {
 import { OnboardingTutorial } from './components/OnboardingTutorial';
 import type { PreviewTarget } from './components/DocumentPreviewModal';
 import { COVER_THEMES } from './constants/themes';
-import { getRouteMeta } from './constants/routeMeta';
+import { buildRouteJsonLd, getRouteMeta } from './constants/routeMeta';
 import { ConsentBanner } from './components/ConsentBanner';
 import { ConsentChoice, readConsentRecord, saveConsentChoice } from './services/consent';
 
@@ -492,6 +495,9 @@ function readInitialRoute(): ParsedRoute {
   }
   if (path === '/ai') {
     return { ...fallback, view: 'ai' };
+  }
+  if (path === '/review' || path === '/reviews') {
+    return { ...fallback, view: 'review' };
   }
   if (path === '/terms' || path === '/terms-of-service') {
     return { ...fallback, view: 'terms' };
@@ -1005,6 +1011,8 @@ export default function App() {
         targetPath = '/extensionpolicy';
       } else if (view === 'ai') {
         targetPath = '/ai';
+      } else if (view === 'review') {
+        targetPath = '/review';
       } else if (view === 'terms') {
         targetPath = '/terms';
       } else if (view === 'refund') {
@@ -1017,7 +1025,7 @@ export default function App() {
     pushRoutePath(targetPath, { view });
     if (
       typeof window !== 'undefined' &&
-      (view === 'privacy' || view === 'extensionpolicy' || view === 'terms' || view === 'refund' || view === 'pricing' || view === 'checkout' || view === 'welcome')
+      (view === 'privacy' || view === 'extensionpolicy' || view === 'terms' || view === 'refund' || view === 'pricing' || view === 'checkout' || view === 'welcome' || view === 'review')
     ) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1127,8 +1135,11 @@ export default function App() {
     };
 
     upsertMeta('name', 'description', meta.description);
+    upsertMeta('property', 'og:site_name', 'PaperLink');
     upsertMeta('property', 'og:title', meta.title);
     upsertMeta('property', 'og:description', meta.description);
+    upsertMeta('name', 'twitter:title', meta.title);
+    upsertMeta('name', 'twitter:description', meta.description);
     upsertMeta('name', 'robots', isNotFound ? 'noindex, nofollow' : 'index, follow');
 
     const canonicalOrigin = 'https://paperlink-pdf.vercel.app';
@@ -1152,6 +1163,21 @@ export default function App() {
       document.head.appendChild(canonicalEl);
     }
     canonicalEl.setAttribute('href', canonicalUrl);
+
+    let jsonLdEl = document.getElementById('paperlink-jsonld') as HTMLScriptElement | null;
+    if (!jsonLdEl) {
+      jsonLdEl = document.createElement('script');
+      jsonLdEl.id = 'paperlink-jsonld';
+      jsonLdEl.type = 'application/ld+json';
+      document.head.appendChild(jsonLdEl);
+    }
+    jsonLdEl.textContent = JSON.stringify(
+      buildRouteJsonLd({
+        meta,
+        canonicalUrl,
+        includeHomeFaqs: !isNotFound && activeView === 'home',
+      })
+    );
   }, [activeView, studioSection, activePdfTool, activeImageTool, isNotFound]);
 
   // Track live PC/OS light & dark mode preference when Auto (system) is active
@@ -2777,6 +2803,17 @@ export default function App() {
             <ExtensionPolicyPage
               onBack={() => navigateView('home')}
               onSwitchLegal={(p) => navigateView(p)}
+            />
+          ) : activeView === 'review' ? (
+            <FeedbackSection
+              variant="review"
+              userEmail={user?.email || ''}
+              accessToken={token}
+              sheetUrl={feedbackSheetUrl}
+              webhookUrl={feedbackWebhookUrl}
+              neonGlowMode={neonGlowMode}
+              onTaskComplete={triggerTaskTypewriter}
+              onBackHome={() => navigateView('home')}
             />
           ) : activeView === 'privacy' || activeView === 'terms' || activeView === 'refund' ? (
             <LegalPagesView

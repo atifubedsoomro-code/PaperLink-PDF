@@ -52,35 +52,61 @@
         );
       })();
     </script>
-    <title>Paperlink - A Unified Workspace for Documents.</title>
+    <title>PaperLink – QR Cover Studio, Invoice, PDF &amp; Image Tools</title>
     <meta
       name="description"
-      content="Design print-ready document cover pages linked to public Google Drive QR codes, auto-convert Word files, merge, split, compress, rotate, and sign PDFs directly in your browser."
+      content="Design QR-linked document covers, paired A4 invoices with 80mm thermal receipts, and edit, merge, or compress PDFs, images, and videos locally."
     />
-    <meta property="og:title" content="Paperlink - A Unified Workspace for Documents." />
+    <meta property="og:site_name" content="PaperLink" />
+    <meta property="og:title" content="PaperLink – QR Cover Studio, Invoice, PDF &amp; Image Tools" />
     <meta
       property="og:description"
-      content="Bridge printed paper and live Google Drive documents with custom QR cover pages plus an offline-ready PDF & Word toolkit."
+      content="Design QR-linked document covers, paired A4 invoices with 80mm thermal receipts, and edit, merge, or compress PDFs, images, and videos locally."
     />
     <link rel="canonical" href="https://paperlink-pdf.vercel.app/" />
     <meta property="og:url" content="https://paperlink-pdf.vercel.app/" />
     <meta property="og:image" content="https://paperlink-pdf.vercel.app/pwa-512x512.png" />
+    <meta property="og:image:alt" content="PaperLink document cover studio, invoice builder, PDF editor, and image tools" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PaperLink – QR Cover Studio, Invoice, PDF &amp; Image Tools" />
+    <meta
+      name="twitter:description"
+      content="Design QR-linked document covers, paired A4 invoices with 80mm thermal receipts, and edit, merge, or compress PDFs, images, and videos locally."
+    />
+    <meta name="twitter:image" content="https://paperlink-pdf.vercel.app/pwa-512x512.png" />
     <meta name="robots" content="index, follow" />
     <script id="paperlink-jsonld" type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "PaperLink — Smart Document Cover Studio & Local PDF, Image & Video Tools",
-        "url": "https://paperlink-pdf.vercel.app/",
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Any",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        }
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "PaperLink",
+            "url": "https://paperlink-pdf.vercel.app/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "description": "Design QR-linked document covers, paired A4 invoices with 80mm thermal receipts, and edit, merge, or compress PDFs, images, and videos locally.",
+            "featureList": [
+              "QR-linked Google Drive Document Cover Studio",
+              "3-step A4 Invoice and 80mm Black & White Thermal Receipt Generator",
+              "Client-side PDF Editor, Merger, Compressor, Splitter, Signer & Office Converter",
+              "Image Background Remover, 300 DPI Passport Photo Maker & Video Utilities"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "Organization",
+            "name": "PaperLink",
+            "url": "https://paperlink-pdf.vercel.app/",
+            "logo": "https://paperlink-pdf.vercel.app/pwa-512x512.png"
+          }
+        ]
       }
     </script>
     <meta name="theme-color" content="#f4f7fb" />

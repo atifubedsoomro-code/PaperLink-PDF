@@ -57,7 +57,7 @@ import type { PdfToolTab } from './PdfToolsPanel';
 import type { ImageToolTab } from './ImageToolsPanel';
 import { BILLING_ENABLED } from '../services/subscriptionService';
 
-export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'checkout' | 'welcome' | 'privacy' | 'terms' | 'refund' | 'extensionpolicy' | 'ai';
+export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'checkout' | 'welcome' | 'privacy' | 'terms' | 'refund' | 'extensionpolicy' | 'ai' | 'review';
 
 interface NavbarProps {
   user: User | null;
@@ -711,11 +711,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   return (
-    <header className="no-print sticky top-0 z-40 bg-[var(--pl-header-bg)] backdrop-blur-xl backdrop-saturate-[165%] border-b border-zinc-200/90 dark:border-zinc-800/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors">
+    <header className="no-print sticky top-0 z-40 px-2.5 sm:px-5 pt-2 sm:pt-3 pointer-events-none">
       <div
         ref={barRef}
-        className="relative max-w-7xl mx-auto px-2 sm:px-4 xl:px-8 h-16 flex items-center justify-between gap-1.5 sm:gap-2.5 xl:gap-4"
+        className="pointer-events-auto relative max-w-7xl mx-auto px-3 sm:px-4 xl:px-5 h-14 sm:h-[60px] flex items-center justify-between gap-1.5 sm:gap-2.5 xl:gap-4 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white/85 dark:bg-[#0b101d]/78 backdrop-blur-xl backdrop-saturate-[165%] shadow-[0_10px_35px_-14px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_14px_45px_-16px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors"
       >
+        {/* Subtle Emitlo-style electric top hairline shimmer */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-8 -top-px h-px bg-gradient-to-r from-transparent via-blue-500/55 dark:via-sky-400/60 to-transparent"
+        />
         {/* Choreographed Desktop Roaming Mini Robot (xl+ where rail spacing is generous) */}
         {showMiniRobot && !prefersReducedMotion && robotCoords && (
           <motion.div
@@ -818,12 +823,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           </AnimatePresence>
         </div>
 
-        {/* Zone 2: Bounded Navigation Button Rail (Desktop lg: 1024px+ so 768px never crowds/overlaps) */}
+        {/* Zone 2: Clean Floating Pill Navigation Links (Desktop lg: 1024px+) */}
         <nav
           ref={navDockRef}
           data-robot-anchor="nav-dock"
           aria-label="Main navigation"
-          className={`relative ${openDropdown ? 'z-40' : 'z-20'} hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/95 dark:border-zinc-700/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_14px_-4px_rgba(15,23,42,0.1)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_14px_-4px_rgba(0,0,0,0.45)] shrink-0`}
+          className={`relative ${openDropdown ? 'z-40' : 'z-20'} hidden lg:flex items-center gap-0.5 xl:gap-1 shrink-0`}
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.id;
@@ -837,10 +842,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   data-robot-anchor={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`relative z-10 px-2.5 xl:px-3.5 py-1.5 rounded-xl border text-xs xl:text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+                  className={`relative z-10 px-3 xl:px-3.5 py-1.5 rounded-full text-xs xl:text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
                     isActive
-                      ? 'text-[var(--pl-cta-text)] border-[var(--pl-cta-border)] font-bold'
-                      : 'text-slate-700 dark:text-zinc-300 border-transparent hover:text-slate-950 dark:hover:text-white hover:border-slate-300/85 dark:hover:border-zinc-700 hover:bg-white/85 dark:hover:bg-zinc-800/80'
+                      ? 'text-[var(--pl-cta-text)] font-semibold'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/[0.05] dark:hover:bg-white/10'
                   }`}
                 >
                   {isActive && (
@@ -848,7 +853,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       layoutId="paperlinkNavPill"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-[11px] bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                      className="absolute inset-0 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
                     />
                   )}
                   <span className="relative z-10">{item.label}</span>
@@ -861,12 +866,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div
                 key={item.id}
                 data-robot-anchor={item.id}
-                className={`relative z-10 inline-flex items-center rounded-xl border transition-colors duration-150 shrink-0 ${
+                className={`relative z-10 inline-flex items-center rounded-full transition-colors duration-150 shrink-0 ${
                   isActive
-                    ? 'text-[var(--pl-cta-text)] border-[var(--pl-cta-border)] font-bold'
+                    ? 'text-[var(--pl-cta-text)] font-semibold'
                     : isDropdownOpen
-                    ? 'text-slate-950 dark:text-white border-slate-300/95 dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/85'
-                    : 'text-slate-700 dark:text-zinc-300 border-transparent hover:text-slate-950 dark:hover:text-white hover:border-slate-300/85 dark:hover:border-zinc-700 hover:bg-white/85 dark:hover:bg-zinc-800/80'
+                    ? 'text-slate-950 dark:text-white bg-slate-900/[0.06] dark:bg-white/10'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/[0.05] dark:hover:bg-white/10'
                 }`}
               >
                 {isActive && (
@@ -874,13 +879,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                     layoutId="paperlinkNavPill"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     aria-hidden="true"
-                    className="absolute inset-0 rounded-[11px] bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                    className="absolute inset-0 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
                   />
                 )}
                 <button
                   type="button"
                   onClick={() => handleNavClick(item.id)}
-                  className="relative z-10 pl-2.5 xl:pl-3.5 pr-1 py-1.5 text-xs xl:text-sm font-semibold whitespace-nowrap cursor-pointer rounded-l-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
+                  className="relative z-10 pl-3 xl:pl-3.5 pr-1 py-1.5 text-xs xl:text-sm font-medium whitespace-nowrap cursor-pointer rounded-l-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)]"
                 >
                   {item.label}
                 </button>
@@ -894,10 +899,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   aria-expanded={isDropdownOpen}
                   aria-haspopup="menu"
                   title={`Browse categorized ${item.label}`}
-                  className={`relative z-10 pr-2 pl-1 py-1.5 inline-flex items-center justify-center rounded-r-xl cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+                  className={`relative z-10 pr-2.5 pl-1 py-1.5 inline-flex items-center justify-center rounded-r-full cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
                     isActive
                       ? 'hover:bg-black/10 dark:hover:bg-white/10'
-                      : 'hover:bg-slate-200/70 dark:hover:bg-zinc-700/70'
+                      : 'hover:bg-slate-200/70 dark:hover:bg-white/10'
                   }`}
                 >
                   <ChevronDown
@@ -1197,9 +1202,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Collapsible Mobile / Tablet Drawer */}
+      {/* Collapsible Floating Mobile / Tablet Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[var(--pl-surface-soft)] px-4 py-3 space-y-1.5 max-h-[78vh] overflow-y-auto">
+        <div className="pointer-events-auto lg:hidden max-w-7xl mx-auto mt-2 rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white/95 dark:bg-[#0b101d]/95 backdrop-blur-xl shadow-[0_20px_50px_-14px_rgba(15,23,42,0.28)] px-4 py-3 space-y-1.5 max-h-[78vh] overflow-y-auto">
           {/* Quick Actions moved from header below 480px: PaperLink AI + Mascot + Settings + Sign in */}
           <div className="min-[480px]:hidden pb-2.5 mb-2 border-b border-zinc-200 dark:border-zinc-800 space-y-2">
             {onRestoreChatbot && (

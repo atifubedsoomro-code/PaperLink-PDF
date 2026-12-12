@@ -7,6 +7,34 @@ export interface RouteMeta {
   description: string;
 }
 
+export interface SeoFaqItem {
+  question: string;
+  answer: string;
+}
+
+export const HOME_SEO_FAQS: SeoFaqItem[] = [
+  {
+    question: 'Are my PDFs, invoices, or photos uploaded to a server?',
+    answer:
+      'No. Cover Studio, the 42 PDF, Office, Image, and Video tools, and the Invoice & 80mm Receipt builder process files locally inside your browser with zero server retention.',
+  },
+  {
+    question: 'Can I generate an A4 invoice and an 80mm thermal receipt together?',
+    answer:
+      'Yes. Our 3-step Invoice & Receipt builder saves your business profile, client vault, and item catalog locally, then generates a matching A4 PDF invoice and a crisp black-and-white 80mm thermal receipt for the same customer.',
+  },
+  {
+    question: 'How do QR-linked Google Drive cover pages work?',
+    answer:
+      'Cover Studio creates an executive print-ready PDF cover sheet stamped with a scannable QR code linked directly to your Google Drive file or folder, keeping printed binders synchronized with live updates.',
+  },
+  {
+    question: 'Can I move a finished file straight into another PaperLink tool?',
+    answer:
+      'Yes. Cross-tool output handoffs let you send exported PDFs or edited images directly into Compress, Split, Sign & Stamp, or Images to PDF in one click without downloading and re-uploading.',
+  },
+];
+
 const PDF_TOOL_META: Record<PdfToolTab, RouteMeta> = {
   'pdf-edit': {
     title: 'Edit PDF - PaperLink',
@@ -226,9 +254,9 @@ export function getRouteMeta(params: {
   switch (params.view) {
     case 'home':
       return {
-        title: 'PaperLink - Smart Document Cover Studio & Local PDF, Image & Video Tools',
+        title: 'PaperLink – QR Cover Studio, Invoice, PDF & Image Tools',
         description:
-          'Design QR-linked document cover pages and edit, merge, compress, sign PDFs, resumes, images, and videos privately in your browser.',
+          'Design QR-linked document covers, paired A4 invoices with 80mm thermal receipts, and edit, merge, or compress PDFs, images, and videos locally.',
       };
     case 'studio':
       return params.studioSection === 'library'
@@ -283,6 +311,11 @@ export function getRouteMeta(params: {
       return {
         title: 'PaperLink AI - Full Workspace',
         description: 'Full-screen AI workspace with split-pane artifacts, live output panel, document analysis, and draggable suggestions.',
+      };
+    case 'review':
+      return {
+        title: 'Reviews & Ratings - PaperLink',
+        description: 'Read live verified PaperLink user ratings and team solutions, or write an anonymous review for Cover Studio, PDF, Invoice, and Image tools.',
       };
     case 'terms':
       return {
@@ -374,6 +407,9 @@ export function resolveRouteFromPathname(rawPathname: string): ResolvedServerRou
     return { ...base, view: 'extensionpolicy', canonicalPath: '/extensionpolicy' };
   }
   if (lower === '/ai') return { ...base, view: 'ai', canonicalPath: '/ai' };
+  if (lower === '/review' || lower === '/reviews') {
+    return { ...base, view: 'review', canonicalPath: '/review' };
+  }
   if (lower === '/terms' || lower === '/terms-of-service') {
     return { ...base, view: 'terms', canonicalPath: '/terms' };
   }
@@ -425,26 +461,16 @@ function escapeHtmlAttr(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
-export function injectRouteSeoIntoHtml(
-  html: string,
-  rawPathname: string,
-  origin = 'https://paperlink-pdf.vercel.app'
-): { html: string; isNotFound: boolean } {
-  const resolved = resolveRouteFromPathname(rawPathname);
-  const meta = getRouteMeta(resolved);
-  const canonicalUrl = `${origin.replace(/\/+$/, '')}${resolved.canonicalPath}`;
-  const titleEsc = meta.title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const titleAttr = escapeHtmlAttr(meta.title);
-  const descAttr = escapeHtmlAttr(meta.description);
-  const canonicalAttr = escapeHtmlAttr(canonicalUrl);
-  const robotsValue = resolved.isNotFound ? 'noindex, nofollow' : 'index, follow';
-
-  const jsonLd = JSON.stringify({
-    '@context': 'https://schema.org',
+export function buildRouteJsonLd(params: {
+  meta: RouteMeta;
+  canonicalUrl: string;
+  includeHomeFaqs?: boolean;
+}): Record<string, unknown> {
+  const webAppNode: Record<string, unknown> = {
     '@type': 'WebApplication',
-    name: meta.title,
-    description: meta.description,
-    url: canonicalUrl,
+    name: params.includeHomeFaqs ? 'PaperLink' : params.meta.title,
+    description: params.meta.description,
+    url: params.canonicalUrl,
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript',
@@ -453,44 +479,124 @@ export function injectRouteSeoIntoHtml(
       price: '0',
       priceCurrency: 'USD',
     },
-  }).replace(/</g, '\\u003c');
+  };
+
+  if (!params.includeHomeFaqs) {
+    return {
+      '@context': 'https://schema.org',
+      ...webAppNode,
+    };
+  }
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        ...webAppNode,
+        featureList: [
+          'QR-linked Google Drive Document Cover Studio',
+          '3-step A4 Invoice and 80mm Black & White Thermal Receipt Generator',
+          'Client-side PDF Editor, Merger, Compressor, Splitter, Signer & Office Converter',
+          'Image Background Remover, 300 DPI Passport Photo Maker & Video Utilities',
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: HOME_SEO_FAQS.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
+    ],
+  };
+}
+
+function upsertHtmlHeadTag(html: string, pattern: RegExp, tagHtml: string): string {
+  if (pattern.test(html)) {
+    return html.replace(pattern, tagHtml);
+  }
+  return html.replace('</head>', `    ${tagHtml}\n  </head>`);
+}
+
+export function injectRouteSeoIntoHtml(
+  html: string,
+  rawPathname: string,
+  origin = 'https://paperlink-pdf.vercel.app'
+): { html: string; isNotFound: boolean } {
+  const resolved = resolveRouteFromPathname(rawPathname);
+  const meta = getRouteMeta(resolved);
+  const baseOrigin = origin.replace(/\/+$/, '');
+  const canonicalUrl = `${baseOrigin}${resolved.canonicalPath}`;
+  const titleEsc = meta.title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const titleAttr = escapeHtmlAttr(meta.title);
+  const descAttr = escapeHtmlAttr(meta.description);
+  const canonicalAttr = escapeHtmlAttr(canonicalUrl);
+  const robotsValue = resolved.isNotFound ? 'noindex, nofollow' : 'index, follow';
+
+  const jsonLd = JSON.stringify(
+    buildRouteJsonLd({
+      meta,
+      canonicalUrl,
+      includeHomeFaqs: !resolved.isNotFound && resolved.view === 'home',
+    })
+  ).replace(/</g, '\\u003c');
 
   let out = html
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${titleEsc}</title>`)
     .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+      /<meta\s+name="description"[\s\S]*?content="[^"]*"[\s\S]*?\/?>/i,
       `<meta name="description" content="${descAttr}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:title" content="${titleAttr}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:description" content="${descAttr}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:url" content="${canonicalAttr}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="canonical" href="${canonicalAttr}" />`
     );
 
-  const robotsTag = `<meta name="robots" content="${robotsValue}" />`;
-  if (/<meta\s+name="robots"/i.test(out)) {
-    out = out.replace(/<meta\s+name="robots"[^>]*\/?>/i, robotsTag);
-  } else {
-    out = out.replace('</head>', `    ${robotsTag}\n  </head>`);
-  }
-
-  const ldTag = `<script id="paperlink-jsonld" type="application/ld+json">${jsonLd}</script>`;
-  if (/<script[^>]+id="paperlink-jsonld"[^>]*>[\s\S]*?<\/script>/i.test(out)) {
-    out = out.replace(/<script[^>]+id="paperlink-jsonld"[^>]*>[\s\S]*?<\/script>/i, ldTag);
-  } else {
-    out = out.replace('</head>', `    ${ldTag}\n  </head>`);
-  }
+  out = upsertHtmlHeadTag(
+    out,
+    /<meta\s+property="og:title"[\s\S]*?content="[^"]*"[\s\S]*?\/?>/i,
+    `<meta property="og:title" content="${titleAttr}" />`
+  );
+  out = upsertHtmlHeadTag(
+    out,
+    /<meta\s+property="og:description"[\s\S]*?content="[^"]*"[\s\S]*?\/?>/i,
+    `<meta property="og:description" content="${descAttr}" />`
+  );
+  out = upsertHtmlHeadTag(
+    out,
+    /<meta\s+property="og:url"[\s\S]*?content="[^"]*"[\s\S]*?\/?>/i,
+    `<meta property="og:url" content="${canonicalAttr}" />`
+  );
+  out = upsertHtmlHeadTag(
+    out,
+    /<meta\s+property="og:site_name"[\s\S]*?content="[^"]*"[\s\S]*?\/?>/i,
+    `<meta property="og:site_name" content="PaperLink" />`
+  );
+  out = upsertHtmlHeadTag(
+    out,
+    /<meta\s+name="twitter:title"[\s\S]*?content="[^"]*"[\s\S]*?\/?>/i,
+    `<meta name="twitter:title" content="${titleAttr}" />`
+  );
+  out = upsertHtmlHeadTag(
+    out,
+    /<meta\s+name="twitter:description"[\s\S]*?content="[^"]*"[\s\S]*?\/?>/i,
+    `<meta name="twitter:description" content="${descAttr}" />`
+  );
+  out = upsertHtmlHeadTag(
+    out,
+    /<link\s+rel="canonical"[\s\S]*?href="[^"]*"[\s\S]*?\/?>/i,
+    `<link rel="canonical" href="${canonicalAttr}" />`
+  );
+  out = upsertHtmlHeadTag(
+    out,
+    /<meta\s+name="robots"[^>]*\/?>/i,
+    `<meta name="robots" content="${robotsValue}" />`
+  );
+  out = upsertHtmlHeadTag(
+    out,
+    /<script[^>]+id="paperlink-jsonld"[^>]*>[\s\S]*?<\/script>/i,
+    `<script id="paperlink-jsonld" type="application/ld+json">${jsonLd}</script>`
+  );
 
   return { html: out, isNotFound: resolved.isNotFound };
 }
