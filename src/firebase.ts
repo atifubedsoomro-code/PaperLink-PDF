@@ -44,6 +44,8 @@ import {
   InvoiceCatalogItem,
   InvoicePresetCloudRecord,
   InvoiceCounterRecord,
+  VisitorEngagementRecord,
+  WelcomeCardConfig,
 } from './types';
 import appletConfig from '../firebase-applet-config.json';
 
@@ -1198,7 +1200,7 @@ export const isCurrentUserFeedbackAdmin = (): boolean =>
   Boolean(
     auth.currentUser &&
       auth.currentUser.emailVerified &&
-      auth.currentUser.email === FEEDBACK_ADMIN_EMAIL
+      auth.currentUser.email?.trim().toLowerCase() === FEEDBACK_ADMIN_EMAIL.toLowerCase()
   );
 
 export const submitPublicReviewToFirestore = async (entry: FeedbackEntry): Promise<boolean> => {
@@ -1974,4 +1976,292 @@ export const bumpInvoiceCounter = async (
   }
   return updated;
 };
+
+// ==========================================
+// First-Visit Welcome Card & Developer Admin Analytics
+// ==========================================
+export const WELCOME_CARD_CONFIG_LOCAL_KEY = 'paperlink_welcome_card_config_v1';
+export const VISITOR_ENGAGEMENTS_LOCAL_KEY = 'paperlink_visitor_engagements_v1';
+
+export const DEFAULT_WELCOME_CARD_CONFIG: WelcomeCardConfig = {
+  enabled: true,
+  headlineTemplate: 'Welcome to PaperLink, {name}!',
+  subtext:
+    'Tell us who you are and where you heard about PaperLink, then jump straight into your documents or explore our tour.',
+  requireName: false,
+  updatedAt: 0,
+};
+
+function sanitizeEngagementId(rawId: string): string {
+  const cleaned = String(rawId || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 64);
+  return cleaned || `ENG_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export const getWelcomeCardConfig = async (): Promise<WelcomeCardConfig> => {
+  try {
+    const snap = await getDoc(doc(db, 'appConfig', 'welcome_card'));
+    if (snap.exists()) {
+      const d = snap.data() || {};
+      const cfg: WelcomeCardConfig = {
+        enabled: typeof d.enabled === 'boolean' ? d.enabled : DEFAULT_WELCOME_CARD_CONFIG.enabled,
+        headlineTemplate:
+          String(d.headlineTemplate || DEFAULT_WELCOME_CARD_CONFIG.headlineTemplate)
+            .trim()
+            .slice(0, 140) || DEFAULT_WELCOME_CARD_CONFIG.headlineTemplate,
+        subtext:
+          String(d.subtext ?? DEFAULT_WELCOME_CARD_CONFIG.subtext)
+            .trim()
+            .slice(0, 280),
+        requireName:
+          typeof d.requireName === 'boolean'
+            ? d.requireName
+            : DEFAULT_WELCOME_CARD_CONFIG.requireName,
+        updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : Date.now(),
+      };
+      try {
+        localStorage.setItem(WELCOME_CARD_CONFIG_LOCAL_KEY, JSON.stringify(cfg));
+      } catch {
+        // ignore
+      }
+      return cfg;
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, 'appConfig/welcome_card');
+  }
+
+  try {
+    const raw = localStorage.getItem(WELCOME_CARD_CONFIG_LOCAL_KEY);
+    if (raw) {
+      return { ...DEFAULT_WELCOME_CARD_CONFIG, ...(JSON.parse(raw) as Partial<WelcomeCardConfig>) };
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_WELCOME_CARD_CONFIG;
+};
+
+export const saveWelcomeCardConfig = async (
+  config: Partial<WelcomeCardConfig>
+): Promise<WelcomeCardConfig> => {
+  if (!isCurrentUserFeedbackAdmin()) {
+    throw new Error(`Sign in with ${FEEDBACK_ADMIN_EMAIL} to update Welcome Card settings.`);
+  }
+  const normalized: WelcomeCardConfig = {
+    enabled:
+      typeof config.enabled === 'boolean'
+        ? config.enabled
+        : DEFAULT_WELCOME_CARD_CONFIG.enabled,
+    headlineTemplate: (
+      String(config.headlineTemplate || DEFAULT_WELCOME_CARD_CONFIG.headlineTemplate).trim() ||
+      DEFAULT_WELCOME_CARD_CONFIG.headlineTemplate
+    ).slice(0, 140),
+    subtext: String(config.subtext ?? DEFAULT_WELCOME_CARD_CONFIG.subtext)
+      .trim()
+      .slice(0, 280),
+    requireName: Boolean(config.requireName),
+    updatedAt: Date.now(),
+  };
+
+  try {
+    localStorage.setItem(WELCOME_CARD_CONFIG_LOCAL_KEY, JSON.stringify(normalized));
+  } catch {
+    // ignore
+  }
+
+  try {
+    await setDoc(doc(db, 'appConfig', 'welcome_card'), sanitizeForFirestore(normalized));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'appConfig/welcome_card');
+    throw err;
+  }
+  return normalized;
+};
+
+export const submitVisitorEngagement = async (
+  input: Omit<VisitorEngagementRecord, 'id' | 'date' | 'createdAt' | 'dailyTools' | 'dailyToolsNote'> & {
+    id?: string;
+    dailyTools?: string[];
+    dailyToolsNote?: string;
+  }
+): Promise<VisitorEngagementRecord> => {
+  const now = Date.now();
+  const id = sanitizeEngagementId(
+    input.id || `ENG_${now}_${Math.random().toString(36).slice(2, 7)}`
+  );
+  const deviceType: VisitorEngagementRecord['deviceType'] =
+    input.deviceType === 'mobile' || input.deviceType === 'tablet'
+      ? input.deviceType
+      : 'desktop';
+  const action: VisitorEngagementRecord['action'] =
+    input.action === 'explore-marketing' || input.action === 'continue-docs'
+      ? input.action
+      : 'dismissed';
+
+  const sanitizedDailyTools = Array.isArray(input.dailyTools)
+    ? Array.from(
+        new Set(
+          input.dailyTools
+            .map((t) => String(t || '').trim().slice(0, 64))
+            .filter(Boolean)
+        )
+      ).slice(0, 15)
+    : [];
+
+  const record: VisitorEngagementRecord = {
+    id,
+    visitorName: (String(input.visitorName || '').trim() || 'Guest').slice(0, 80),
+    sourceCategory: (String(input.sourceCategory || '').trim() || 'Direct / Unspecified').slice(0, 64),
+    sourceDetail: String(input.sourceDetail || '').trim().slice(0, 240),
+    role: (String(input.role || '').trim() || 'Prefer not to say').slice(0, 64),
+    dailyTools: sanitizedDailyTools,
+    dailyToolsNote: String(input.dailyToolsNote || '').trim().slice(0, 200),
+    action,
+    deviceType,
+    entryPath: (String(input.entryPath || '/').trim() || '/').slice(0, 120),
+    date: new Date(now).toISOString().slice(0, 10),
+    createdAt: now,
+  };
+
+  // Persist local history copy
+  try {
+    const existing = readLocalList<VisitorEngagementRecord>(VISITOR_ENGAGEMENTS_LOCAL_KEY);
+    writeLocalList(VISITOR_ENGAGEMENTS_LOCAL_KEY, [
+      record,
+      ...existing.filter((item) => item.id !== record.id),
+    ]);
+  } catch {
+    // ignore storage quota errors
+  }
+
+  // Persist to Cloud Firestore so Developer Admin View receives live engagements across devices
+  try {
+    await setDoc(doc(db, 'visitorEngagements', record.id), sanitizeForFirestore(record));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `visitorEngagements/${record.id}`);
+  }
+
+  return record;
+};
+
+function normalizeEngagementRecord(raw: Partial<VisitorEngagementRecord>): VisitorEngagementRecord {
+  return {
+    id: String(raw.id || ''),
+    visitorName: String(raw.visitorName || 'Guest'),
+    sourceCategory: String(raw.sourceCategory || 'Direct / Unspecified'),
+    sourceDetail: String(raw.sourceDetail || ''),
+    role: String(raw.role || 'Prefer not to say'),
+    dailyTools: Array.isArray(raw.dailyTools)
+      ? raw.dailyTools.map((t) => String(t || '').trim()).filter(Boolean)
+      : [],
+    dailyToolsNote: String(raw.dailyToolsNote || ''),
+    action:
+      raw.action === 'explore-marketing' || raw.action === 'continue-docs'
+        ? raw.action
+        : 'dismissed',
+    deviceType:
+      raw.deviceType === 'mobile' || raw.deviceType === 'tablet' ? raw.deviceType : 'desktop',
+    entryPath: String(raw.entryPath || '/'),
+    date: String(raw.date || ''),
+    createdAt: Number(raw.createdAt) || 0,
+  };
+}
+
+export const getLocalVisitorEngagements = (): VisitorEngagementRecord[] =>
+  readLocalList<Partial<VisitorEngagementRecord>>(VISITOR_ENGAGEMENTS_LOCAL_KEY)
+    .filter((item) => Boolean(item?.id))
+    .map(normalizeEngagementRecord);
+
+export const getVisitorEngagementsAdmin = async (): Promise<VisitorEngagementRecord[]> => {
+  const local = getLocalVisitorEngagements();
+  if (!isCurrentUserFeedbackAdmin()) {
+    return [];
+  }
+  let cloud: VisitorEngagementRecord[] = [];
+  try {
+    const q = query(
+      collection(db, 'visitorEngagements'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    cloud = snap.docs.map((d) => normalizeEngagementRecord(d.data() as Partial<VisitorEngagementRecord>));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'visitorEngagements');
+  }
+  const map = new Map<string, VisitorEngagementRecord>();
+  [...cloud, ...local].forEach((item) => {
+    if (item?.id) map.set(item.id, item);
+  });
+  return Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+};
+
+export const subscribeToVisitorEngagementsAdmin = (
+  onEntries: (entries: VisitorEngagementRecord[]) => void,
+  onError?: (err: unknown) => void
+): (() => void) => {
+  if (!isCurrentUserFeedbackAdmin()) {
+    onEntries([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, 'visitorEngagements'),
+    orderBy('createdAt', 'desc'),
+    limit(200)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const cloud = snap.docs.map((d) =>
+        normalizeEngagementRecord(d.data() as Partial<VisitorEngagementRecord>)
+      );
+      const local = getLocalVisitorEngagements();
+      const map = new Map<string, VisitorEngagementRecord>();
+      [...cloud, ...local].forEach((item) => {
+        if (item?.id) map.set(item.id, item);
+      });
+      onEntries(
+        Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      );
+    },
+    (err) => {
+      handleFirestoreError(err, OperationType.LIST, 'visitorEngagements');
+      onError?.(err);
+    }
+  );
+};
+
+export const deleteVisitorEngagementAdmin = async (engagementId: string): Promise<void> => {
+  const safeId = sanitizeEngagementId(engagementId);
+  const existing = getLocalVisitorEngagements();
+  writeLocalList(
+    VISITOR_ENGAGEMENTS_LOCAL_KEY,
+    existing.filter((item) => item.id !== safeId)
+  );
+  if (!isCurrentUserFeedbackAdmin()) {
+    throw new Error(`Sign in with ${FEEDBACK_ADMIN_EMAIL} to delete engagement records.`);
+  }
+  try {
+    await deleteDoc(doc(db, 'visitorEngagements', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `visitorEngagements/${safeId}`);
+    throw err;
+  }
+};
+
+export const deletePublicReviewAdmin = async (feedbackId: string): Promise<void> => {
+  const safeId = sanitizeReviewId(feedbackId);
+  if (!isCurrentUserFeedbackAdmin()) {
+    throw new Error(`Sign in with ${FEEDBACK_ADMIN_EMAIL} to delete reviews.`);
+  }
+  try {
+    await deleteDoc(doc(db, 'publicReviews', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `publicReviews/${safeId}`);
+    throw err;
+  }
+};
+
 

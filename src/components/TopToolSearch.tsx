@@ -112,6 +112,15 @@ export const ALL_SEARCHABLE_TOOLS: SearchableToolItem[] = [
     icon: Sparkles,
     target: { kind: 'view', view: 'review' },
   },
+  {
+    id: 'marketing-page',
+    title: 'Product Overview & Documentation PDF',
+    category: 'Cover Studio',
+    description: 'Courier-inspired tour of all 42 PaperLink engines + downloadable PDF overview',
+    keywords: 'marketing overview docs documentation pdf guide share pitch deck',
+    icon: FileText,
+    target: { kind: 'view', view: 'marketing' },
+  },
 
   // PDF Tools
   {

@@ -25,6 +25,8 @@ import {
   getSharedFeedbackSheetUrl,
   getUserProfile,
   saveUserProfile,
+  getWelcomeCardConfig,
+  DEFAULT_WELCOME_CARD_CONFIG,
 } from './firebase';
 import { Navbar, AppView } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -69,6 +71,12 @@ const FeedbackSection = lazy(() =>
 );
 const AiWorkspacePage = lazy(() =>
   import('./components/AiWorkspacePage').then((m) => ({ default: m.AiWorkspacePage }))
+);
+const MarketingPage = lazy(() =>
+  import('./components/MarketingPage').then((m) => ({ default: m.MarketingPage }))
+);
+const DeveloperAdminView = lazy(() =>
+  import('./components/DeveloperAdminView').then((m) => ({ default: m.DeveloperAdminView }))
 );
 import { ProUpgradeModal } from './components/ProUpgradeModal';
 import {
@@ -171,6 +179,11 @@ const UserProfileModal = lazy(() =>
   import('./components/UserProfileModal').then((m) => ({ default: m.UserProfileModal }))
 );
 import {
+  FirstVisitWelcomeModal,
+  WELCOME_SEEN_STORAGE_KEY,
+  WelcomeCornerPrompt,
+} from './components/FirstVisitWelcomeModal';
+import {
   FEEDBACK_SHEET_URL_KEY,
   FEEDBACK_WEBHOOK_URL_KEY,
   readStoredSheetUrl,
@@ -190,6 +203,7 @@ import {
   SavedDocRecord,
   UploadedDocInfo,
   UserProfileData,
+  WelcomeCardConfig,
 } from './types';
 import { generateQRCodeDataUrl } from './services/qrService';
 import {
@@ -496,6 +510,12 @@ function readInitialRoute(): ParsedRoute {
   if (path === '/ai') {
     return { ...fallback, view: 'ai' };
   }
+  if (path === '/marketing' || path === '/overview' || path === '/docs') {
+    return { ...fallback, view: 'marketing' };
+  }
+  if (path === '/dev' || path === '/admin') {
+    return { ...fallback, view: 'dev' };
+  }
   if (path === '/review' || path === '/reviews') {
     return { ...fallback, view: 'review' };
   }
@@ -762,6 +782,44 @@ export default function App() {
     setConsentChoice(saved.choice);
     setIsConsentBannerOpen(false);
   }, []);
+
+  // First-visit top-left corner prompt -> Full-screen 4-step Onboarding Wizard & Admin Live Preview state
+  const [welcomeCardConfig, setWelcomeCardConfig] = useState<WelcomeCardConfig>(
+    DEFAULT_WELCOME_CARD_CONFIG
+  );
+  const [isCornerPromptOpen, setIsCornerPromptOpen] = useState(false);
+  const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState(false);
+  const [isWelcomePreviewOpen, setIsWelcomePreviewOpen] = useState(false);
+  const [welcomePreviewConfig, setWelcomePreviewConfig] = useState<WelcomeCardConfig>(
+    DEFAULT_WELCOME_CARD_CONFIG
+  );
+  const welcomeCheckedRef = useRef(false);
+
+  useEffect(() => {
+    if (welcomeCheckedRef.current) return;
+    if (initialRouteRef.current?.isNotFound || initialRouteRef.current?.view !== 'home') {
+      welcomeCheckedRef.current = true;
+      return;
+    }
+    let seenBefore = false;
+    try {
+      seenBefore = Boolean(window.localStorage.getItem(WELCOME_SEEN_STORAGE_KEY));
+    } catch {
+      seenBefore = false;
+    }
+    welcomeCheckedRef.current = true;
+    let active = true;
+    void getWelcomeCardConfig().then((cfg) => {
+      if (!active) return;
+      setWelcomeCardConfig(cfg);
+      if (cfg.enabled && !seenBefore) {
+        setIsCornerPromptOpen(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [studioSection, setStudioSection] = useState<StudioSection>(() => initialRouteRef.current!.studioSection);
   const [studioSlideDir, setStudioSlideDir] = useState<1 | -1>(1);
   const studioSectionRef = useRef<StudioSection>(studioSection);
@@ -1011,6 +1069,10 @@ export default function App() {
         targetPath = '/extensionpolicy';
       } else if (view === 'ai') {
         targetPath = '/ai';
+      } else if (view === 'marketing') {
+        targetPath = '/marketing';
+      } else if (view === 'dev') {
+        targetPath = '/dev';
       } else if (view === 'review') {
         targetPath = '/review';
       } else if (view === 'terms') {
@@ -1025,7 +1087,7 @@ export default function App() {
     pushRoutePath(targetPath, { view });
     if (
       typeof window !== 'undefined' &&
-      (view === 'privacy' || view === 'extensionpolicy' || view === 'terms' || view === 'refund' || view === 'pricing' || view === 'checkout' || view === 'welcome' || view === 'review')
+      (view === 'privacy' || view === 'extensionpolicy' || view === 'terms' || view === 'refund' || view === 'pricing' || view === 'checkout' || view === 'welcome' || view === 'review' || view === 'marketing' || view === 'dev')
     ) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1140,7 +1202,11 @@ export default function App() {
     upsertMeta('property', 'og:description', meta.description);
     upsertMeta('name', 'twitter:title', meta.title);
     upsertMeta('name', 'twitter:description', meta.description);
-    upsertMeta('name', 'robots', isNotFound ? 'noindex, nofollow' : 'index, follow');
+    upsertMeta(
+      'name',
+      'robots',
+      isNotFound || activeView === 'dev' ? 'noindex, nofollow' : 'index, follow'
+    );
 
     const canonicalOrigin = 'https://paperlink-pdf.vercel.app';
     let canonicalPath = '/';
@@ -2727,6 +2793,18 @@ export default function App() {
             }}
           />
         </Suspense>
+      ) : activeView === 'marketing' ? (
+        <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+          <Suspense fallback={<ToolLoadingFallback label="Loading PaperLink Overview…" />}>
+            <MarketingPage
+              onNavigate={navigateView}
+              onOpenPdfTool={openPdfTool}
+              onOpenImageTool={openImageTool}
+              onOpenLegal={(page) => navigateView(page)}
+              onOpenConsentSettings={() => setIsConsentBannerOpen(true)}
+            />
+          </Suspense>
+        </main>
       ) : activeView === 'home' ? (
         <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
           <Suspense fallback={<ToolLoadingFallback label="Loading PaperLink…" />}>
@@ -2803,6 +2881,20 @@ export default function App() {
             <ExtensionPolicyPage
               onBack={() => navigateView('home')}
               onSwitchLegal={(p) => navigateView(p)}
+            />
+          ) : activeView === 'dev' ? (
+            <DeveloperAdminView
+              user={user}
+              isLoggingIn={isLoggingIn}
+              onLogin={() => void handleLogin()}
+              onLogout={() => void handleLogout()}
+              onBackHome={() => navigateView('home')}
+              onPreviewWelcomeCard={(cfg) => {
+                setWelcomePreviewConfig(cfg);
+                setIsWelcomePreviewOpen(true);
+              }}
+              sheetUrl={feedbackSheetUrl}
+              webhookUrl={feedbackWebhookUrl}
             />
           ) : activeView === 'review' ? (
             <FeedbackSection
@@ -3677,11 +3769,49 @@ export default function App() {
       />
 
       <ConsentBanner
-        isOpen={isConsentBannerOpen}
+        isOpen={isConsentBannerOpen && !isWelcomeModalOpen && !isWelcomePreviewOpen}
         currentChoice={consentChoice}
         onAccept={() => handleSaveConsent('accepted')}
         onDecline={() => handleSaveConsent('declined')}
         onOpenPrivacy={() => navigateView('privacy')}
+      />
+
+      <WelcomeCornerPrompt
+        isOpen={
+          isCornerPromptOpen &&
+          activeView === 'home' &&
+          !isNotFound &&
+          !isWelcomeModalOpen &&
+          !isWelcomePreviewOpen
+        }
+        config={welcomeCardConfig}
+        onStartSetup={() => {
+          setIsCornerPromptOpen(false);
+          setIsWelcomeModalOpen(true);
+        }}
+        onDismiss={() => setIsCornerPromptOpen(false)}
+      />
+
+      <FirstVisitWelcomeModal
+        isOpen={isWelcomeModalOpen || isWelcomePreviewOpen}
+        isPreview={isWelcomePreviewOpen}
+        config={isWelcomePreviewOpen ? welcomePreviewConfig : welcomeCardConfig}
+        onExploreMarketing={() => {
+          setIsCornerPromptOpen(false);
+          setIsWelcomeModalOpen(false);
+          setIsWelcomePreviewOpen(false);
+          navigateView('marketing');
+        }}
+        onContinueToDocuments={() => {
+          setIsCornerPromptOpen(false);
+          setIsWelcomeModalOpen(false);
+          setIsWelcomePreviewOpen(false);
+        }}
+        onDismiss={() => {
+          setIsCornerPromptOpen(false);
+          setIsWelcomeModalOpen(false);
+          setIsWelcomePreviewOpen(false);
+        }}
       />
 
       {activeView !== 'ai' && (

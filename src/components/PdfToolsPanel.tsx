@@ -1779,17 +1779,19 @@ export const PdfToolsPanel: React.FC<PdfToolsPanelProps> = ({
           isEditPdfMode ? 'lg:overflow-hidden flex flex-col' : 'lg:overflow-y-auto pr-0.5 space-y-4'
         }`}
       >
-        {!isEditPdfMode && (
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <h1 className="text-base sm:text-lg font-bold text-zinc-950 dark:text-white tracking-tight truncate">
-              {activeToolLabel}
-            </h1>
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 shrink-0">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Private · Runs locally</span>
-            </span>
-          </div>
-        )}
+        <div
+          className={`flex items-center justify-between gap-2 px-0.5 ${
+            isEditPdfMode ? 'shrink-0 pb-2' : ''
+          }`}
+        >
+          <h1 className="text-base sm:text-lg font-bold text-zinc-950 dark:text-white tracking-tight truncate">
+            {activeToolLabel}
+          </h1>
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Private · Runs locally</span>
+          </span>
+        </div>
         {/* Global Error / Progress Banner */}
         {errorMsg && (
           <div

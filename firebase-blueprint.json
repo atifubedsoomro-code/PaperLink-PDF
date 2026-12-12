@@ -293,6 +293,52 @@
         "updatedAt": { "type": "number" }
       },
       "required": ["uid", "userEmail", "prefix", "nextNumber", "createdAt", "updatedAt"]
+    },
+    "VisitorEngagement": {
+      "title": "VisitorEngagement",
+      "description": "4-step onboarding wizard submission capturing visitor name, role, discovery source/website, daily workflow tools, and chosen action.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visitorName": { "type": "string", "maxLength": 80 },
+        "sourceCategory": { "type": "string", "maxLength": 64 },
+        "sourceDetail": { "type": "string", "maxLength": 240 },
+        "role": { "type": "string", "maxLength": 64 },
+        "dailyTools": { "type": "array", "description": "List of up to 15 daily tools selected during onboarding (max 64 chars per item)." },
+        "dailyToolsNote": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "enum": ["explore-marketing", "continue-docs", "dismissed"] },
+        "deviceType": { "type": "string", "enum": ["desktop", "mobile", "tablet"] },
+        "entryPath": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "number" }
+      },
+      "required": [
+        "id",
+        "visitorName",
+        "sourceCategory",
+        "sourceDetail",
+        "role",
+        "dailyTools",
+        "dailyToolsNote",
+        "action",
+        "deviceType",
+        "entryPath",
+        "date",
+        "createdAt"
+      ]
+    },
+    "WelcomeCardConfig": {
+      "title": "WelcomeCardConfig",
+      "description": "Developer-managed configuration controlling the First-Visit Welcome Card overlay.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "headlineTemplate": { "type": "string", "maxLength": 140 },
+        "subtext": { "type": "string", "maxLength": 280 },
+        "requireName": { "type": "boolean" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["enabled", "headlineTemplate", "subtext", "requireName", "updatedAt"]
     }
   },
   "firestore": {
@@ -322,7 +368,11 @@
     },
     "/appConfig/{configId}": {
       "schema": { "$ref": "#/entities/FeedbackSyncConfig" },
-      "description": "Shared public configuration for Google Sheet review synchronization."
+      "description": "Shared public configuration for Google Sheet review synchronization (feedback_sync) and First-Visit Welcome Card settings (welcome_card)."
+    },
+    "/visitorEngagements/{engagementId}": {
+      "schema": { "$ref": "#/entities/VisitorEngagement" },
+      "description": "Admin-readable first-visit welcome card engagement analytics (name, discovery website/source, role, chosen route)."
     },
     "/userProfiles/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },

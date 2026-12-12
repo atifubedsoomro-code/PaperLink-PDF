@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   ArrowRight,
+  BookOpen,
   ChevronDown,
   Crop,
   Droplets,
@@ -901,95 +902,132 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </Suspense>
         </div>
 
-        {/* 7. QUIET FOOTER */}
-        <footer className="border-t border-slate-200/80 dark:border-white/10 py-10">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-xs text-slate-600 dark:text-slate-400">
-            <div>
-              <PaperLinkLogo size="sm" showWordmark />
-              <p className="mt-2">
-                Developed by <span className="font-semibold text-slate-800 dark:text-slate-200">Team Terminators</span> (Pakistan) · Conversions run locally in your browser.
-              </p>
-              <p className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                Lead: Atif Ubed · 2. Sufyan Ali · 3. Muhammad Bilal · 4. Muhammad Arham · 5. Manahil Shamsi
-              </p>
+        {/* 7. HIGHLIGHTED BOTTOM BAR & FOOTER */}
+        <footer className="border-t border-slate-200/80 dark:border-white/10 bg-slate-50/75 dark:bg-[#090d18] py-10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            {/* Highlighted Bottom Bar CTA for "What is PaperLink?" -> /marketing */}
+            <div className="rounded-2xl border border-blue-500/35 dark:border-sky-400/30 bg-[linear-gradient(135deg,rgba(37,99,235,0.08),rgba(124,58,237,0.08))] dark:bg-[linear-gradient(135deg,rgba(37,99,235,0.16),rgba(124,58,237,0.16))] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_12px_32px_-14px_rgba(37,99,235,0.28)]">
+              <div className="flex items-start sm:items-center gap-3">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-[linear-gradient(135deg,#2563eb,#7c3aed)] text-white shadow-sm shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-slate-950 dark:text-white">
+                    New to PaperLink or want to share our full platform?
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Explore our interactive architecture tour and download the 10-page PaperLink Documentation PDF.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-what-is-paperlink-btn="true"
+                onClick={() => onNavigate('marketing')}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[linear-gradient(135deg,#2563eb,#7c3aed)] hover:opacity-95 text-xs sm:text-sm font-bold text-white shadow-[0_10px_26px_-6px_rgba(37,99,235,0.6)] ring-2 ring-blue-400/30 transition-all hover:-translate-y-0.5 cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>What is PaperLink?</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-5 text-slate-600 dark:text-slate-400">
-              <button
-                type="button"
-                onClick={() => onNavigate('studio')}
-                className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Cover Studio
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenPdfTool('pdf-edit')}
-                className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                PDF Tools
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenImageTool('bg-remove')}
-                className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Image &amp; Video Tools
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('batch')}
-                className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Batch Queue
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('review')}
-                className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Reviews
-              </button>
-              <a
-                href={CHROME_EXTENSION_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 hover:text-slate-950 dark:hover:text-white transition-colors"
-              >
-                <span>Chrome Extension</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-              <span className="text-slate-300 dark:text-zinc-700" aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => (onOpenLegal ? onOpenLegal('extensionpolicy') : onNavigate('extensionpolicy'))}
-                className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Extension Privacy
-              </button>
-              <button
-                type="button"
-                onClick={() => (onOpenLegal ? onOpenLegal('privacy') : onNavigate('privacy'))}
-                className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Privacy Policy
-              </button>
-              <button
-                type="button"
-                onClick={() => (onOpenLegal ? onOpenLegal('terms') : onNavigate('terms'))}
-                className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Terms of Service
-              </button>
-              {onOpenConsentSettings && (
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-xs text-slate-600 dark:text-slate-400">
+              <div>
+                <PaperLinkLogo size="sm" showWordmark />
+                <p className="mt-2">
+                  Developed by <span className="font-semibold text-slate-800 dark:text-slate-200">Team Terminators</span> (Pakistan) · Conversions run locally in your browser.
+                </p>
+                <p className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  Lead: Atif Ubed · 2. Sufyan Ali · 3. Muhammad Bilal · 4. Muhammad Arham · 5. Manahil Shamsi
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5 text-slate-600 dark:text-slate-400">
                 <button
                   type="button"
-                  onClick={onOpenConsentSettings}
+                  onClick={() => onNavigate('marketing')}
+                  className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-sky-400 hover:underline transition-colors cursor-pointer"
+                >
+                  <span>What is PaperLink?</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('studio')}
                   className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
                 >
-                  Cookie &amp; privacy settings
+                  Cover Studio
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => onOpenPdfTool('pdf-edit')}
+                  className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  PDF Tools
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenImageTool('bg-remove')}
+                  className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  Image &amp; Video Tools
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('batch')}
+                  className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  Batch Queue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('review')}
+                  className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  Reviews
+                </button>
+                <a
+                  href={CHROME_EXTENSION_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 hover:text-slate-950 dark:hover:text-white transition-colors"
+                >
+                  <span>Chrome Extension</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                <span className="text-slate-300 dark:text-zinc-700" aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => (onOpenLegal ? onOpenLegal('extensionpolicy') : onNavigate('extensionpolicy'))}
+                  className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  Extension Privacy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (onOpenLegal ? onOpenLegal('privacy') : onNavigate('privacy'))}
+                  className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  Privacy Policy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (onOpenLegal ? onOpenLegal('terms') : onNavigate('terms'))}
+                  className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  Terms of Service
+                </button>
+                {onOpenConsentSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenConsentSettings}
+                    className="hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                  >
+                    Cookie &amp; privacy settings
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </footer>

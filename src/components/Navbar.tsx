@@ -5,6 +5,7 @@ import {
   X,
   Settings,
   Bot,
+  BookOpen,
   Search,
   User as UserIcon,
   ChevronDown,
@@ -47,6 +48,7 @@ import {
   Sparkles,
   UserSquare2,
   Receipt,
+  ShieldCheck,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -56,8 +58,9 @@ import { SearchableToolItem, TopToolSearch, openGlobalCommandPalette } from './T
 import type { PdfToolTab } from './PdfToolsPanel';
 import type { ImageToolTab } from './ImageToolsPanel';
 import { BILLING_ENABLED } from '../services/subscriptionService';
+import { FEEDBACK_ADMIN_EMAIL } from '../firebase';
 
-export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'checkout' | 'welcome' | 'privacy' | 'terms' | 'refund' | 'extensionpolicy' | 'ai' | 'review';
+export type AppView = 'home' | 'studio' | 'tools' | 'image-tools' | 'pricing' | 'checkout' | 'welcome' | 'privacy' | 'terms' | 'refund' | 'extensionpolicy' | 'ai' | 'review' | 'marketing' | 'dev';
 
 interface NavbarProps {
   user: User | null;
@@ -639,6 +642,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [stageIdx, showMiniRobot, prefersReducedMotion, isChatbotMinimized, isConnected, activeView, googleBtnHovered, measureAnchorPosition]);
 
   const currentStage = ROAM_STAGES[stageIdx];
+  const isDevAdmin = Boolean(
+    user &&
+      user.emailVerified &&
+      user.email?.trim().toLowerCase() === FEEDBACK_ADMIN_EMAIL.toLowerCase()
+  );
+  const visibleNavItems = isDevAdmin
+    ? [...NAV_ITEMS, { id: 'dev' as AppView, label: 'Dev' }]
+    : NAV_ITEMS;
 
   const contextTip =
     activeView === 'studio'
@@ -830,7 +841,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           aria-label="Main navigation"
           className={`relative ${openDropdown ? 'z-40' : 'z-20'} hidden lg:flex items-center gap-0.5 xl:gap-1 shrink-0`}
         >
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive = activeView === item.id;
             const hasExtendArrow = item.id === 'tools' || item.id === 'image-tools';
             const isDropdownOpen = openDropdown === item.id;
@@ -842,7 +853,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   data-robot-anchor={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`relative z-10 px-3 xl:px-3.5 py-1.5 rounded-full text-xs xl:text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] ${
+                  className={`relative z-10 px-3 xl:px-3.5 py-1.5 rounded-full text-xs xl:text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pl-accent)] inline-flex items-center gap-1.5 ${
                     isActive
                       ? 'text-[var(--pl-cta-text)] font-semibold'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/[0.05] dark:hover:bg-white/10'
@@ -855,6 +866,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                       aria-hidden="true"
                       className="absolute inset-0 rounded-full bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
                     />
+                  )}
+                  {item.id === 'dev' && (
+                    <ShieldCheck className="w-3.5 h-3.5 relative z-10 shrink-0 text-blue-600 dark:text-sky-400" />
                   )}
                   <span className="relative z-10">{item.label}</span>
                 </button>
@@ -1266,7 +1280,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive = activeView === item.id;
             const hasExtendArrow = item.id === 'tools' || item.id === 'image-tools';
 
@@ -1276,13 +1290,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`w-full text-left px-3 py-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
                     isActive
                       ? 'bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] border-[var(--pl-cta-border)] text-[var(--pl-cta-text)] font-bold'
                       : 'border-transparent text-zinc-700 dark:text-zinc-300 hover:border-slate-200 dark:hover:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white'
                   }`}
                 >
-                  {item.label}
+                  {item.id === 'dev' && (
+                    <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-sky-400 shrink-0" />
+                  )}
+                  <span>{item.label}</span>
                 </button>
               );
             }
@@ -1374,6 +1391,20 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             );
           })}
+
+          <div className="pt-2 border-t border-slate-200 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => handleNavClick('marketing')}
+              className="w-full inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[linear-gradient(135deg,#2563eb,#7c3aed)] text-xs font-bold text-white shadow-sm cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <BookOpen className="w-4 h-4" />
+                <span>What is PaperLink?</span>
+              </span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
     </header>

@@ -557,3 +557,124 @@ export interface InvoiceCounterRecord {
   createdAt: number;
   updatedAt: number;
 }
+
+export type WelcomeCardAction = 'explore-marketing' | 'continue-docs' | 'dismissed';
+
+export type VisitorDeviceType = 'desktop' | 'mobile' | 'tablet';
+
+export interface VisitorEngagementRecord {
+  id: string;
+  visitorName: string;
+  sourceCategory: string;
+  sourceDetail: string;
+  role: string;
+  dailyTools: string[];
+  dailyToolsNote: string;
+  action: WelcomeCardAction;
+  deviceType: VisitorDeviceType;
+  entryPath: string;
+  date: string;
+  createdAt: number;
+}
+
+export interface WelcomeCardConfig {
+  enabled: boolean;
+  headlineTemplate: string;
+  subtext: string;
+  requireName: boolean;
+  updatedAt: number;
+}
+
+export const DISCOVERY_SOURCE_OPTIONS: ReadonlyArray<{
+  id: string;
+  label: string;
+  placeholder?: string;
+}> = [
+  { id: 'Google Search', label: 'Google Search', placeholder: 'e.g. searched "QR cover PDF tool"' },
+  { id: 'YouTube', label: 'YouTube', placeholder: 'Channel or video name (optional)' },
+  { id: 'LinkedIn', label: 'LinkedIn', placeholder: 'Post or profile name (optional)' },
+  { id: 'Instagram / TikTok', label: 'Instagram / TikTok', placeholder: 'Reel, creator, or page name (optional)' },
+  { id: 'Friend / Colleague', label: 'Friend / Colleague', placeholder: 'Referral note (optional)' },
+  { id: 'GitHub / Product Hunt', label: 'GitHub / Product Hunt', placeholder: 'Repo or listing link (optional)' },
+  { id: 'Website / Blog', label: 'Website / Blog', placeholder: 'Paste website URL or blog name...' },
+  { id: 'Other', label: 'Other Website / Source', placeholder: 'Where did you hear about PaperLink?' },
+];
+
+export const VISITOR_ROLE_OPTIONS: ReadonlyArray<{
+  id: string;
+  label: string;
+  subtitle?: string;
+}> = [
+  { id: 'Student', label: 'Student', subtitle: 'Assignments, theses & study PDFs' },
+  { id: 'Officer', label: 'Officer', subtitle: 'Official dossiers, memos & verification' },
+  { id: 'Teacher', label: 'Teacher', subtitle: 'Worksheets, grading & course packets' },
+  { id: 'Government', label: 'Government', subtitle: 'Compliance forms, stamps & records' },
+  { id: 'Office / Corporate', label: 'Office / Corporate', subtitle: 'Reports, contracts & client kits' },
+  { id: 'Business / Freelancer', label: 'Business / Freelancer', subtitle: 'Invoices, receipts & proposals' },
+  { id: 'Designer / Creator', label: 'Designer / Creator', subtitle: 'Cover art, photo batch & video prep' },
+  { id: 'IT / Developer', label: 'IT / Developer', subtitle: 'Docs, specs & workflow automation' },
+  { id: 'Prefer not to say', label: 'Prefer not to say', subtitle: 'Keep my role private' },
+];
+
+export const DAILY_TOOL_OPTIONS: ReadonlyArray<{
+  id: string;
+  label: string;
+  shortLabel: string;
+  category: string;
+}> = [
+  {
+    id: 'QR Cover Studio',
+    label: 'QR Cover Studio & Clean Covers',
+    shortLabel: 'QR Covers',
+    category: 'Branding & Drive',
+  },
+  {
+    id: 'Invoices & 80mm Receipts',
+    label: 'Invoices & 80mm Thermal Receipts',
+    shortLabel: 'Invoices / 80mm',
+    category: 'Billing',
+  },
+  {
+    id: 'PDF Edit, Merge & Compress',
+    label: 'PDF Edit, Merge, Split & Compress',
+    shortLabel: 'PDF Edit & Merge',
+    category: 'PDF Core',
+  },
+  {
+    id: 'Word / Excel / PPT Converters',
+    label: 'Word, Excel & PPT Converters',
+    shortLabel: 'Office Convert',
+    category: 'Office',
+  },
+  {
+    id: 'Company Letterhead & CV',
+    label: 'Company Letterhead, CV & Certificates',
+    shortLabel: 'Letterhead & CV',
+    category: 'Documents',
+  },
+  {
+    id: 'BG Remover & Passport Photo',
+    label: 'BG Remover, Upscale & Passport Photo',
+    shortLabel: 'Photo & BG',
+    category: 'Image Studio',
+  },
+  {
+    id: 'Video Watermark & HD Enhancer',
+    label: 'Video Watermark, Trim & HD Enhancer',
+    shortLabel: 'Video Studio',
+    category: 'Video',
+  },
+  {
+    id: 'AI Writing, OCR & Translator',
+    label: 'AI Summarizer, Grammar, OCR & Translate',
+    shortLabel: 'AI & OCR',
+    category: 'AI Suite',
+  },
+  {
+    id: 'Google Drive Sync',
+    label: 'Google Drive Sync & Email Sharing',
+    shortLabel: 'Drive Sync',
+    category: 'Cloud',
+  },
+];
+

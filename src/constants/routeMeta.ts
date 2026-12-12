@@ -317,6 +317,18 @@ export function getRouteMeta(params: {
         title: 'Reviews & Ratings - PaperLink',
         description: 'Read live verified PaperLink user ratings and team solutions, or write an anonymous review for Cover Studio, PDF, Invoice, and Image tools.',
       };
+    case 'marketing':
+      return {
+        title: 'PaperLink Product Tour & Documentation PDF',
+        description:
+          'Explore the PaperLink document infrastructure: QR Cover Studio, 3-step Invoice & 80mm Receipt builder, 42 browser-private PDF & Image tools, and shareable PDF overview.',
+      };
+    case 'dev':
+      return {
+        title: 'Developer Console - PaperLink',
+        description:
+          'Restricted developer analytics, categorized visitor engagements, Welcome Card settings, and review moderation.',
+      };
     case 'terms':
       return {
         title: 'Terms of Service - PaperLink',
@@ -409,6 +421,12 @@ export function resolveRouteFromPathname(rawPathname: string): ResolvedServerRou
   if (lower === '/ai') return { ...base, view: 'ai', canonicalPath: '/ai' };
   if (lower === '/review' || lower === '/reviews') {
     return { ...base, view: 'review', canonicalPath: '/review' };
+  }
+  if (lower === '/marketing' || lower === '/overview' || lower === '/docs') {
+    return { ...base, view: 'marketing', canonicalPath: '/marketing' };
+  }
+  if (lower === '/dev' || lower === '/admin') {
+    return { ...base, view: 'dev', canonicalPath: '/dev' };
   }
   if (lower === '/terms' || lower === '/terms-of-service') {
     return { ...base, view: 'terms', canonicalPath: '/terms' };
@@ -535,7 +553,8 @@ export function injectRouteSeoIntoHtml(
   const titleAttr = escapeHtmlAttr(meta.title);
   const descAttr = escapeHtmlAttr(meta.description);
   const canonicalAttr = escapeHtmlAttr(canonicalUrl);
-  const robotsValue = resolved.isNotFound ? 'noindex, nofollow' : 'index, follow';
+  const robotsValue =
+    resolved.isNotFound || resolved.view === 'dev' ? 'noindex, nofollow' : 'index, follow';
 
   const jsonLd = JSON.stringify(
     buildRouteJsonLd({

@@ -279,6 +279,42 @@ service cloud.firestore {
         && data.updatedAt is number && data.updatedAt > 0;
     }
 
+    function isValidWelcomeCardConfig(data) {
+      return data.keys().hasAll(['enabled', 'headlineTemplate', 'subtext', 'requireName', 'updatedAt'])
+        && data.keys().hasOnly(['enabled', 'headlineTemplate', 'subtext', 'requireName', 'updatedAt'])
+        && data.enabled is bool
+        && data.headlineTemplate is string && data.headlineTemplate.size() > 0 && data.headlineTemplate.size() <= 140
+        && data.subtext is string && data.subtext.size() <= 280
+        && data.requireName is bool
+        && data.updatedAt is number && data.updatedAt > 0;
+    }
+
+    function isValidVisitorEngagement(data) {
+      return data.keys().hasAll([
+          'id', 'visitorName', 'sourceCategory', 'sourceDetail', 'role',
+          'dailyTools', 'dailyToolsNote',
+          'action', 'deviceType', 'entryPath', 'date', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'visitorName', 'sourceCategory', 'sourceDetail', 'role',
+          'dailyTools', 'dailyToolsNote',
+          'action', 'deviceType', 'entryPath', 'date', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.visitorName is string && data.visitorName.size() > 0 && data.visitorName.size() <= 80
+        && data.sourceCategory is string && data.sourceCategory.size() > 0 && data.sourceCategory.size() <= 64
+        && data.sourceDetail is string && data.sourceDetail.size() <= 240
+        && data.role is string && data.role.size() > 0 && data.role.size() <= 64
+        && data.dailyTools is list && data.dailyTools.size() <= 15
+        && (data.dailyTools.size() == 0 || (data.dailyTools[0] is string && data.dailyTools[0].size() <= 64))
+        && data.dailyToolsNote is string && data.dailyToolsNote.size() <= 200
+        && data.action is string && data.action in ['explore-marketing', 'continue-docs', 'dismissed']
+        && data.deviceType is string && data.deviceType in ['desktop', 'mobile', 'tablet']
+        && data.entryPath is string && data.entryPath.size() > 0 && data.entryPath.size() <= 120
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 24
+        && data.createdAt is number && data.createdAt > 0;
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'uid', 'userEmail', 'fullName', 'fatherName', 'contactNumber',
@@ -467,13 +503,27 @@ service cloud.firestore {
       allow delete: if isValidId(reviewId) && isFeedbackAdmin();
     }
 
+    match /visitorEngagements/{engagementId} {
+      allow get, list: if isFeedbackAdmin();
+      allow create: if isValidId(engagementId)
+        && isValidVisitorEngagement(incoming())
+        && incoming().id == engagementId
+        && incoming().createdAt <= request.time.toMillis() + 60000
+        && incoming().createdAt >= request.time.toMillis() - 300000;
+      allow update: if false;
+      allow delete: if isValidId(engagementId) && isFeedbackAdmin();
+    }
+
     match /appConfig/{configId} {
-      allow get: if configId == 'feedback_sync';
+      allow get: if configId == 'feedback_sync' || configId == 'welcome_card';
       allow list: if false;
-      allow create, update: if configId == 'feedback_sync'
-        && isFeedbackAdmin()
-        && isValidFeedbackSyncConfig(incoming());
-      allow delete: if configId == 'feedback_sync' && isFeedbackAdmin();
+      allow create, update: if isFeedbackAdmin()
+        && (
+          (configId == 'feedback_sync' && isValidFeedbackSyncConfig(incoming()))
+          || (configId == 'welcome_card' && isValidWelcomeCardConfig(incoming()))
+        );
+      allow delete: if isFeedbackAdmin()
+        && (configId == 'feedback_sync' || configId == 'welcome_card');
     }
 
     match /userProfiles/{userId} {
