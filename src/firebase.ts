@@ -2002,8 +2002,11 @@ function sanitizeEngagementId(rawId: string): string {
 
 export const getWelcomeCardConfig = async (): Promise<WelcomeCardConfig> => {
   try {
-    const snap = await getDoc(doc(db, 'appConfig', 'welcome_card'));
-    if (snap.exists()) {
+    const snap = await Promise.race([
+      getDoc(doc(db, 'appConfig', 'welcome_card')),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2200)),
+    ]);
+    if (snap && snap.exists()) {
       const d = snap.data() || {};
       const cfg: WelcomeCardConfig = {
         enabled: typeof d.enabled === 'boolean' ? d.enabled : DEFAULT_WELCOME_CARD_CONFIG.enabled,

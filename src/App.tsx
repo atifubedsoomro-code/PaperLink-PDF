@@ -790,6 +790,13 @@ export default function App() {
   const [isCornerPromptOpen, setIsCornerPromptOpen] = useState(false);
   const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState(false);
   const [isWelcomePreviewOpen, setIsWelcomePreviewOpen] = useState(false);
+  const [isIntroLoaderDone, setIsIntroLoaderDone] = useState<boolean>(() => {
+    try {
+      return Boolean(window.sessionStorage.getItem('paperlink_intro_seen_v1'));
+    } catch {
+      return true;
+    }
+  });
   const [welcomePreviewConfig, setWelcomePreviewConfig] = useState<WelcomeCardConfig>(
     DEFAULT_WELCOME_CARD_CONFIG
   );
@@ -802,17 +809,28 @@ export default function App() {
       return;
     }
     let seenBefore = false;
+    let initialCfg: WelcomeCardConfig = DEFAULT_WELCOME_CARD_CONFIG;
     try {
       seenBefore = Boolean(window.localStorage.getItem(WELCOME_SEEN_STORAGE_KEY));
+      const rawCfg = window.localStorage.getItem('paperlink_welcome_card_config_v1');
+      if (rawCfg) {
+        initialCfg = { ...DEFAULT_WELCOME_CARD_CONFIG, ...(JSON.parse(rawCfg) as Partial<WelcomeCardConfig>) };
+      }
     } catch {
       seenBefore = false;
+    }
+    setWelcomeCardConfig(initialCfg);
+    if (initialCfg.enabled && !seenBefore) {
+      setIsCornerPromptOpen(true);
     }
     welcomeCheckedRef.current = true;
     let active = true;
     void getWelcomeCardConfig().then((cfg) => {
       if (!active) return;
       setWelcomeCardConfig(cfg);
-      if (cfg.enabled && !seenBefore) {
+      if (!cfg.enabled) {
+        setIsCornerPromptOpen(false);
+      } else if (!seenBefore) {
         setIsCornerPromptOpen(true);
       }
     });
@@ -2825,6 +2843,8 @@ export default function App() {
               feedbackWebhookUrl={feedbackWebhookUrl}
               onChangeFeedbackWebhookUrl={setFeedbackWebhookUrl}
               onTaskComplete={triggerTaskTypewriter}
+              aiSoundEnabled={aiSoundEnabled}
+              onLoaderDone={() => setIsIntroLoaderDone(true)}
             />
           </Suspense>
         </main>
@@ -3768,52 +3788,6 @@ export default function App() {
         onDeleteStampPreset={handleDeleteStampPreset}
       />
 
-      <ConsentBanner
-        isOpen={isConsentBannerOpen && !isWelcomeModalOpen && !isWelcomePreviewOpen}
-        currentChoice={consentChoice}
-        onAccept={() => handleSaveConsent('accepted')}
-        onDecline={() => handleSaveConsent('declined')}
-        onOpenPrivacy={() => navigateView('privacy')}
-      />
-
-      <WelcomeCornerPrompt
-        isOpen={
-          isCornerPromptOpen &&
-          activeView === 'home' &&
-          !isNotFound &&
-          !isWelcomeModalOpen &&
-          !isWelcomePreviewOpen
-        }
-        config={welcomeCardConfig}
-        onStartSetup={() => {
-          setIsCornerPromptOpen(false);
-          setIsWelcomeModalOpen(true);
-        }}
-        onDismiss={() => setIsCornerPromptOpen(false)}
-      />
-
-      <FirstVisitWelcomeModal
-        isOpen={isWelcomeModalOpen || isWelcomePreviewOpen}
-        isPreview={isWelcomePreviewOpen}
-        config={isWelcomePreviewOpen ? welcomePreviewConfig : welcomeCardConfig}
-        onExploreMarketing={() => {
-          setIsCornerPromptOpen(false);
-          setIsWelcomeModalOpen(false);
-          setIsWelcomePreviewOpen(false);
-          navigateView('marketing');
-        }}
-        onContinueToDocuments={() => {
-          setIsCornerPromptOpen(false);
-          setIsWelcomeModalOpen(false);
-          setIsWelcomePreviewOpen(false);
-        }}
-        onDismiss={() => {
-          setIsCornerPromptOpen(false);
-          setIsWelcomeModalOpen(false);
-          setIsWelcomePreviewOpen(false);
-        }}
-      />
-
       {activeView !== 'ai' && (
         <PaperLinkChatbot
           activeView={activeView}
@@ -3859,6 +3833,53 @@ export default function App() {
         />
       )}
       </Suspense>
+
+      <ConsentBanner
+        isOpen={isConsentBannerOpen && !isWelcomeModalOpen && !isWelcomePreviewOpen}
+        currentChoice={consentChoice}
+        onAccept={() => handleSaveConsent('accepted')}
+        onDecline={() => handleSaveConsent('declined')}
+        onOpenPrivacy={() => navigateView('privacy')}
+      />
+
+      <WelcomeCornerPrompt
+        isOpen={
+          isCornerPromptOpen &&
+          isIntroLoaderDone &&
+          activeView === 'home' &&
+          !isNotFound &&
+          !isWelcomeModalOpen &&
+          !isWelcomePreviewOpen
+        }
+        config={welcomeCardConfig}
+        onStartSetup={() => {
+          setIsCornerPromptOpen(false);
+          setIsWelcomeModalOpen(true);
+        }}
+        onDismiss={() => setIsCornerPromptOpen(false)}
+      />
+
+      <FirstVisitWelcomeModal
+        isOpen={isWelcomeModalOpen || isWelcomePreviewOpen}
+        isPreview={isWelcomePreviewOpen}
+        config={isWelcomePreviewOpen ? welcomePreviewConfig : welcomeCardConfig}
+        onExploreMarketing={() => {
+          setIsCornerPromptOpen(false);
+          setIsWelcomeModalOpen(false);
+          setIsWelcomePreviewOpen(false);
+          navigateView('marketing');
+        }}
+        onContinueToDocuments={() => {
+          setIsCornerPromptOpen(false);
+          setIsWelcomeModalOpen(false);
+          setIsWelcomePreviewOpen(false);
+        }}
+        onDismiss={() => {
+          setIsCornerPromptOpen(false);
+          setIsWelcomeModalOpen(false);
+          setIsWelcomePreviewOpen(false);
+        }}
+      />
 
       <GlobalCommandPalette
         themeMode={themeMode}

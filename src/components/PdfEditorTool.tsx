@@ -60,6 +60,7 @@ import {
   PdfEditorSpotlight,
   PDF_EDITOR_TOUR_STORAGE_KEY,
 } from './PdfEditorSpotlight';
+import { ToolEmptyHint } from './ToolEmptyHint';
 
 interface PdfEditorToolProps {
   externalFile?: File | null;
@@ -2095,7 +2096,7 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
         {/* MAIN STAGE: INTERACTIVE DARKROOM PASTEBOARD */}
         <section className="lg:order-1 flex-1 min-w-0 flex flex-col bg-[#e5e7ec] dark:bg-[#0d0f14] lg:h-full lg:overflow-hidden">
           {!sourceFile ? (
-            <div className="flex-1 flex items-center justify-center p-6 sm:p-10 min-h-[380px]">
+            <div className="flex-1 flex flex-col items-center justify-center gap-4 p-6 sm:p-10 min-h-[380px]">
               <div
                 onClick={() => pdfInputRef.current?.click()}
                 onDragOver={(e) => e.preventDefault()}
@@ -2137,6 +2138,16 @@ export const PdfEditorTool: React.FC<PdfEditorToolProps> = ({
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>100% browser-private · Never uploaded</span>
                 </p>
+              </div>
+              <div className="w-full max-w-md">
+                <ToolEmptyHint
+                  steps={[
+                    'Drop or choose a PDF (or Word / image)',
+                    'Add text, signatures, ink, or highlights',
+                    'Export edited PDF with zero watermarks',
+                  ]}
+                  note="Runs locally in browser"
+                />
               </div>
             </div>
           ) : (

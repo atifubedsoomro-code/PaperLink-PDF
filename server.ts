@@ -172,9 +172,9 @@ async function createAppServer() {
         const template = fs.readFileSync(indexPath, 'utf-8');
         const transformed = await vite.transformIndexHtml(req.originalUrl, template);
         const seoOrigin = (process.env.APP_URL || 'https://paperlink-pdf.vercel.app').trim();
-        const { html, isNotFound } = injectRouteSeoIntoHtml(transformed, reqPath, seoOrigin);
+        const { html } = injectRouteSeoIntoHtml(transformed, reqPath, seoOrigin);
         res
-          .status(isNotFound ? 404 : 200)
+          .status(200)
           .set({ 'Content-Type': 'text/html; charset=utf-8' })
           .end(html);
       } catch (err) {
@@ -190,9 +190,9 @@ async function createAppServer() {
     app.get('*', (req: Request, res: Response) => {
       const template = fs.readFileSync(path.join(distPath, 'index.html'), 'utf-8');
       const seoOrigin = (process.env.APP_URL || 'https://paperlink-pdf.vercel.app').trim();
-      const { html, isNotFound } = injectRouteSeoIntoHtml(template, req.path || '/', seoOrigin);
+      const { html } = injectRouteSeoIntoHtml(template, req.path || '/', seoOrigin);
       res
-        .status(isNotFound ? 404 : 200)
+        .status(200)
         .set({ 'Content-Type': 'text/html; charset=utf-8' })
         .end(html);
     });

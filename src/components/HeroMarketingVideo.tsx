@@ -21,6 +21,7 @@ export interface HeroMarketingVideoProps {
   neonGlowMode?: NeonGlowMode;
   isExpanded: boolean;
   onToggleExpand: () => void;
+  enable3DTilt?: boolean;
 }
 
 const PROMO_VIDEO_SRC = '/assets/aistudio/PaperLink_PDF_and_Image_Tools_Promo_14517d22.mp4';
@@ -36,10 +37,13 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
   neonGlowMode = 'full',
   isExpanded,
   onToggleExpand,
+  enable3DTilt = false,
 }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const userPausedRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isHovering, setIsHovering] = useState(false);
@@ -50,10 +54,67 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
     vid.muted = isMuted;
   }, [isMuted]);
 
+  // Auto-play (muted) when mobile demo is visible / user pauses scroll on it, pause off-screen
+  useEffect(() => {
+    const el = containerRef.current;
+    const vid = videoRef.current;
+    if (!el || !vid) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    let settleTimer = 0;
+
+    const tryAutoPlay = () => {
+      if (document.hidden || userPausedRef.current) return;
+      vid.muted = true;
+      setIsMuted(true);
+      void vid
+        .play()
+        .then(() => {
+          setIsPlaying(true);
+        })
+        .catch(() => {
+          setIsPlaying(false);
+        });
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.35) {
+          if (settleTimer) window.clearTimeout(settleTimer);
+          settleTimer = window.setTimeout(tryAutoPlay, 140);
+        } else {
+          if (settleTimer) {
+            window.clearTimeout(settleTimer);
+            settleTimer = 0;
+          }
+          userPausedRef.current = false;
+          if (!vid.paused) {
+            vid.pause();
+            setIsPlaying(false);
+          }
+        }
+      },
+      { threshold: [0, 0.35, 0.65] }
+    );
+
+    observer.observe(el);
+    return () => {
+      if (settleTimer) window.clearTimeout(settleTimer);
+      observer.disconnect();
+    };
+  }, []);
+
   const handleTogglePlay = async () => {
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused || vid.ended) {
+      userPausedRef.current = false;
       if (vid.ended) vid.currentTime = 0;
       try {
         await vid.play();
@@ -70,6 +131,7 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
         }
       }
     } else {
+      userPausedRef.current = true;
       vid.pause();
       setIsPlaying(false);
     }
@@ -79,13 +141,21 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
     e.stopPropagation();
     const vid = videoRef.current;
     if (!vid) return;
+    userPausedRef.current = false;
     vid.currentTime = 0;
     setCurrentTime(0);
     try {
       await vid.play();
       setIsPlaying(true);
     } catch {
-      setIsPlaying(false);
+      vid.muted = true;
+      setIsMuted(true);
+      try {
+        await vid.play();
+        setIsPlaying(true);
+      } catch {
+        setIsPlaying(false);
+      }
     }
   };
 
@@ -100,7 +170,12 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
   const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
 
   return (
-    <div className="relative flex flex-col items-center justify-center px-6 sm:px-10 py-5 sm:py-7 overflow-visible">
+    <div
+      ref={containerRef}
+      className={`relative flex flex-col items-center justify-center px-6 sm:px-10 py-5 sm:py-7 overflow-visible ${
+        enable3DTilt ? 'x-phone' : ''
+      }`}
+    >
       {/* Studio Ambient Multi-Layer Animated Blue Light System (Zero hard boxes or borders) */}
       <div
         aria-hidden="true"
@@ -309,8 +384,10 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
                 <video
                   ref={videoRef}
                   src={PROMO_VIDEO_SRC}
+                  muted={isMuted}
+                  loop
                   playsInline
-                  preload="none"
+                  preload="metadata"
                   onLoadedMetadata={(e) => {
                     const vid = e.currentTarget;
                     if (Number.isFinite(vid.duration)) setDuration(vid.duration);

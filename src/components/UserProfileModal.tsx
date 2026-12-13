@@ -13,7 +13,6 @@ import {
   AlertCircle,
   Loader2,
   ShieldCheck,
-  Sparkles,
   Download,
   Plus,
   Copy,
@@ -25,7 +24,6 @@ import {
   Building2,
   Stamp,
   ArrowUpRight,
-  Layers,
   HardDrive,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -75,6 +73,9 @@ interface UserProfileModalProps {
 }
 
 type ProfileTab = 'biodata' | 'presets' | 'documents' | 'signature';
+
+const FIELD_INPUT_CLASS =
+  'w-full px-3 py-2 rounded-lg bg-zinc-50/70 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:border-zinc-950 dark:focus:border-white focus:bg-white dark:focus:bg-zinc-950 focus:outline-none transition-colors';
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   isOpen,
@@ -203,7 +204,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setStatusMsg(null);
     try {
       await onSaveProfile(nextDraft);
-      setStatusMsg(customSuccess || 'Profile saved & synced securely.');
+      setStatusMsg(customSuccess || 'Profile saved & synced.');
       setTimeout(() => setStatusMsg(null), 3500);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not save profile changes.');
@@ -248,7 +249,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       });
       const next = { ...draft, [field]: compressed };
       setDraft(next);
-      await persistDraft(next, 'Document image compressed & saved to your private vault.');
+      await persistDraft(next, 'Document image saved to your private vault.');
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to process selected image.');
     }
@@ -285,7 +286,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       });
       const next = { ...draft, avatarUrl: compressed };
       setDraft(next);
-      await persistDraft(next, 'Profile photo updated & synced.');
+      await persistDraft(next, 'Profile photo updated.');
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to update profile photo.');
     }
@@ -406,43 +407,41 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   };
 
   const renderSavedWorkspacePresetsSections = () => (
-    <div className="space-y-4">
-      {/* 1. COVER PAGE / BRAND KIT PRESETS */}
-      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/50 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Layout className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)]" />
-            <h4 className="text-xs font-bold text-zinc-900 dark:text-white tracking-tight">
-              Cover Page Presets
-            </h4>
-          </div>
-          <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-            {brandKits.length} saved
+    <div className="space-y-6">
+      {/* 1. COVER PAGE PRESETS */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h4 className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500 font-semibold flex items-center gap-1.5">
+            <Layout className="w-3 h-3" />
+            <span>Cover Page Presets</span>
+          </h4>
+          <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
+            {brandKits.length}
           </span>
         </div>
 
         {brandKits.length === 0 ? (
-          <p className="px-4 py-3 text-[11px] text-zinc-500 dark:text-zinc-400">
-            No cover presets saved yet. Save one from Cover Studio &rarr; Step 3 (&ldquo;Brand Kit Presets&rdquo;).
+          <p className="py-3 text-xs text-zinc-500 dark:text-zinc-400 border-t border-zinc-200/70 dark:border-zinc-800/70">
+            No cover presets saved yet.
           </p>
         ) : (
-          <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
+          <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 border-t border-b border-zinc-200/70 dark:border-zinc-800/70">
             {brandKits.map((kit) => (
               <div
                 key={kit.id}
-                className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors"
+                className="py-2.5 flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden flex flex-col shrink-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-7 h-7 rounded-md border border-zinc-200 dark:border-zinc-700 overflow-hidden flex flex-col shrink-0">
                     <span className="flex-1 w-full" style={{ backgroundColor: kit.primaryColor }} />
-                    <span className="h-2.5 w-full" style={{ backgroundColor: kit.accentColor }} />
+                    <span className="h-2 w-full" style={{ backgroundColor: kit.accentColor }} />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                    <p className="text-xs font-medium text-zinc-900 dark:text-white truncate">
                       {kit.name}
                     </p>
                     <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                      {[kit.organization || 'Cover Design', kit.font, kit.themeId].filter(Boolean).join(' · ')}
+                      {[kit.organization || 'Cover', kit.font, kit.themeId].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                 </div>
@@ -455,7 +454,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         onApplyBrandKit(kit);
                         onClose();
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-white text-[11px] font-medium text-zinc-900 dark:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
                     >
                       <span>Apply</span>
                       <ArrowUpRight className="w-3 h-3" />
@@ -466,7 +465,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       type="button"
                       onClick={() => onDeleteBrandKit(kit.id)}
                       title="Delete cover preset"
-                      className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-red-500 hover:border-red-300 dark:hover:border-red-900 cursor-pointer"
+                      className="p-1.5 rounded-md text-zinc-400 hover:text-red-500 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -479,38 +478,36 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       </section>
 
       {/* 2. COMPANY LETTERHEAD PRESETS */}
-      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/50 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Building2 className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)]" />
-            <h4 className="text-xs font-bold text-zinc-900 dark:text-white tracking-tight">
-              Company Letterhead Presets
-            </h4>
-          </div>
-          <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-            {letterheadPresets.length} saved
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h4 className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500 font-semibold flex items-center gap-1.5">
+            <Building2 className="w-3 h-3" />
+            <span>Company Letterheads</span>
+          </h4>
+          <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
+            {letterheadPresets.length}
           </span>
         </div>
 
         {letterheadPresets.length === 0 ? (
-          <p className="px-4 py-3 text-[11px] text-zinc-500 dark:text-zinc-400">
-            No letterhead presets saved yet. Create one in PDF &amp; Office &rarr; Company Letterhead Studio.
+          <p className="py-3 text-xs text-zinc-500 dark:text-zinc-400 border-t border-zinc-200/70 dark:border-zinc-800/70">
+            No letterhead presets saved yet.
           </p>
         ) : (
-          <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
+          <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 border-t border-b border-zinc-200/70 dark:border-zinc-800/70">
             {letterheadPresets.map((lp) => (
               <div
                 key={lp.id}
-                className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors"
+                className="py-2.5 flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white overflow-hidden flex flex-col justify-between p-1 shrink-0">
-                    <span className="h-1.5 w-full rounded-[2px]" style={{ backgroundColor: lp.primaryColor }} />
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-7 h-7 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white overflow-hidden flex flex-col justify-between p-1 shrink-0">
+                    <span className="h-1 w-full rounded-[1px]" style={{ backgroundColor: lp.primaryColor }} />
                     <span className="h-0.5 w-3/4 rounded-[1px]" style={{ backgroundColor: lp.accentColor }} />
                     <span className="h-0.5 w-1/2 rounded-[1px] bg-zinc-300" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                    <p className="text-xs font-medium text-zinc-900 dark:text-white truncate">
                       {lp.name}
                     </p>
                     <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
@@ -527,7 +524,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         onOpenLetterheadPreset(lp);
                         onClose();
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-white text-[11px] font-medium text-zinc-900 dark:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
                     >
                       <span>Open</span>
                       <ArrowUpRight className="w-3 h-3" />
@@ -538,7 +535,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       type="button"
                       onClick={() => void onDeleteLetterheadPreset(lp.id)}
                       title="Delete letterhead preset"
-                      className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-red-500 hover:border-red-300 dark:hover:border-red-900 cursor-pointer"
+                      className="p-1.5 rounded-md text-zinc-400 hover:text-red-500 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -551,25 +548,23 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       </section>
 
       {/* 3. CUSTOM PDF STAMP PRESETS */}
-      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/50 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Stamp className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)]" />
-            <h4 className="text-xs font-bold text-zinc-900 dark:text-white tracking-tight">
-              Custom PDF Stamp Presets
-            </h4>
-          </div>
-          <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-            {stampPresets.length} saved
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h4 className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500 font-semibold flex items-center gap-1.5">
+            <Stamp className="w-3 h-3" />
+            <span>Custom Stamps</span>
+          </h4>
+          <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
+            {stampPresets.length}
           </span>
         </div>
 
         {stampPresets.length === 0 ? (
-          <p className="px-4 py-3 text-[11px] text-zinc-500 dark:text-zinc-400">
-            No custom PDF stamps saved yet. Build or upload one inside Cover Studio &rarr; Customize &rarr; Logo &amp; Stamps.
+          <p className="py-3 text-xs text-zinc-500 dark:text-zinc-400 border-t border-zinc-200/70 dark:border-zinc-800/70">
+            No custom stamps saved yet.
           </p>
         ) : (
-          <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
+          <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 border-t border-b border-zinc-200/70 dark:border-zinc-800/70">
             {stampPresets.map((st) => {
               const thumb =
                 st.kind === 'image'
@@ -581,22 +576,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               return (
                 <div
                   key={st.id}
-                  className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors"
+                  className="py-2.5 flex items-center justify-between gap-3"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div className="w-9 h-8 rounded-lg border border-zinc-200 bg-white flex items-center justify-center p-0.5 shrink-0 overflow-hidden">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-8 h-7 rounded-md border border-zinc-200 bg-white flex items-center justify-center p-0.5 shrink-0 overflow-hidden">
                       {thumb ? (
                         <img src={thumb} alt={st.name} className="max-w-full max-h-full object-contain" />
                       ) : (
-                        <Stamp className="w-3.5 h-3.5 text-zinc-400" />
+                        <Stamp className="w-3 h-3 text-zinc-400" />
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                      <p className="text-xs font-medium text-zinc-900 dark:text-white truncate">
                         {st.name}
                       </p>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                        {st.kind === 'image' ? 'Image Stamp' : 'Text Stamp'} · {st.pageScope} · {st.position}
+                        {st.kind === 'image' ? 'Image' : 'Text'} · {st.pageScope} · {st.position}
                       </p>
                     </div>
                   </div>
@@ -609,7 +604,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           onApplyStampPreset(st);
                           onClose();
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-white text-[11px] font-medium text-zinc-900 dark:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <span>Stamp</span>
                         <ArrowUpRight className="w-3 h-3" />
@@ -620,7 +615,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         type="button"
                         onClick={() => void onDeleteStampPreset(st.id)}
                         title="Delete stamp preset"
-                        className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-red-500 hover:border-red-300 dark:hover:border-red-900 cursor-pointer"
+                        className="p-1.5 rounded-md text-zinc-400 hover:text-red-500 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -643,11 +638,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: 0.16 }}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="no-print fixed inset-x-0 top-14 sm:top-16 bottom-0 z-50 bg-black/50 backdrop-blur-[3px] flex justify-end"
+          className="no-print fixed inset-x-0 top-14 sm:top-16 bottom-0 z-50 bg-black/40 backdrop-blur-[2px] flex justify-end"
           role="dialog"
           aria-modal="true"
           aria-labelledby="profile-modal-title"
@@ -656,48 +651,42 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 32, stiffness: 340 }}
-            className="w-full max-w-md sm:max-w-lg lg:max-w-xl h-full bg-white dark:bg-[var(--pl-surface)] border-l border-zinc-200/90 dark:border-zinc-800 shadow-[0_24px_80px_-20px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col"
+            transition={{ type: 'spring', damping: 34, stiffness: 360 }}
+            className="w-full max-w-md sm:max-w-lg lg:max-w-[540px] h-full bg-white dark:bg-zinc-950 border-l border-zinc-200/80 dark:border-zinc-800/90 overflow-hidden flex flex-col"
           >
-            {/* ELEVATED HERO PROFILE HEADER */}
-            <div className="relative px-5 py-4 border-b border-zinc-200/90 dark:border-zinc-800 bg-gradient-to-br from-[var(--pl-accent)]/14 via-zinc-50/90 to-sky-500/8 dark:from-[var(--pl-accent)]/12 dark:via-zinc-950/95 dark:to-cyan-500/8 space-y-3.5 overflow-hidden">
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[var(--pl-accent)] to-transparent opacity-80"
-              />
-              <div className="flex items-start sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="relative shrink-0">
-                    {user ? (
-                      activeAvatarSrc ? (
-                        <img
-                          src={activeAvatarSrc}
-                          alt={draft?.fullName || user.displayName || 'Profile'}
-                          referrerPolicy="no-referrer"
-                          className="w-12 h-12 rounded-2xl object-cover border-2 border-[var(--pl-accent)]/70 shadow-md"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(135deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] flex items-center justify-center font-extrabold text-lg shadow-md">
-                          {(draft?.fullName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}
-                        </div>
-                      )
+            {/* Minimal Flat Identity Header */}
+            <div className="px-6 pt-5 pb-4 border-b border-zinc-200/80 dark:border-zinc-800/80 shrink-0 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {user ? (
+                    activeAvatarSrc ? (
+                      <img
+                        src={activeAvatarSrc}
+                        alt={draft?.fullName || user.displayName || 'Profile'}
+                        referrerPolicy="no-referrer"
+                        className="w-11 h-11 rounded-full object-cover border border-zinc-200 dark:border-zinc-700 shrink-0"
+                      />
                     ) : (
-                      <div className="w-12 h-12 rounded-2xl bg-zinc-900 dark:bg-zinc-800 text-white border border-zinc-700/80 flex items-center justify-center shadow-sm">
-                        <UserIcon className="w-5 h-5" />
+                      <div className="w-11 h-11 rounded-full bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center font-semibold text-base shrink-0">
+                        {(draft?.fullName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}
                       </div>
-                    )}
-                  </div>
+                    )
+                  ) : (
+                    <div className="w-11 h-11 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center shrink-0">
+                      <UserIcon className="w-4 h-4" />
+                    </div>
+                  )}
 
                   <div className="min-w-0">
                     <h2
                       id="profile-modal-title"
-                      className="text-base font-extrabold text-zinc-950 dark:text-white tracking-tight truncate"
+                      className="font-display text-base font-semibold text-zinc-950 dark:text-white tracking-tight truncate"
                     >
                       {user
-                        ? draft?.fullName || user.displayName || 'Workspace Account'
-                        : 'Profile & Saved Presets'}
+                        ? draft?.fullName || user.displayName || 'Account'
+                        : 'Profile & Vault'}
                     </h2>
-                    <p className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 truncate mt-0.5">
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
                       {user
                         ? `${user.email}${draft?.designation ? ` · ${draft.designation}` : ''}`
                         : 'Sign in with Google to sync biodata, IDs & presets'}
@@ -714,155 +703,137 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         onClose();
                       }}
                       title="Sign out of Google account"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50/85 dark:bg-red-950/40 text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/70 text-[11px] font-bold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-red-600 hover:border-red-300 dark:hover:border-red-800 transition-colors cursor-pointer"
                     >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Logout</span>
+                      <LogOut className="w-3 h-3" />
+                      <span className="hidden sm:inline">Sign out</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={onClose}
                     aria-label="Close profile dialog"
-                    className="p-2 rounded-xl text-zinc-500 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                    className="p-2 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              {/* Google Drive Connection */}
-              {user && (
-                <div className="flex items-center justify-end text-[11px]">
-                  {hasDriveAccess ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold">
-                      <HardDrive className="w-3 h-3" />
-                      <span>Google Drive connected</span>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onConnectDrive?.()}
-                      disabled={isLoggingIn || !onConnectDrive}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-[var(--pl-accent)] font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      <HardDrive className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
-                      <span>Connect Google Drive</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Tactile 4-Metric Stat Cards */}
-              <div className="grid grid-cols-4 gap-2">
-                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/75 px-2.5 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Profile</p>
-                  <p className="text-xs sm:text-sm font-mono font-extrabold text-zinc-900 dark:text-white tabular-nums mt-0.5">
+              {/* Clean 4-Metric Hairline Strip */}
+              <div className="grid grid-cols-4 divide-x divide-zinc-200/70 dark:divide-zinc-800/70 border border-zinc-200/80 dark:border-zinc-800 rounded-xl overflow-hidden">
+                <div className="px-2.5 py-2 text-center">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    Profile
+                  </p>
+                  <p className="text-xs font-mono font-semibold text-zinc-900 dark:text-white tabular-nums mt-0.5">
                     {user ? `${profileCompletionPct}%` : 'Guest'}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab('presets')}
-                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/75 hover:border-[var(--pl-accent)] px-2.5 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer"
+                  className="px-2.5 py-2 text-center hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors cursor-pointer"
                 >
-                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Presets</p>
-                  <p className="text-xs sm:text-sm font-mono font-extrabold text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] tabular-nums mt-0.5">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    Presets
+                  </p>
+                  <p className="text-xs font-mono font-semibold text-zinc-900 dark:text-white tabular-nums mt-0.5">
                     {totalPresetCount}
                   </p>
                 </button>
                 <button
                   type="button"
                   onClick={() => user && setActiveTab('documents')}
-                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/75 hover:border-zinc-300 dark:hover:border-zinc-700 px-2.5 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer"
+                  className="px-2.5 py-2 text-center hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors cursor-pointer"
                 >
-                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">ID Vault</p>
-                  <p className="text-xs sm:text-sm font-mono font-extrabold text-zinc-900 dark:text-white tabular-nums mt-0.5">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    IDs
+                  </p>
+                  <p className="text-xs font-mono font-semibold text-zinc-900 dark:text-white tabular-nums mt-0.5">
                     {user ? `${uploadedDocsCount}/3` : 'Locked'}
                   </p>
                 </button>
                 <button
                   type="button"
                   onClick={() => user && setActiveTab('signature')}
-                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/75 hover:border-zinc-300 dark:hover:border-zinc-700 px-2.5 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer"
+                  className="px-2.5 py-2 text-center hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors cursor-pointer"
                 >
-                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Sign</p>
-                  <p className="text-xs sm:text-sm font-mono font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                    {user ? (draft?.signatureUrl ? 'Ready' : 'None') : 'Locked'}
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    Sign
+                  </p>
+                  <p className="text-xs font-mono font-semibold text-zinc-900 dark:text-white mt-0.5">
+                    {user ? (draft?.signatureUrl ? 'Ready' : 'Empty') : 'Locked'}
                   </p>
                 </button>
               </div>
 
-              {/* Subtle Profile Completion Bar */}
               {user && (
-                <div className="space-y-1">
-                  <div className="h-1.5 w-full rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.min(100, Math.max(4, profileCompletionPct))}%` }}
-                      transition={{ duration: 0.45, ease: 'easeOut' }}
-                      className="h-full rounded-full bg-[linear-gradient(90deg,var(--pl-cta-from),var(--pl-cta-to))]"
+                <div className="flex items-center justify-between gap-3 text-[11px]">
+                  <div className="flex-1 h-[2px] rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
+                    <div
+                      className="h-full bg-zinc-950 dark:bg-white transition-all duration-300"
+                      style={{ width: `${Math.min(100, Math.max(4, profileCompletionPct))}%` }}
                     />
                   </div>
+                  {hasDriveAccess ? (
+                    <span className="inline-flex items-center gap-1 text-zinc-500 dark:text-zinc-400 shrink-0">
+                      <HardDrive className="w-3 h-3" />
+                      <span>Drive connected</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onConnectDrive?.()}
+                      disabled={isLoggingIn || !onConnectDrive}
+                      className="inline-flex items-center gap-1 text-zinc-700 dark:text-zinc-300 hover:underline font-medium cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      <HardDrive className="w-3 h-3" />
+                      <span>Connect Drive</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* Guest Mode: Elevated Sign-In Card + Instant Access to Local Saved Presets */}
+            {/* Guest Mode vs Signed-in Mode */}
             {!user ? (
-              <div className="flex-1 overflow-y-auto p-5 space-y-5">
-                <div className="relative p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-gradient-to-br from-zinc-50 via-white to-[var(--pl-accent)]/8 dark:from-zinc-950 dark:via-zinc-900/80 dark:to-[var(--pl-accent)]/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden">
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-11 h-11 rounded-2xl bg-[var(--pl-accent)]/15 border border-[var(--pl-accent)]/35 flex items-center justify-center text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] shrink-0 shadow-xs">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-extrabold text-zinc-950 dark:text-white tracking-tight">
-                        Sign in to unlock Cloud Vault
-                      </h3>
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                        Save your biodata, IDs, signature, and workspace presets securely across devices.
-                      </p>
-                    </div>
+              <div className="flex-1 overflow-y-auto px-6 py-6 space-y-7">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
+                      Sign in for Cloud Vault
+                    </h3>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                      Sync biodata, national IDs, signature, and workspace presets securely across devices.
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={onLogin}
                     disabled={isLoggingIn}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] font-bold text-xs shadow-md hover:brightness-105 transition-all cursor-pointer disabled:opacity-60 shrink-0"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 font-medium text-xs hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shrink-0"
                   >
-                    {isLoggingIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserIcon className="w-4 h-4" />}
+                    {isLoggingIn ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserIcon className="w-3.5 h-3.5" />}
                     <span>{isLoggingIn ? 'Signing in...' : 'Sign in with Google'}</span>
                   </button>
                 </div>
 
-                {/* Local Browser Presets still viewable & usable right from Profile even before sign-in */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>Saved Browser Presets</span>
-                    </h3>
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      Cover Pages · Letterheads · Stamps
-                    </span>
-                  </div>
-                  {renderSavedWorkspacePresetsSections()}
-                </div>
+                {renderSavedWorkspacePresetsSections()}
               </div>
             ) : isLoading || !draft ? (
-              <div className="flex-1 p-10 flex flex-col items-center justify-center gap-2.5 text-xs text-zinc-600 dark:text-zinc-400">
-                <Loader2 className="w-6 h-6 animate-spin text-[var(--pl-accent)]" />
-                <span>Loading your profile vault &amp; presets...</span>
+              <div className="flex-1 p-10 flex flex-col items-center justify-center gap-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>Loading vault...</span>
               </div>
             ) : (
               <>
-                {/* Animated Sliding-Pill Segmented Tabs */}
-                <div className="px-4 py-2.5 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/70 shrink-0">
+                {/* Minimal Underline Tab Bar */}
+                <div className="px-6 border-b border-zinc-200/80 dark:border-zinc-800/80 shrink-0">
                   <div
                     role="tablist"
                     aria-label="Profile sections"
-                    className="flex items-center gap-1 p-1 rounded-xl bg-zinc-200/65 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 overflow-x-auto no-scrollbar"
+                    className="flex items-center gap-5 overflow-x-auto no-scrollbar"
                   >
                     {[
                       { id: 'biodata' as ProfileTab, label: 'Biodata', icon: UserIcon },
@@ -879,48 +850,46 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           role="tab"
                           aria-selected={active}
                           onClick={() => setActiveTab(t.id)}
-                          className={`relative flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                          className={`relative py-3 inline-flex items-center gap-1.5 text-xs whitespace-nowrap cursor-pointer transition-colors ${
                             active
-                              ? 'text-[var(--pl-cta-text)]'
-                              : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                              ? 'font-semibold text-zinc-950 dark:text-white'
+                              : 'font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                           }`}
                         >
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t.label}</span>
                           {active && (
-                            <motion.span
-                              layoutId="profileActiveTabPill"
-                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-lg bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] shadow-xs"
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-x-0 bottom-0 h-[2px] bg-zinc-950 dark:bg-white rounded-full"
                             />
                           )}
-                          <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                          <span className="relative z-10">{t.label}</span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Body */}
-                <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {/* Tab Body */}
+                <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
                   {statusMsg && (
-                    <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/40 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-medium">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <div className="px-3.5 py-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>{statusMsg}</span>
                     </div>
                   )}
 
                   {errorMsg && (
-                    <div className="px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/40 text-xs text-red-700 dark:text-red-300 flex items-center gap-2 font-medium">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
+                    <div className="px-3.5 py-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>{errorMsg}</span>
                     </div>
                   )}
 
-                  {/* TAB 1: BIODATA INFO */}
+                  {/* TAB 1: BIODATA */}
                   {activeTab === 'biodata' && (
-                    <form onSubmit={handleSaveCurrentDraft} className="space-y-4">
-                      {/* Profile Photo & ID Card Export Row */}
-                      <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/70 flex flex-wrap items-center justify-between gap-3">
+                    <form onSubmit={handleSaveCurrentDraft} className="space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/70 dark:border-zinc-800/70">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="relative shrink-0">
                             {activeAvatarSrc ? (
@@ -928,29 +897,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 src={activeAvatarSrc}
                                 alt={draft.fullName || user.displayName || 'Profile Photo'}
                                 referrerPolicy="no-referrer"
-                                className="w-12 h-12 rounded-full object-cover border-2 border-emerald-500 dark:border-emerald-400"
+                                className="w-11 h-11 rounded-full object-cover border border-zinc-200 dark:border-zinc-700"
                               />
                             ) : (
-                              <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-2 border-emerald-500 dark:border-emerald-400 flex items-center justify-center font-extrabold text-base">
+                              <div className="w-11 h-11 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center font-semibold text-sm text-zinc-800 dark:text-zinc-200">
                                 {(draft.fullName || user.displayName || user.email || 'U').charAt(0).toUpperCase()}
                               </div>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => avatarInputRef.current?.click()}
-                              aria-label="Change profile photo"
-                              title="Upload custom profile picture"
-                              className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-2 border-white dark:border-zinc-950 flex items-center justify-center shadow-xs cursor-pointer"
-                            >
-                              <Camera className="w-2.5 h-2.5" />
-                            </button>
                           </div>
 
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                            <p className="text-xs font-medium text-zinc-900 dark:text-white">
                               Profile Photo
                             </p>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
                               <input
                                 ref={avatarInputRef}
                                 type="file"
@@ -965,7 +925,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => avatarInputRef.current?.click()}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white underline-offset-2 hover:underline cursor-pointer"
                               >
                                 <Camera className="w-3 h-3" />
                                 <span>Change</span>
@@ -974,10 +934,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void handleResetAvatarToGoogle()}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
                                 >
                                   <RotateCcw className="w-3 h-3" />
-                                  <span>Google Photo</span>
+                                  <span>Reset</span>
                                 </button>
                               )}
                             </div>
@@ -988,16 +948,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           type="button"
                           onClick={() => void handleDownloadIdCard()}
                           disabled={isGeneratingCard}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-bold text-xs cursor-pointer disabled:opacity-50 shrink-0"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 text-xs font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
                         >
                           {isGeneratingCard ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CreditCard className="w-3.5 h-3.5" />}
                           <span>Download ID Card</span>
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                             Full Name
                           </label>
                           <input
@@ -1005,38 +965,38 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             value={draft.fullName}
                             onChange={(e) => updateField('fullName', e.target.value)}
                             placeholder="e.g. Muhammad Ali Khan"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                            F/Name (Father&apos;s Name)
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                            Father&apos;s Name
                           </label>
                           <input
                             type="text"
                             value={draft.fatherName}
                             onChange={(e) => updateField('fatherName', e.target.value)}
                             placeholder="Father's full name"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                             Contact Number
                           </label>
                           <input
                             type="tel"
                             value={draft.contactNumber}
                             onChange={(e) => updateField('contactNumber', e.target.value)}
-                            placeholder="e.g. +92 300 1234567"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white font-mono focus:border-[var(--pl-accent)] focus:outline-none"
+                            placeholder="+92 300 1234567"
+                            className={`${FIELD_INPUT_CLASS} font-mono`}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                             Email Address
                           </label>
                           <input
@@ -1044,38 +1004,38 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             value={draft.email}
                             onChange={(e) => updateField('email', e.target.value)}
                             placeholder="name@example.com"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                             National ID / CNIC (Optional)
                           </label>
                           <input
                             type="text"
                             value={draft.nationalIdNumber}
                             onChange={(e) => updateField('nationalIdNumber', e.target.value)}
-                            placeholder="e.g. 42101-1234567-1"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white font-mono focus:border-[var(--pl-accent)] focus:outline-none"
+                            placeholder="42101-1234567-1"
+                            className={`${FIELD_INPUT_CLASS} font-mono`}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                             Passport Number (Optional)
                           </label>
                           <input
                             type="text"
                             value={draft.passportNumber}
                             onChange={(e) => updateField('passportNumber', e.target.value)}
-                            placeholder="e.g. AB1234567"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white font-mono focus:border-[var(--pl-accent)] focus:outline-none"
+                            placeholder="AB1234567"
+                            className={`${FIELD_INPUT_CLASS} font-mono`}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                             Organization / Institution
                           </label>
                           <input
@@ -1083,25 +1043,25 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             value={draft.organization}
                             onChange={(e) => updateField('organization', e.target.value)}
                             placeholder="Company, University, or Department"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                             Designation / Role
                           </label>
                           <input
                             type="text"
                             value={draft.designation}
                             onChange={(e) => updateField('designation', e.target.value)}
-                            placeholder="e.g. Senior Engineer, Applicant"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                            placeholder="Senior Engineer"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                             Date of Birth (Optional)
                           </label>
                           <input
@@ -1109,38 +1069,38 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             value={draft.dateOfBirth}
                             onChange={(e) => updateField('dateOfBirth', e.target.value)}
                             placeholder="DD MMM YYYY"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </div>
 
                         <div>
-                          <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                            Residential / Mailing Address
+                          <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                            Address
                           </label>
                           <input
                             type="text"
                             value={draft.address}
                             onChange={(e) => updateField('address', e.target.value)}
                             placeholder="Street, City, Country"
-                            className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                            className={FIELD_INPUT_CLASS}
                           />
                         </div>
                       </div>
 
-                      <div className="text-xs">
-                        <label className="block font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                          Additional Biodata / Document Summary Notes
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                          Summary Notes
                         </label>
                         <textarea
                           rows={3}
                           value={draft.bioNotes}
                           onChange={(e) => updateField('bioNotes', e.target.value)}
-                          placeholder="Optional qualifications, registration numbers, or default bullet points..."
-                          className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                          placeholder="Qualifications, registration numbers, or default notes..."
+                          className={FIELD_INPUT_CLASS}
                         />
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80">
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
@@ -1155,16 +1115,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               });
                               onClose();
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--pl-accent)]/60 bg-[var(--pl-accent)]/12 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)] font-bold text-xs cursor-pointer hover:bg-[var(--pl-accent)]/20"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 text-xs font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer transition-colors"
                           >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>Insert into Cover Studio</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                            <span>Insert into Studio</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={handleCopyBiodata}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 font-semibold text-xs cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 text-xs font-medium text-zinc-600 dark:text-zinc-300 cursor-pointer transition-colors"
                           >
                             {copiedSummary ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                             <span>{copiedSummary ? 'Copied' : 'Copy'}</span>
@@ -1174,7 +1134,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <button
                           type="submit"
                           disabled={isSaving}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] text-[var(--pl-cta-text)] font-bold text-xs cursor-pointer disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 font-medium text-xs cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50"
                         >
                           {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                           <span>{isSaving ? 'Saving...' : 'Save Profile'}</span>
@@ -1183,81 +1143,78 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     </form>
                   )}
 
-                  {/* TAB 2: ALL SAVED PRESETS (COVER PAGES, LETTERHEADS, STAMPS & BIODATA) */}
+                  {/* TAB 2: PRESETS */}
                   {activeTab === 'presets' && (
-                    <div className="space-y-4">
+                    <div className="space-y-6">
                       {renderSavedWorkspacePresetsSections()}
 
-                      {/* 4. BIODATA SNAPSHOT PRESETS */}
-                      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
-                        <div className="px-4 py-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/50 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <UserIcon className="w-3.5 h-3.5 text-[var(--pl-accent-text)] dark:text-[var(--pl-accent)]" />
-                            <h4 className="text-xs font-bold text-zinc-900 dark:text-white tracking-tight">
-                              Biodata Presets
-                            </h4>
-                          </div>
-                          <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-                            {(draft.presets || []).length} saved
+                      <section className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500 font-semibold flex items-center gap-1.5">
+                            <UserIcon className="w-3 h-3" />
+                            <span>Biodata Snapshots</span>
+                          </h4>
+                          <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
+                            {(draft.presets || []).length}
                           </span>
                         </div>
 
                         <form
                           onSubmit={handleSaveNewPreset}
-                          className="p-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-900/20 space-y-2.5 text-xs"
+                          className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2.5 text-xs"
                         >
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <input
                               type="text"
                               value={newPresetName}
                               onChange={(e) => setNewPresetName(e.target.value)}
-                              placeholder="Preset label (e.g. Visa Dossier)"
-                              className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                              placeholder="Label (e.g. Visa Dossier)"
+                              className={FIELD_INPUT_CLASS}
                             />
                             <input
                               type="text"
                               value={newPresetTitle}
                               onChange={(e) => setNewPresetTitle(e.target.value)}
                               placeholder="Cover title (optional)"
-                              className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                              className={FIELD_INPUT_CLASS}
                             />
                             <input
                               type="text"
                               value={newPresetSubtitle}
                               onChange={(e) => setNewPresetSubtitle(e.target.value)}
                               placeholder="Subtitle (optional)"
-                              className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white focus:border-[var(--pl-accent)] focus:outline-none"
+                              className={FIELD_INPUT_CLASS}
                             />
                           </div>
                           <div className="flex justify-end">
                             <button
                               type="submit"
                               disabled={isSaving}
-                              className="px-3 py-1.5 rounded-lg bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] font-bold text-[11px] cursor-pointer inline-flex items-center gap-1"
+                              className="px-3 py-1.5 rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 font-medium text-[11px] cursor-pointer inline-flex items-center gap-1 hover:opacity-90"
                             >
                               <Plus className="w-3 h-3" />
-                              <span>Save Current Biodata Preset</span>
+                              <span>Save Snapshot</span>
                             </button>
                           </div>
                         </form>
 
                         {(draft.presets || []).length === 0 ? (
-                          <p className="px-4 py-3 text-[11px] text-zinc-500 dark:text-zinc-400">
-                            No saved biodata presets yet. Save one above to autofill Cover Studio in one click.
+                          <p className="py-3 text-xs text-zinc-500 dark:text-zinc-400 border-t border-zinc-200/70 dark:border-zinc-800/70">
+                            No saved biodata snapshots yet.
                           </p>
                         ) : (
-                          <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
+                          <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 border-t border-b border-zinc-200/70 dark:border-zinc-800/70">
                             {draft.presets.map((p) => (
                               <div
                                 key={p.id}
-                                className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors"
+                                className="py-2.5 flex items-center justify-between gap-3"
                               >
                                 <div className="min-w-0 flex-1">
-                                  <h5 className="text-xs font-bold text-zinc-900 dark:text-white truncate">{p.name}</h5>
+                                  <h5 className="text-xs font-medium text-zinc-900 dark:text-white truncate">{p.name}</h5>
                                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
                                     {[p.fullName, p.fatherName ? `S/O ${p.fatherName}` : '', p.contactNumber, p.organization]
                                       .filter(Boolean)
-                                      .join(' · ') || 'Personal biodata preset'}
+                                      .join(' · ') || 'Personal biodata'}
                                   </p>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
@@ -1276,7 +1233,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                       });
                                       onClose();
                                     }}
-                                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-bold text-[11px] cursor-pointer inline-flex items-center gap-1"
+                                    className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-white text-[11px] font-medium text-zinc-900 dark:text-white cursor-pointer inline-flex items-center gap-1"
                                   >
                                     <span>Use</span>
                                     <ArrowUpRight className="w-3 h-3" />
@@ -1284,7 +1241,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => void handleDeletePreset(p.id)}
-                                    className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-red-500 cursor-pointer"
+                                    className="p-1.5 rounded-md text-zinc-400 hover:text-red-500 cursor-pointer"
                                     title="Delete preset"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1298,13 +1255,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     </div>
                   )}
 
-                  {/* TAB 3: NATIONAL ID & PASSPORT VAULT */}
+                  {/* TAB 3: ID VAULT */}
                   {activeTab === 'documents' && (
-                    <div className="space-y-4">
-                      <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <div className="space-y-5">
+                      <div className="px-3.5 py-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-2.5">
+                        <ShieldCheck className="w-4 h-4 text-zinc-700 dark:text-zinc-300 shrink-0" />
                         <span>
-                          Optional private vault — strictly readable and writable only by your verified Google account. Images are auto-compressed for fast sync.
+                          Encrypted per-account storage. Images are auto-compressed for fast sync.
                         </span>
                       </div>
 
@@ -1312,7 +1269,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         {[
                           {
                             label: 'National ID (Front)',
-                            hint: 'Optional',
                             value: draft.nationalIdFrontUrl,
                             field: 'nationalIdFrontUrl' as const,
                             ref: idFrontInputRef,
@@ -1320,7 +1276,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           },
                           {
                             label: 'National ID (Back)',
-                            hint: 'Optional',
                             value: draft.nationalIdBackUrl,
                             field: 'nationalIdBackUrl' as const,
                             ref: idBackInputRef,
@@ -1328,7 +1283,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           },
                           {
                             label: 'Passport Bio Page',
-                            hint: 'Optional',
                             value: draft.passportImageUrl,
                             field: 'passportImageUrl' as const,
                             ref: passportInputRef,
@@ -1337,14 +1291,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         ].map((docSlot) => (
                           <div
                             key={docSlot.field}
-                            className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2.5"
+                            className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between gap-2.5"
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-zinc-900 dark:text-white">{docSlot.label}</span>
-                              <span className="text-[11px] font-medium text-zinc-500">{docSlot.hint}</span>
-                            </div>
+                            <span className="text-xs font-medium text-zinc-900 dark:text-white">
+                              {docSlot.label}
+                            </span>
 
-                            <div className="h-32 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden flex items-center justify-center p-1.5">
+                            <div className="h-32 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/50 overflow-hidden flex items-center justify-center p-1.5">
                               {docSlot.value ? (
                                 <img
                                   src={docSlot.value}
@@ -1352,7 +1305,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   className="max-h-full max-w-full object-contain rounded"
                                 />
                               ) : (
-                                <span className="text-[11px] text-zinc-400 text-center px-2">No image uploaded</span>
+                                <span className="text-[11px] text-zinc-400 text-center px-2">
+                                  Empty
+                                </span>
                               )}
                             </div>
 
@@ -1372,7 +1327,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => docSlot.ref.current?.click()}
-                                className="flex-1 py-1.5 px-2.5 rounded-lg bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] font-bold text-[11px] cursor-pointer inline-flex items-center justify-center gap-1"
+                                className="flex-1 py-1.5 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 text-zinc-800 dark:text-zinc-200 font-medium text-[11px] cursor-pointer inline-flex items-center justify-center gap-1 transition-colors"
                               >
                                 <Upload className="w-3 h-3" />
                                 <span>{docSlot.value ? 'Replace' : 'Upload'}</span>
@@ -1383,7 +1338,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   <a
                                     href={docSlot.value}
                                     download={docSlot.filename}
-                                    className="p-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
+                                    className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-zinc-950 dark:hover:text-white"
                                     title="Download copy"
                                   >
                                     <Download className="w-3.5 h-3.5" />
@@ -1395,7 +1350,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                       setDraft(next);
                                       await persistDraft(next, `${docSlot.label} removed.`);
                                     }}
-                                    className="p-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                                    className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-red-500 cursor-pointer"
                                     title="Remove image"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1409,21 +1364,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     </div>
                   )}
 
-                  {/* TAB 4: SIGNATURE STUDIO */}
+                  {/* TAB 4: SIGNATURE */}
                   {activeTab === 'signature' && (
-                    <div className="space-y-4">
-                      {/* Saved Cloud Signature */}
-                      <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-3">
+                    <div className="space-y-6">
+                      <div className="space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <h3 className="text-xs font-bold text-zinc-900 dark:text-white">
-                              Your Active Saved Signature
+                            <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
+                              Active Signature
                             </h3>
-                            <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                              Ready for 1-click use in Cover Studio, Letterhead Studio, and PDF Sign &amp; Stamp
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                              Used across Cover Studio, Letterheads, and PDF Sign.
                             </p>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             {draft.signatureUrl && (
                               <>
                                 <button
@@ -1435,9 +1389,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                     });
                                     onClose();
                                   }}
-                                  className="px-3 py-1.5 rounded-lg bg-[var(--pl-cta-via)] text-[var(--pl-cta-text)] font-bold text-xs cursor-pointer inline-flex items-center gap-1"
+                                  className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 text-zinc-900 dark:text-white font-medium text-xs cursor-pointer inline-flex items-center gap-1"
                                 >
-                                  <Sparkles className="w-3.5 h-3.5" />
+                                  <ArrowUpRight className="w-3.5 h-3.5" />
                                   <span>Place on Cover</span>
                                 </button>
                                 <button
@@ -1447,7 +1401,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                     setDraft(next);
                                     await persistDraft(next, 'Saved signature cleared.');
                                   }}
-                                  className="p-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                                  className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-red-500 cursor-pointer"
                                   title="Remove saved signature"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1457,7 +1411,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           </div>
                         </div>
 
-                        <div className="h-24 rounded-lg bg-white border border-zinc-200 dark:border-zinc-700 flex items-center justify-center p-2">
+                        <div className="h-24 rounded-xl bg-zinc-50 dark:bg-white border border-zinc-200 dark:border-zinc-800 flex items-center justify-center p-2">
                           {draft.signatureUrl ? (
                             <img
                               src={draft.signatureUrl}
@@ -1466,33 +1420,32 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             />
                           ) : (
                             <span className="text-xs text-zinc-400">
-                              No saved signature yet — draw below or upload a PNG
+                              No signature saved yet
                             </span>
                           )}
                         </div>
                       </div>
 
-                      {/* Draw New / Update Signature */}
-                      <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-3">
+                      <div className="pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-zinc-900 dark:text-white">
-                            Draw or Upload New Signature
+                          <span className="font-medium text-zinc-900 dark:text-white">
+                            Draw or Upload New
                           </span>
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-3">
                             {['#0f172a', '#1d4ed8', '#991b1b'].map((c) => (
                               <button
                                 key={c}
                                 type="button"
                                 onClick={() => setSigInkColor(c)}
                                 aria-label={`Ink color ${c}`}
-                                className={`w-4 h-4 rounded-full border cursor-pointer ${
-                                  sigInkColor === c ? 'ring-2 ring-[var(--pl-accent)]' : 'border-zinc-400'
+                                className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
+                                  sigInkColor === c ? 'ring-2 ring-offset-2 ring-zinc-900 dark:ring-white scale-110' : 'opacity-70 hover:opacity-100'
                                 }`}
                                 style={{ backgroundColor: c }}
                               />
                             ))}
-                            <label className="inline-flex items-center gap-1 text-[11px] text-zinc-600 dark:text-zinc-400">
-                              <span>Width</span>
+                            <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                              <span>Stroke</span>
                               <input
                                 type="range"
                                 min={1.5}
@@ -1500,13 +1453,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 step={0.5}
                                 value={sigLineWidth}
                                 onChange={(e) => setSigLineWidth(parseFloat(e.target.value))}
-                                className="w-16 accent-[var(--pl-accent)]"
+                                className="w-16 accent-zinc-900 dark:accent-white"
                               />
                             </label>
                             <button
                               type="button"
                               onClick={clearCanvasPad}
-                              className="text-xs font-semibold text-zinc-500 hover:text-red-500 cursor-pointer"
+                              className="text-xs font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
                             >
                               Clear
                             </button>
@@ -1543,7 +1496,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           onPointerLeave={() => {
                             isDrawingRef.current = false;
                           }}
-                          className="w-full h-36 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white touch-none cursor-crosshair"
+                          className="w-full h-36 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white touch-none cursor-crosshair"
                         />
 
                         <input
@@ -1562,20 +1515,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           <button
                             type="button"
                             onClick={() => sigUploadRef.current?.click()}
-                            className="px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-[var(--pl-accent)] cursor-pointer inline-flex items-center gap-1.5"
+                            className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 text-xs font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer inline-flex items-center gap-1.5"
                           >
                             <Upload className="w-3.5 h-3.5" />
-                            <span>Upload Signature Image</span>
+                            <span>Upload Image</span>
                           </button>
 
                           <button
                             type="button"
                             disabled={!hasCanvasStrokes || isSaving}
                             onClick={() => void applyDrawnSignatureToDraft()}
-                            className="px-4 py-2 rounded-xl bg-[linear-gradient(180deg,var(--pl-cta-from),var(--pl-cta-to))] disabled:opacity-40 text-[var(--pl-cta-text)] font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
+                            className="px-4 py-1.5 rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 disabled:opacity-40 font-medium text-xs cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90"
                           >
                             <Save className="w-3.5 h-3.5" />
-                            <span>Save Drawn Signature</span>
+                            <span>Save Signature</span>
                           </button>
                         </div>
                       </div>
