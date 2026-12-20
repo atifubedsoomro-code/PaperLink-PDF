@@ -71,10 +71,79 @@
       ]
     }
   ],
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/sitemap.xml/",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/reviews",
+      "destination": "/review",
+      "permanent": true
+    },
+    {
+      "source": "/overview",
+      "destination": "/marketing",
+      "permanent": true
+    },
+    {
+      "source": "/docs",
+      "destination": "/marketing",
+      "permanent": true
+    },
+    {
+      "source": "/library",
+      "destination": "/studio/library",
+      "permanent": true
+    },
+    {
+      "source": "/plans",
+      "destination": "/pricing",
+      "permanent": true
+    },
+    {
+      "source": "/pro",
+      "destination": "/pricing",
+      "permanent": true
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/terms-of-service",
+      "destination": "/terms",
+      "permanent": true
+    },
+    {
+      "source": "/refund-policy",
+      "destination": "/refund",
+      "permanent": true
+    },
+    {
+      "source": "/extension-policy",
+      "destination": "/extensionpolicy",
+      "permanent": true
+    },
+    {
+      "source": "/tools",
+      "destination": "/tools/pdf-edit",
+      "permanent": true
+    },
+    {
+      "source": "/image-tools",
+      "destination": "/image-tools/bg-remove",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/|assets/|.*\\..*).*)",
-      "destination": "/index.html"
+      "destination": "/_spa-fallback.html"
     }
   ]
 }

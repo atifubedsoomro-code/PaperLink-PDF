@@ -4,7 +4,11 @@ import type { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { injectRouteSeoIntoHtml } from './src/constants/routeMeta.ts';
+import {
+  CANONICAL_ORIGIN,
+  injectRouteSeoIntoHtml,
+  renderSitemapXml,
+} from './src/constants/routeMeta.ts';
 import { executePaperLinkChat } from './api/chat.ts';
 import type { ChatRequestBody } from './api/chat.ts';
 import {
@@ -146,6 +150,17 @@ async function createAppServer() {
     res.status(result.status).json(result.body);
   });
 
+  app.get('/sitemap.xml', (req: Request, res: Response) => {
+    const rawPath = (req.originalUrl || req.url || '').split('?')[0];
+    if (rawPath.endsWith('/')) {
+      res.redirect(301, '/sitemap.xml');
+      return;
+    }
+    const seoOrigin = (process.env.SEO_CANONICAL_ORIGIN || CANONICAL_ORIGIN).trim();
+    const xml = renderSitemapXml(seoOrigin);
+    res.status(200).set({ 'Content-Type': 'application/xml; charset=utf-8' }).end(xml);
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -171,8 +186,10 @@ async function createAppServer() {
         const indexPath = path.resolve(__dirname, 'index.html');
         const template = fs.readFileSync(indexPath, 'utf-8');
         const transformed = await vite.transformIndexHtml(req.originalUrl, template);
-        const seoOrigin = (process.env.APP_URL || 'https://paperlink-pdf.vercel.app').trim();
-        const { html } = injectRouteSeoIntoHtml(transformed, reqPath, seoOrigin);
+        const seoOrigin = (process.env.SEO_CANONICAL_ORIGIN || CANONICAL_ORIGIN).trim();
+        const { html } = injectRouteSeoIntoHtml(transformed, reqPath, seoOrigin, {
+          includeFallbackBody: true,
+        });
         res
           .status(200)
           .set({ 'Content-Type': 'text/html; charset=utf-8' })
@@ -189,8 +206,10 @@ async function createAppServer() {
     app.use(express.static(distPath, { index: false }));
     app.get('*', (req: Request, res: Response) => {
       const template = fs.readFileSync(path.join(distPath, 'index.html'), 'utf-8');
-      const seoOrigin = (process.env.APP_URL || 'https://paperlink-pdf.vercel.app').trim();
-      const { html } = injectRouteSeoIntoHtml(template, req.path || '/', seoOrigin);
+      const seoOrigin = (process.env.SEO_CANONICAL_ORIGIN || CANONICAL_ORIGIN).trim();
+      const { html } = injectRouteSeoIntoHtml(template, req.path || '/', seoOrigin, {
+        includeFallbackBody: true,
+      });
       res
         .status(200)
         .set({ 'Content-Type': 'text/html; charset=utf-8' })

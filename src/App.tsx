@@ -1220,15 +1220,18 @@ export default function App() {
     upsertMeta('property', 'og:description', meta.description);
     upsertMeta('name', 'twitter:title', meta.title);
     upsertMeta('name', 'twitter:description', meta.description);
-    upsertMeta(
-      'name',
-      'robots',
-      isNotFound || activeView === 'dev' ? 'noindex, nofollow' : 'index, follow'
-    );
+    const isNoIndex =
+      isNotFound ||
+      activeView === 'dev' ||
+      activeView === 'checkout' ||
+      activeView === 'welcome';
+    upsertMeta('name', 'robots', isNoIndex ? 'noindex, nofollow' : 'index, follow');
 
     const canonicalOrigin = 'https://paperlink-pdf.vercel.app';
     let canonicalPath = '/';
-    if (activeView === 'studio') {
+    if (isNotFound) {
+      canonicalPath = window.location.pathname || '/';
+    } else if (activeView === 'studio') {
       canonicalPath = studioSection === 'library' ? '/studio/library' : '/studio';
     } else if (activeView === 'tools') {
       canonicalPath = `/tools/${activePdfTool}`;
@@ -1240,13 +1243,15 @@ export default function App() {
     const canonicalUrl = `${canonicalOrigin}${canonicalPath}`;
     upsertMeta('property', 'og:url', canonicalUrl);
 
-    let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (!canonicalEl) {
-      canonicalEl = document.createElement('link');
+    const existingCanonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (isNotFound) {
+      existingCanonical?.remove();
+    } else {
+      const canonicalEl = existingCanonical || document.createElement('link');
       canonicalEl.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonicalEl);
+      canonicalEl.setAttribute('href', canonicalUrl);
+      if (!existingCanonical) document.head.appendChild(canonicalEl);
     }
-    canonicalEl.setAttribute('href', canonicalUrl);
 
     let jsonLdEl = document.getElementById('paperlink-jsonld') as HTMLScriptElement | null;
     if (!jsonLdEl) {

@@ -126,6 +126,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onLoaderDone,
 }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const spaNav = (fn: () => void) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    fn();
+  };
   const [isVideoExpanded, setIsVideoExpanded] = useState(false);
   const [heroCopySlide, setHeroCopySlide] = useState<1 | 2>(1);
   const [activeSuiteTab, setActiveSuiteTab] = useState<'pdf' | 'image'>('pdf');
@@ -361,13 +366,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <span>A4 PDF INVOICE</span>
                     <span>80mm PAID $150</span>
                   </div>
-                  <button
-                    type="button"
+                  <a
+                    href="/tools/pdf-invoice"
                     className="x-link"
-                    onClick={() => onOpenPdfTool('pdf-invoice')}
+                    onClick={spaNav(() => onOpenPdfTool('pdf-invoice'))}
                   >
                     Open Invoice Builder &rarr;
-                  </button>
+                  </a>
                 </article>
 
                 {/* Card 2: Privacy */}
@@ -382,13 +387,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     PDFs, contracts, ID photos, and spreadsheets stay inside your device memory —
                     no server queues or retention logs.
                   </p>
-                  <button
-                    type="button"
+                  <a
+                    href="/tools/pdf-edit"
                     className="x-link"
-                    onClick={() => onOpenPdfTool('pdf-edit')}
+                    onClick={spaNav(() => onOpenPdfTool('pdf-edit'))}
                   >
                     Try PDF Editor &rarr;
-                  </button>
+                  </a>
                 </article>
 
                 {/* Card 3: QR Cover Studio */}
@@ -403,9 +408,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     Turn plain folders and reports into executive printed covers with scannable
                     Google Drive QR links.
                   </p>
-                  <button type="button" className="x-link" onClick={() => onNavigate('studio')}>
+                  <a href="/studio" className="x-link" onClick={spaNav(() => onNavigate('studio'))}>
                     Open Cover Studio &rarr;
-                  </button>
+                  </a>
                 </article>
 
                 {/* Card 4: 24 Office Converters */}
@@ -416,13 +421,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     Word, Excel, PowerPoint, Merge, Split, Auto-Scan, CV Designer, and Company
                     Letterheads.
                   </p>
-                  <button
-                    type="button"
+                  <a
+                    href="/tools/pdf-to-word"
                     className="x-link"
-                    onClick={() => onOpenPdfTool('pdf-to-word')}
+                    onClick={spaNav(() => onOpenPdfTool('pdf-to-word'))}
                   >
                     PDF to Word &rarr;
-                  </button>
+                  </a>
                 </article>
 
                 {/* Card 5: 18 Image & Video Engines */}
@@ -433,13 +438,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     Clean background removal, 2x/4x upscaling, passport photos, and video
                     watermarking.
                   </p>
-                  <button
-                    type="button"
+                  <a
+                    href="/image-tools/bg-remove"
                     className="x-link"
-                    onClick={() => onOpenImageTool('bg-remove')}
+                    onClick={spaNav(() => onOpenImageTool('bg-remove'))}
                   >
                     Remove Background &rarr;
-                  </button>
+                  </a>
                 </article>
 
                 {/* Wide Card 6: Interactive Cross-Tool Handoffs */}
@@ -511,13 +516,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     compress, security &amp; export tool in one unified workspace.
                   </p>
                 </div>
-                <button
-                  type="button"
+                <a
+                  href="/tools/pdf-edit"
                   className="x-btn"
-                  onClick={() => onOpenPdfTool('pdf-edit')}
+                  onClick={spaNav(() => onOpenPdfTool('pdf-edit'))}
                 >
                   Open PDF Editor &rarr;
-                </button>
+                </a>
               </div>
 
               <h3 className="x-group" id="g-pdf">
@@ -525,16 +530,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </h3>
               <div className="x-grid">
                 {PDF_GRID_TOOLS.map((tool) => (
-                  <button
+                  <a
                     key={tool.id}
-                    type="button"
+                    href={`/tools/${tool.id}`}
                     className="x-tool"
-                    onClick={() => onOpenPdfTool(tool.id)}
+                    onClick={spaNav(() => onOpenPdfTool(tool.id))}
                   >
                     <ToolScene toolId={tool.id} section="pdf" />
                     <strong>{tool.title}</strong>
                     <small>{tool.desc}</small>
-                  </button>
+                  </a>
                 ))}
               </div>
 
@@ -543,16 +548,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </h3>
               <div className="x-grid">
                 {DESIGNER_IMAGE_TOOLS.map((tool) => (
-                  <button
+                  <a
                     key={tool.id}
-                    type="button"
+                    href={`/image-tools/${tool.id}`}
                     className="x-tool"
-                    onClick={() => onOpenImageTool(tool.id)}
+                    onClick={spaNav(() => onOpenImageTool(tool.id))}
                   >
                     <ToolScene toolId={tool.id} section="image" />
                     <strong>{tool.title}</strong>
                     <small>{tool.desc}</small>
-                  </button>
+                  </a>
                 ))}
               </div>
             </div>
@@ -580,13 +585,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     Open any PDF, Word, Excel, PowerPoint, or media file — or start blank inside
                     Cover Studio or Invoice Builder.
                   </p>
-                  <button
-                    type="button"
+                  <a
+                    href="/tools/pdf-edit"
                     className="x-btn"
-                    onClick={() => onOpenPdfTool('pdf-edit')}
+                    onClick={spaNav(() => onOpenPdfTool('pdf-edit'))}
                   >
                     Open PDF Editor &rarr;
-                  </button>
+                  </a>
                 </article>
 
                 <article className="x-step">
@@ -596,13 +601,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     Edit pages, erase backgrounds, apply stamps, or continue right into Compress,
                     Split, or Sign without leaving the tab.
                   </p>
-                  <button
-                    type="button"
+                  <a
+                    href="/image-tools/bg-remove"
                     className="x-btn"
-                    onClick={() => onOpenImageTool('bg-remove')}
+                    onClick={spaNav(() => onOpenImageTool('bg-remove'))}
                   >
                     Open Image Studio &rarr;
-                  </button>
+                  </a>
                 </article>
 
                 <article className="x-step">
@@ -612,9 +617,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     Save final PDFs, ZIP image packs, share dual PNG invoices on WhatsApp/Email,
                     print 80mm thermal slips, or link Drive QR.
                   </p>
-                  <button type="button" className="x-btn" onClick={() => onNavigate('studio')}>
+                  <a href="/studio" className="x-btn" onClick={spaNav(() => onNavigate('studio'))}>
                     Open Cover Studio &rarr;
-                  </button>
+                  </a>
                 </article>
               </div>
             </div>
@@ -714,16 +719,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
+              <a
+                href="/marketing"
                 data-what-is-paperlink-btn="true"
-                onClick={() => onNavigate('marketing')}
+                onClick={spaNav(() => onNavigate('marketing'))}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[linear-gradient(135deg,#2563eb,#7c3aed)] hover:opacity-95 text-xs sm:text-sm font-bold text-white shadow-[0_10px_26px_-6px_rgba(37,99,235,0.65)] ring-2 ring-sky-400/35 transition-all hover:-translate-y-0.5 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <BookOpen className="w-4 h-4" />
                 <span>What is PaperLink?</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </a>
             </div>
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-xs text-blue-100/80">
@@ -740,48 +745,62 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-5 text-blue-100/80">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('marketing')}
+                <a
+                  href="/marketing"
+                  onClick={spaNav(() => onNavigate('marketing'))}
                   className="inline-flex items-center gap-1 font-bold text-sky-300 hover:underline transition-colors cursor-pointer"
                 >
                   <span>What is PaperLink?</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('studio')}
+                </a>
+                <a
+                  href="/studio"
+                  onClick={spaNav(() => onNavigate('studio'))}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Cover Studio
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenPdfTool('pdf-edit')}
+                </a>
+                <a
+                  href="/tools/pdf-edit"
+                  onClick={spaNav(() => onOpenPdfTool('pdf-edit'))}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   PDF Tools
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenImageTool('bg-remove')}
+                </a>
+                <a
+                  href="/image-tools/bg-remove"
+                  onClick={spaNav(() => onOpenImageTool('bg-remove'))}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Image &amp; Video Tools
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('batch')}
+                </a>
+                <a
+                  href="/tools/pdf-merge"
+                  onClick={spaNav(() => onNavigate('batch'))}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Batch Queue
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('review')}
+                </a>
+                <a
+                  href="/ai"
+                  onClick={spaNav(() => onNavigate('ai'))}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  PaperLink AI
+                </a>
+                <a
+                  href="/pricing"
+                  onClick={spaNav(() => onNavigate('pricing'))}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  Pricing
+                </a>
+                <a
+                  href="/review"
+                  onClick={spaNav(() => onNavigate('review'))}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Reviews
-                </button>
+                </a>
                 <a
                   href={CHROME_EXTENSION_URL}
                   target="_blank"
@@ -794,29 +813,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span className="text-blue-400/40" aria-hidden="true">
                   &middot;
                 </span>
-                <button
-                  type="button"
-                  onClick={() =>
+                <a
+                  href="/extensionpolicy"
+                  onClick={spaNav(() =>
                     onOpenLegal ? onOpenLegal('extensionpolicy') : onNavigate('extensionpolicy')
-                  }
+                  )}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Extension Privacy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => (onOpenLegal ? onOpenLegal('privacy') : onNavigate('privacy'))}
+                </a>
+                <a
+                  href="/privacy"
+                  onClick={spaNav(() =>
+                    onOpenLegal ? onOpenLegal('privacy') : onNavigate('privacy')
+                  )}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Privacy Policy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => (onOpenLegal ? onOpenLegal('terms') : onNavigate('terms'))}
+                </a>
+                <a
+                  href="/terms"
+                  onClick={spaNav(() => (onOpenLegal ? onOpenLegal('terms') : onNavigate('terms')))}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Terms of Service
-                </button>
+                </a>
                 {onOpenConsentSettings && (
                   <button
                     type="button"

@@ -3,5 +3,7 @@ Allow: /
 Disallow: /api/
 Disallow: /checkout
 Disallow: /welcome
+Disallow: /dev
+Disallow: /admin
 
 Sitemap: https://paperlink-pdf.vercel.app/sitemap.xml

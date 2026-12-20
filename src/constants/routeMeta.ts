@@ -2,9 +2,17 @@ import type { AppView } from '../components/Navbar';
 import type { PdfToolTab } from '../components/PdfToolsPanel';
 import type { ImageToolTab } from '../components/ImageToolsPanel';
 
+export const CANONICAL_ORIGIN = 'https://paperlink-pdf.vercel.app';
+
 export interface RouteMeta {
   title: string;
   description: string;
+}
+
+export interface SitemapRouteEntry {
+  path: string;
+  changefreq: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  priority: string;
 }
 
 export interface SeoFaqItem {
@@ -446,7 +454,7 @@ export function resolveRouteFromPathname(rawPathname: string): ResolvedServerRou
   if (lower === '/tools' || lower.startsWith('/tools/')) {
     const rest = lower.slice('/tools'.length).replace(/^\/+/, '');
     if (!rest) {
-      return { ...base, view: 'tools', pdfTool: 'pdf-edit', canonicalPath: '/tools' };
+      return { ...base, view: 'tools', pdfTool: 'pdf-edit', canonicalPath: '/tools/pdf-edit' };
     }
     const slug = rest.split('/')[0] || '';
     const hasExtra = rest.includes('/');
@@ -459,7 +467,7 @@ export function resolveRouteFromPathname(rawPathname: string): ResolvedServerRou
   if (lower === '/image-tools' || lower.startsWith('/image-tools/')) {
     const rest = lower.slice('/image-tools'.length).replace(/^\/+/, '');
     if (!rest) {
-      return { ...base, view: 'image-tools', imageTool: 'bg-remove', canonicalPath: '/image-tools' };
+      return { ...base, view: 'image-tools', imageTool: 'bg-remove', canonicalPath: '/image-tools/bg-remove' };
     }
     const slug = rest.split('/')[0] || '';
     const hasExtra = rest.includes('/');
@@ -469,6 +477,92 @@ export function resolveRouteFromPathname(rawPathname: string): ResolvedServerRou
     return { ...base, view: 'image-tools', imageTool: slug as ImageToolTab, canonicalPath: `/image-tools/${slug}` };
   }
   return { ...base, isNotFound: true, canonicalPath: clean };
+}
+
+const HIGH_PRIORITY_PDF_TOOLS = new Set<PdfToolTab>([
+  'pdf-edit',
+  'pdf-to-word',
+  'word-to-pdf',
+  'pdf-merge',
+  'pdf-compress',
+  'pdf-split',
+  'pdf-organize',
+  'pdf-sign',
+  'pdf-protect',
+  'pdf-to-image',
+  'image-to-pdf',
+  'pdf-invoice',
+  'pdf-cv',
+  'pdf-certificate',
+]);
+
+const HIGH_PRIORITY_IMAGE_TOOLS = new Set<ImageToolTab>([
+  'bg-remove',
+  'passport-photo',
+  'bulk-bg-remove',
+  'quality-enhance',
+  'resize',
+  'convert',
+  'compress',
+]);
+
+export function getIndexableSitemapRoutes(): SitemapRouteEntry[] {
+  const core: SitemapRouteEntry[] = [
+    { path: '/', changefreq: 'weekly', priority: '1.0' },
+    { path: '/studio', changefreq: 'weekly', priority: '0.9' },
+    { path: '/studio/library', changefreq: 'weekly', priority: '0.8' },
+    { path: '/pricing', changefreq: 'weekly', priority: '0.8' },
+    { path: '/ai', changefreq: 'weekly', priority: '0.9' },
+    { path: '/review', changefreq: 'weekly', priority: '0.8' },
+    { path: '/marketing', changefreq: 'weekly', priority: '0.9' },
+  ];
+
+  const pdfTools: SitemapRouteEntry[] = (Object.keys(PDF_TOOL_META) as PdfToolTab[]).map((slug) => ({
+    path: `/tools/${slug}`,
+    changefreq: HIGH_PRIORITY_PDF_TOOLS.has(slug) ? 'weekly' : 'monthly',
+    priority: slug === 'pdf-edit' ? '0.9' : HIGH_PRIORITY_PDF_TOOLS.has(slug) ? '0.8' : '0.7',
+  }));
+
+  const imageTools: SitemapRouteEntry[] = (Object.keys(IMAGE_TOOL_META) as ImageToolTab[]).map((slug) => ({
+    path: `/image-tools/${slug}`,
+    changefreq: HIGH_PRIORITY_IMAGE_TOOLS.has(slug) ? 'weekly' : 'monthly',
+    priority:
+      slug === 'bg-remove' || slug === 'passport-photo'
+        ? '0.9'
+        : HIGH_PRIORITY_IMAGE_TOOLS.has(slug)
+          ? '0.8'
+          : '0.7',
+  }));
+
+  const legal: SitemapRouteEntry[] = [
+    { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
+    { path: '/terms', changefreq: 'yearly', priority: '0.3' },
+    { path: '/refund', changefreq: 'yearly', priority: '0.3' },
+    { path: '/extensionpolicy', changefreq: 'yearly', priority: '0.3' },
+  ];
+
+  return [...core, ...pdfTools, ...imageTools, ...legal];
+}
+
+export function renderSitemapXml(
+  origin: string = CANONICAL_ORIGIN,
+  lastmod = '2026-12-20'
+): string {
+  const baseOrigin = origin.replace(/\/+$/, '');
+  const routes = getIndexableSitemapRoutes();
+  const entries = routes
+    .map(
+      (entry) =>
+        `  <url>\n` +
+        `    <loc>${baseOrigin}${entry.path === '/' ? '/' : entry.path}</loc>\n` +
+        `    <lastmod>${lastmod}</lastmod>\n` +
+        `    <changefreq>${entry.changefreq}</changefreq>\n` +
+        `    <priority>${entry.priority}</priority>\n` +
+        `  </url>`
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
 }
 
 function escapeHtmlAttr(value: string): string {
@@ -540,21 +634,96 @@ function upsertHtmlHeadTag(html: string, pattern: RegExp, tagHtml: string): stri
   return html.replace('</head>', `    ${tagHtml}\n  </head>`);
 }
 
+function escapeHtmlText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderSeoFallbackMarkup(resolved: ResolvedServerRoute, meta: RouteMeta): string {
+  if (resolved.isNotFound || resolved.view === 'dev' || resolved.view === 'checkout' || resolved.view === 'welcome') {
+    return (
+      `<section aria-label="PaperLink status" style="max-width:720px;margin:48px auto;padding:24px;font-family:sans-serif">` +
+      `<h2>${escapeHtmlText(meta.title)}</h2>` +
+      `<p>${escapeHtmlText(meta.description)}</p>` +
+      `<p><a href="/">Return to PaperLink Home</a></p>` +
+      `</section>`
+    );
+  }
+
+  const relatedLinks = [
+    { href: '/', label: 'PaperLink Home' },
+    { href: '/studio', label: 'QR Drive Cover Studio' },
+    { href: '/tools/pdf-edit', label: 'Edit PDF' },
+    { href: '/tools/pdf-merge', label: 'Merge PDF' },
+    { href: '/tools/pdf-compress', label: 'Compress PDF' },
+    { href: '/tools/pdf-invoice', label: 'A4 Invoice & 80mm Receipt Builder' },
+    { href: '/tools/pdf-cv', label: 'CV & Resume Designer' },
+    { href: '/tools/pdf-letterhead', label: 'Company Letterhead Designer' },
+    { href: '/tools/pdf-to-word', label: 'PDF to Word' },
+    { href: '/tools/word-to-pdf', label: 'Word to PDF' },
+    { href: '/image-tools/bg-remove', label: 'Background Remover' },
+    { href: '/image-tools/passport-photo', label: 'Passport Photo Maker (300 DPI)' },
+    { href: '/ai', label: 'PaperLink AI Workspace' },
+    { href: '/marketing', label: 'What is PaperLink? (Overview & PDF Guide)' },
+    { href: '/review', label: 'User Reviews & Ratings' },
+    { href: '/pricing', label: 'Pricing Plans' },
+  ];
+
+  const allRoutes = getIndexableSitemapRoutes()
+    .filter((r) => r.path !== resolved.canonicalPath)
+    .slice(0, 64)
+    .map((r) => {
+      const routeResolved = resolveRouteFromPathname(r.path);
+      const routeMeta = getRouteMeta(routeResolved);
+      return `<a href="${escapeHtmlAttr(r.path)}">${escapeHtmlText(routeMeta.title.replace(/\s*-\s*PaperLink$/, ''))}</a>`;
+    })
+    .join(' · ');
+
+  const faqMarkup =
+    resolved.view === 'home' || resolved.view === 'marketing'
+      ? `<section aria-label="Frequently Asked Questions">` +
+        `<h3>Frequently Asked Questions</h3>` +
+        HOME_SEO_FAQS.map(
+          (f) => `<div><strong>${escapeHtmlText(f.question)}</strong><p>${escapeHtmlText(f.answer)}</p></div>`
+        ).join('') +
+        `</section>`
+      : '';
+
+  const navMarkup = relatedLinks
+    .map((item) => `<a href="${escapeHtmlAttr(item.href)}">${escapeHtmlText(item.label)}</a>`)
+    .join(' · ');
+
+  return (
+    `<section aria-label="PaperLink page overview" style="max-width:960px;margin:40px auto;padding:24px;font-family:sans-serif;line-height:1.6">` +
+    `<h2>${escapeHtmlText(meta.title)}</h2>` +
+    `<p>${escapeHtmlText(meta.description)}</p>` +
+    `<p>All PaperLink document, PDF, image, video, invoice, and QR cover workflows run privately inside your browser with zero server uploads.</p>` +
+    faqMarkup +
+    `<nav aria-label="Core PaperLink tools">${navMarkup}</nav>` +
+    `<nav aria-label="All PaperLink tools directory" style="margin-top:16px;font-size:13px">${allRoutes}</nav>` +
+    `</section>`
+  );
+}
+
 export function injectRouteSeoIntoHtml(
   html: string,
   rawPathname: string,
-  origin = 'https://paperlink-pdf.vercel.app'
+  origin = CANONICAL_ORIGIN,
+  options?: { includeFallbackBody?: boolean }
 ): { html: string; isNotFound: boolean } {
   const resolved = resolveRouteFromPathname(rawPathname);
   const meta = getRouteMeta(resolved);
   const baseOrigin = origin.replace(/\/+$/, '');
   const canonicalUrl = `${baseOrigin}${resolved.canonicalPath}`;
-  const titleEsc = meta.title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const titleEsc = escapeHtmlText(meta.title);
   const titleAttr = escapeHtmlAttr(meta.title);
   const descAttr = escapeHtmlAttr(meta.description);
   const canonicalAttr = escapeHtmlAttr(canonicalUrl);
-  const robotsValue =
-    resolved.isNotFound || resolved.view === 'dev' ? 'noindex, nofollow' : 'index, follow';
+  const isNoIndex =
+    resolved.isNotFound ||
+    resolved.view === 'dev' ||
+    resolved.view === 'checkout' ||
+    resolved.view === 'welcome';
+  const robotsValue = isNoIndex ? 'noindex, nofollow' : 'index, follow';
 
   const jsonLd = JSON.stringify(
     buildRouteJsonLd({
@@ -601,11 +770,15 @@ export function injectRouteSeoIntoHtml(
     /<meta\s+name="twitter:description"[\s\S]*?content="[^"]*"[\s\S]*?\/?>/i,
     `<meta name="twitter:description" content="${descAttr}" />`
   );
-  out = upsertHtmlHeadTag(
-    out,
-    /<link\s+rel="canonical"[\s\S]*?href="[^"]*"[\s\S]*?\/?>/i,
-    `<link rel="canonical" href="${canonicalAttr}" />`
-  );
+  if (resolved.isNotFound) {
+    out = out.replace(/<link\s+rel="canonical"[^>]*\/?>\s*/i, '');
+  } else {
+    out = upsertHtmlHeadTag(
+      out,
+      /<link\s+rel="canonical"[\s\S]*?href="[^"]*"[\s\S]*?\/?>/i,
+      `<link rel="canonical" href="${canonicalAttr}" />`
+    );
+  }
   out = upsertHtmlHeadTag(
     out,
     /<meta\s+name="robots"[^>]*\/?>/i,
@@ -616,6 +789,11 @@ export function injectRouteSeoIntoHtml(
     /<script[^>]+id="paperlink-jsonld"[^>]*>[\s\S]*?<\/script>/i,
     `<script id="paperlink-jsonld" type="application/ld+json">${jsonLd}</script>`
   );
+
+  if (options?.includeFallbackBody) {
+    const fallbackHtml = renderSeoFallbackMarkup(resolved, meta);
+    out = out.replace(/<div id="root"><\/div>/i, `<div id="root">${fallbackHtml}</div>`);
+  }
 
   return { html: out, isNotFound: resolved.isNotFound };
 }
