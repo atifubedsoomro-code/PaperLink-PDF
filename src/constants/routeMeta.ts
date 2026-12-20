@@ -583,6 +583,7 @@ export function buildRouteJsonLd(params: {
     name: params.includeHomeFaqs ? 'PaperLink' : params.meta.title,
     description: params.meta.description,
     url: params.canonicalUrl,
+    image: `${CANONICAL_ORIGIN}/og-image.png`,
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript',

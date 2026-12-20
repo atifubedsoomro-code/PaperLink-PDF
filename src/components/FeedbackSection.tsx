@@ -827,7 +827,12 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
             : 'No entries yet — be the first to share feedback!'}
         </div>
       ) : (
-        <div className="space-y-2 max-h-[300px] overflow-y-auto pr-0.5">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Community reviews and team solutions list"
+          className="space-y-2 max-h-[300px] overflow-y-auto pr-0.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
           {filteredReviews.map((item) => {
             const solutionText = (item.resolutionNotes || '').trim();
             const badge = getStatusBadgeStyle(item.status, Boolean(solutionText));
@@ -1133,10 +1138,15 @@ export const FeedbackSection: React.FC<FeedbackSectionProps> = ({
                 </div>
 
                 <div className="pb-1 space-y-1">
-                  <div className="flex items-center gap-1" aria-label={`Rated ${bigRatingDisplay} out of 5`}>
+                  <div
+                    role="img"
+                    aria-label={`Rated ${bigRatingDisplay} out of 5`}
+                    className="flex items-center gap-1"
+                  >
                     {[1, 2, 3, 4, 5].map((star) => (
                       <Star
                         key={star}
+                        aria-hidden="true"
                         className={`w-5 h-5 ${
                           star <= filledStarsCount
                             ? 'fill-amber-400 text-amber-400 drop-shadow-[0_0_6px_rgba(245,158,11,0.35)]'

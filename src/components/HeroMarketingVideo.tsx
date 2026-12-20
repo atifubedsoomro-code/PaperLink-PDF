@@ -367,20 +367,8 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
                 </div>
               </div>
 
-              {/* 9:16 Playable Promo Video Viewport */}
-              <div
-                onClick={handleTogglePlay}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    void handleTogglePlay();
-                  }
-                }}
-                aria-label={isPlaying ? 'Pause PaperLink iPhone preview video' : 'Play PaperLink iPhone preview video'}
-                className="relative w-full aspect-[9/16] bg-[#eef4ff] cursor-pointer select-none overflow-hidden group"
-              >
+              {/* 9:16 Playable Promo Video Viewport (Sibling controls prevent nested-interactive) */}
+              <div className="relative w-full aspect-[9/16] bg-[#eef4ff] select-none overflow-hidden group">
                 <video
                   ref={videoRef}
                   src={PROMO_VIDEO_SRC}
@@ -397,38 +385,51 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => setIsPlaying(false)}
                   onEnded={() => setIsPlaying(false)}
-                  className="w-full h-full object-cover block"
+                  className="w-full h-full object-cover block pointer-events-none"
                 />
 
-                {/* Center Engaging Play Overlay When Paused (Zero Autoplay) */}
-                {!isPlaying && (
-                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/22 backdrop-blur-[1px] transition-opacity">
-                    <motion.div
-                      whileHover={{ scale: 1.07 }}
-                      whileTap={{ scale: 0.95 }}
-                      className="w-14 h-14 rounded-2xl bg-[linear-gradient(180deg,#3b82f6_0%,#2563eb_55%,#1d4ed8_100%)] text-white flex items-center justify-center shadow-[0_14px_30px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.45)] border border-sky-300/60"
-                    >
-                      <Play className="w-6 h-6 fill-current ml-0.5" />
-                    </motion.div>
-                    <span className="mt-2.5 px-3 py-1 rounded-lg bg-slate-950/85 border border-sky-400/40 text-[11px] font-bold text-white tracking-wide shadow-md">
-                      Watch Demo
-                    </span>
-                  </div>
-                )}
+                {/* Full-Bleed Play/Pause Toggle Button (Sibling to Bottom Control Bar) */}
+                <button
+                  type="button"
+                  onClick={() => void handleTogglePlay()}
+                  aria-label={
+                    isPlaying
+                      ? 'Pause PaperLink iPhone preview video'
+                      : 'Watch Demo — play PaperLink iPhone preview video'
+                  }
+                  className={`absolute inset-0 z-10 flex flex-col items-center justify-center cursor-pointer transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 ${
+                    !isPlaying ? 'bg-slate-950/22 backdrop-blur-[1px]' : 'bg-transparent'
+                  }`}
+                >
+                  {!isPlaying && (
+                    <>
+                      <motion.span
+                        whileHover={{ scale: 1.07 }}
+                        whileTap={{ scale: 0.95 }}
+                        className="w-14 h-14 rounded-2xl bg-[linear-gradient(180deg,#3b82f6_0%,#2563eb_55%,#1d4ed8_100%)] text-white flex items-center justify-center shadow-[0_14px_30px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.45)] border border-sky-300/60"
+                      >
+                        <Play className="w-6 h-6 fill-current ml-0.5" />
+                      </motion.span>
+                      <span className="mt-2.5 px-3 py-1 rounded-lg bg-slate-950/85 border border-sky-400/40 text-[11px] font-bold text-white tracking-wide shadow-md">
+                        Watch Demo
+                      </span>
+                    </>
+                  )}
+                </button>
 
                 {/* Subtle Bottom Glass Control Bar Inside Screen */}
                 <div
-                  onClick={(e) => e.stopPropagation()}
-                  className={`absolute inset-x-2 bottom-2.5 z-20 rounded-xl bg-slate-950/82 backdrop-blur-md border border-white/15 px-2.5 py-1.5 text-white transition-opacity duration-200 ${
-                    !isPlaying || isHovering ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  className={`absolute inset-x-2 bottom-2.5 z-20 rounded-xl bg-slate-950/82 backdrop-blur-md border border-white/15 px-2 py-1 text-white transition-opacity duration-200 ${
+                    !isPlaying || isHovering ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
                   }`}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      data-compact-control="true"
                       onClick={() => void handleTogglePlay()}
                       aria-label={isPlaying ? 'Pause video' : 'Play video'}
-                      className="p-1 rounded-md hover:bg-white/15 text-white cursor-pointer shrink-0 transition-colors"
+                      className="min-w-[26px] min-h-[26px] inline-flex items-center justify-center rounded-md hover:bg-white/15 text-white cursor-pointer shrink-0 transition-colors"
                     >
                       {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
                     </button>
@@ -441,9 +442,12 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
                       value={Math.min(currentTime, duration || 1)}
                       onChange={handleScrub}
                       aria-label="Video seek timeline"
-                      className="w-full h-1 accent-blue-400 cursor-pointer"
+                      className="w-full h-6 accent-blue-400 cursor-pointer bg-transparent"
                       style={{
-                        background: `linear-gradient(to right, #38bdf8 ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
+                        backgroundImage: `linear-gradient(to right, #38bdf8 ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
+                        backgroundRepeat: 'no-repeat',
+                        backgroundPosition: 'center',
+                        backgroundSize: '100% 4px',
                       }}
                     />
 
@@ -453,34 +457,31 @@ export const HeroMarketingVideo: React.FC<HeroMarketingVideoProps> = ({
 
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsMuted((m) => !m);
-                      }}
+                      data-compact-control="true"
+                      onClick={() => setIsMuted((m) => !m)}
                       aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-                      className="p-1 rounded-md hover:bg-white/15 text-slate-200 cursor-pointer shrink-0 transition-colors"
+                      className="min-w-[26px] min-h-[26px] inline-flex items-center justify-center rounded-md hover:bg-white/15 text-slate-200 cursor-pointer shrink-0 transition-colors"
                     >
                       {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
                     </button>
 
                     <button
                       type="button"
+                      data-compact-control="true"
                       onClick={handleReplay}
                       aria-label="Restart video"
-                      className="p-1 rounded-md hover:bg-white/15 text-slate-200 cursor-pointer shrink-0 transition-colors"
+                      className="min-w-[26px] min-h-[26px] inline-flex items-center justify-center rounded-md hover:bg-white/15 text-slate-200 cursor-pointer shrink-0 transition-colors"
                     >
                       <RotateCcw className="w-3 h-3" />
                     </button>
 
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleExpand();
-                      }}
+                      data-compact-control="true"
+                      onClick={() => onToggleExpand()}
                       aria-label={isExpanded ? 'Shrink iPhone view' : 'Enlarge iPhone view'}
                       title={isExpanded ? 'Standard size' : 'Enlarge'}
-                      className="hidden sm:inline-flex p-1 rounded-md hover:bg-white/15 text-slate-200 cursor-pointer shrink-0 transition-colors"
+                      className="hidden sm:inline-flex min-w-[26px] min-h-[26px] items-center justify-center rounded-md hover:bg-white/15 text-slate-200 cursor-pointer shrink-0 transition-colors"
                     >
                       {isExpanded ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
                     </button>

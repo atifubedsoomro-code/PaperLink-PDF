@@ -572,7 +572,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
                 {/* Verbatim Paddle formattedTotals — NO frontend math or Intl.NumberFormat */}
                 <div className="mt-6 border-y border-slate-100 py-5 dark:border-slate-800">
                   {loadingPrices ? (
-                    <div className="space-y-2" aria-busy="true" aria-label={`Loading ${tier.name} price`}>
+                    <div className="space-y-2" role="status" aria-busy="true" aria-label={`Loading ${tier.name} price`}>
                       <div className="h-9 w-32 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
                       <div className="h-3.5 w-40 animate-pulse rounded bg-slate-100 dark:bg-slate-800/70" />
                     </div>

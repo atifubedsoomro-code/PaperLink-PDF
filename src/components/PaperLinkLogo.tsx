@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 
 interface PaperLinkLogoProps {
@@ -9,15 +9,16 @@ interface PaperLinkLogoProps {
 }
 
 const DIMENSIONS = {
-  xs: { badge: 'w-6 h-6 rounded-lg', svg: 18, text: 'text-sm' },
-  sm: { badge: 'w-8 h-8 rounded-xl', svg: 22, text: 'text-base sm:text-lg' },
-  md: { badge: 'w-10 h-10 rounded-xl', svg: 28, text: 'text-xl' },
-  lg: { badge: 'w-12 h-12 rounded-2xl', svg: 34, text: 'text-2xl' },
+  xs: { badge: 'w-6 h-6 rounded-lg', svg: 22, text: 'text-sm' },
+  sm: { badge: 'w-8 h-8 rounded-xl', svg: 28, text: 'text-base sm:text-lg' },
+  md: { badge: 'w-10 h-10 rounded-xl', svg: 34, text: 'text-xl' },
+  lg: { badge: 'w-12 h-12 rounded-2xl', svg: 42, text: 'text-2xl' },
 };
 
 /**
- * Redesigned architectural PaperLink brand mark:
- * Precision beveled document corner + optical Cobalt-Gold link clasp + crisp QR finder matrix.
+ * PaperLink Iconic Interlock Sign:
+ * True mask-woven dual link ribbons (White + Electric Sky)
+ * locked around a centered Gold Prism Keystone inside a Cobalt squircle.
  */
 export const PaperLinkLogo: React.FC<PaperLinkLogoProps> = ({
   size = 'sm',
@@ -26,19 +27,24 @@ export const PaperLinkLogo: React.FC<PaperLinkLogoProps> = ({
   className = '',
 }) => {
   const prefersReduced = useReducedMotion();
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const cfg = DIMENSIONS[size];
+  const skyGradId = `plSky_${uid}`;
+  const goldGradId = `plGold_${uid}`;
+  const maskWhiteId = `plMaskW_${uid}`;
+  const maskSkyId = `plMaskS_${uid}`;
 
   const mark = (
     <span
-      className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden ${cfg.badge} bg-[linear-gradient(145deg,#0f172a_0%,#1e3a8a_55%,#2563eb_100%)] dark:bg-[linear-gradient(145deg,#1d4ed8_0%,#2563eb_55%,#3b82f6_100%)] border border-blue-400/55 dark:border-blue-400/75 shadow-[0_6px_18px_-4px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.4)] dark:shadow-[0_6px_18px_-4px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]`}
+      className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden ${cfg.badge} bg-[linear-gradient(145deg,#091124_0%,#17327F_52%,#2563EB_100%)] dark:bg-[linear-gradient(145deg,#0f1f4d_0%,#1d4ed8_54%,#3b82f6_100%)] border border-blue-400/55 dark:border-sky-400/65 shadow-[0_6px_18px_-4px_rgba(37,99,235,0.48),inset_0_1px_0_rgba(255,255,255,0.4)]`}
       aria-hidden="true"
     >
       {/* Subtle optical sheen */}
       {animated && !prefersReduced && (
         <motion.span
-          animate={{ x: ['-130%', '220%'], opacity: [0, 0.55, 0] }}
+          animate={{ x: ['-130%', '220%'], opacity: [0, 0.52, 0] }}
           transition={{ duration: 2.8, repeat: Infinity, repeatDelay: 4.5, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/60 to-transparent"
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/55 to-transparent"
         />
       )}
 
@@ -50,64 +56,61 @@ export const PaperLinkLogo: React.FC<PaperLinkLogoProps> = ({
         xmlns="http://www.w3.org/2000/svg"
         className="relative z-10"
       >
-        {/* Document Silhouette with Dog-Ear Fold */}
+        <defs>
+          <linearGradient id={skyGradId} x1="8.9" y1="11.4" x2="25.9" y2="25.4" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#7DD3FC" />
+            <stop offset="55%" stopColor="#38BDF8" />
+            <stop offset="100%" stopColor="#0EA5E9" />
+          </linearGradient>
+          <linearGradient id={goldGradId} x1="12.75" y1="12.75" x2="19.25" y2="19.25" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FEF08A" />
+            <stop offset="55%" stopColor="#FACC15" />
+            <stop offset="100%" stopColor="#F59E0B" />
+          </linearGradient>
+          <mask id={maskWhiteId}>
+            <rect x="0" y="0" width="32" height="32" fill="#FFFFFF" />
+            <path
+              d="M18.2 11.4 H21.4 C23.95 11.4 25.9 13.35 25.9 15.9"
+              stroke="#000000"
+              strokeWidth="5.1"
+              strokeLinecap="round"
+            />
+          </mask>
+          <mask id={maskSkyId}>
+            <rect x="0" y="0" width="32" height="32" fill="#FFFFFF" />
+            <path
+              d="M13.8 20.6 H10.6 C8.05 20.6 6.1 18.65 6.1 16.1"
+              stroke="#000000"
+              strokeWidth="5.1"
+              strokeLinecap="round"
+            />
+          </mask>
+        </defs>
+
+        {/* Layer 1: Primary Upper-Left White Link Ribbon */}
         <path
-          d="M7.5 5.25H18.4L24.5 11.35V25C24.5 26.24 23.49 27.25 22.25 27.25H7.5C6.26 27.25 5.25 26.24 5.25 25V7.5C5.25 6.26 6.26 5.25 7.5 5.25Z"
-          className="fill-white dark:fill-zinc-950"
-        />
-        <path
-          d="M18.4 5.25V10.1C18.4 10.79 18.96 11.35 19.65 11.35H24.5L18.4 5.25Z"
-          fill="#93C5FD"
-          className="dark:fill-blue-400"
+          mask={`url(#${maskWhiteId})`}
+          d="M13.8 20.6 H10.6 C8.05 20.6 6.1 18.65 6.1 16.1 V11.1 C6.1 8.55 8.05 6.6 10.6 6.6 H18.6 C21.15 6.6 23.1 8.55 23.1 11.1 V11.6"
+          stroke="#FFFFFF"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
 
-        {/* Interlocking Link Clasp Bridging Paper & QR */}
+        {/* Layer 2: Symmetric Interlocking Electric-Sky Link Ribbon */}
         <path
-          d="M10.2 12.2H14.5C15.6 12.2 16.5 13.1 16.5 14.2C16.5 15.3 15.6 16.2 14.5 16.2H11.6"
-          stroke="#2563EB"
-          className="dark:stroke-blue-400"
-          strokeWidth="2.1"
+          mask={`url(#${maskSkyId})`}
+          d="M18.2 11.4 H21.4 C23.95 11.4 25.9 13.35 25.9 15.9 V20.9 C25.9 23.45 23.95 25.4 21.4 25.4 H13.4 C10.85 25.4 8.9 23.45 8.9 20.9 V20.4"
+          stroke={`url(#${skyGradId})`}
+          strokeWidth="3.5"
           strokeLinecap="round"
-        />
-        <line
-          x1="10"
-          y1="19.6"
-          x2="13.8"
-          y2="19.6"
-          stroke="#0F172A"
-          className="dark:stroke-zinc-300"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
-        <line
-          x1="10"
-          y1="22.8"
-          x2="12.6"
-          y2="22.8"
-          stroke="#64748B"
-          className="dark:stroke-zinc-500"
-          strokeWidth="1.8"
-          strokeLinecap="round"
+          strokeLinejoin="round"
         />
 
-        {/* Precision QR Finder Node at Bottom-Right */}
-        <rect
-          x="15.8"
-          y="17.8"
-          width="6.2"
-          height="6.2"
-          rx="1.3"
-          fill="#0F172A"
-          className="dark:fill-blue-400"
-        />
-        <rect
-          x="17.5"
-          y="19.5"
-          width="2.8"
-          height="2.8"
-          rx="0.6"
-          fill="#38BDF8"
-          className="dark:fill-zinc-950"
+        {/* Centered Gold Prism Keystone Sign */}
+        <path
+          d="M16 12.75 L19.25 16 L16 19.25 L12.75 16 Z"
+          fill={`url(#${goldGradId})`}
         />
       </svg>
     </span>

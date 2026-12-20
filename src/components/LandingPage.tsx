@@ -224,7 +224,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         type="button"
                         onClick={() => setHeroCopySlide(num)}
                         aria-pressed={active}
-                        aria-label={num === 1 ? 'Full workspace overview' : 'Quick workflow summary'}
+                        title={num === 1 ? '1 – Full workspace overview' : '2 – Quick workflow summary'}
+                        aria-label={num === 1 ? '1 Full workspace overview' : '2 Quick workflow summary'}
                         className={active ? 'on' : ''}
                       >
                         {num}
@@ -744,60 +745,60 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-5 text-blue-100/80">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-blue-100/80">
                 <a
                   href="/marketing"
                   onClick={spaNav(() => onNavigate('marketing'))}
-                  className="inline-flex items-center gap-1 font-bold text-sky-300 hover:underline transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[26px] font-bold text-sky-300 hover:underline transition-colors cursor-pointer"
                 >
                   <span>What is PaperLink?</span>
                 </a>
                 <a
                   href="/studio"
                   onClick={spaNav(() => onNavigate('studio'))}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   Cover Studio
                 </a>
                 <a
                   href="/tools/pdf-edit"
                   onClick={spaNav(() => onOpenPdfTool('pdf-edit'))}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   PDF Tools
                 </a>
                 <a
                   href="/image-tools/bg-remove"
                   onClick={spaNav(() => onOpenImageTool('bg-remove'))}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   Image &amp; Video Tools
                 </a>
                 <a
                   href="/tools/pdf-merge"
                   onClick={spaNav(() => onNavigate('batch'))}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   Batch Queue
                 </a>
                 <a
                   href="/ai"
                   onClick={spaNav(() => onNavigate('ai'))}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   PaperLink AI
                 </a>
                 <a
                   href="/pricing"
                   onClick={spaNav(() => onNavigate('pricing'))}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   Pricing
                 </a>
                 <a
                   href="/review"
                   onClick={spaNav(() => onNavigate('review'))}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   Reviews
                 </a>
@@ -805,7 +806,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   href={CHROME_EXTENSION_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1 min-h-[26px] hover:text-white transition-colors"
                 >
                   <span>Chrome Extension</span>
                   <ExternalLink className="w-3 h-3" />
@@ -818,7 +819,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={spaNav(() =>
                     onOpenLegal ? onOpenLegal('extensionpolicy') : onNavigate('extensionpolicy')
                   )}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   Extension Privacy
                 </a>
@@ -827,14 +828,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={spaNav(() =>
                     onOpenLegal ? onOpenLegal('privacy') : onNavigate('privacy')
                   )}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   Privacy Policy
                 </a>
                 <a
                   href="/terms"
                   onClick={spaNav(() => (onOpenLegal ? onOpenLegal('terms') : onNavigate('terms')))}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                 >
                   Terms of Service
                 </a>
@@ -842,7 +843,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <button
                     type="button"
                     onClick={onOpenConsentSettings}
-                    className="hover:text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center min-h-[26px] hover:text-white transition-colors cursor-pointer"
                   >
                     Cookie &amp; privacy settings
                   </button>

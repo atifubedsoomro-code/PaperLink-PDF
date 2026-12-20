@@ -4,18 +4,10 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <script>
       (function () {
-        // Prevent accidental pinch-zoom & double-tap zoom on iOS Safari / mobile browsers
-        function preventGesture(e) {
-          e.preventDefault();
-        }
-        document.addEventListener('gesturestart', preventGesture, { passive: false });
-        document.addEventListener('gesturechange', preventGesture, { passive: false });
-        document.addEventListener('gestureend', preventGesture, { passive: false });
-
         function isExtensionError(text) {
           return (
             text.indexOf('chrome-extension://') !== -1 ||
@@ -65,8 +57,11 @@
     />
     <link rel="canonical" href="https://paperlink-pdf.vercel.app/" />
     <meta property="og:url" content="https://paperlink-pdf.vercel.app/" />
-    <meta property="og:image" content="https://paperlink-pdf.vercel.app/pwa-512x512.png" />
-    <meta property="og:image:alt" content="PaperLink document cover studio, invoice builder, PDF editor, and image tools" />
+    <meta property="og:image" content="https://paperlink-pdf.vercel.app/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="PaperLink – Unified Workspace for QR Drive Covers, A4 Invoices, 80mm Receipts, PDF and Image Tools" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="PaperLink – QR Cover Studio, Invoice, PDF &amp; Image Tools" />
@@ -74,7 +69,8 @@
       name="twitter:description"
       content="Design QR-linked document covers, paired A4 invoices with 80mm thermal receipts, and edit, merge, or compress PDFs, images, and videos locally."
     />
-    <meta name="twitter:image" content="https://paperlink-pdf.vercel.app/pwa-512x512.png" />
+    <meta name="twitter:image" content="https://paperlink-pdf.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="PaperLink – Unified Workspace for QR Drive Covers, A4 Invoices, 80mm Receipts, PDF and Image Tools" />
     <meta name="robots" content="index, follow" />
     <script id="paperlink-jsonld" type="application/ld+json">
       {
@@ -84,6 +80,7 @@
             "@type": "WebApplication",
             "name": "PaperLink",
             "url": "https://paperlink-pdf.vercel.app/",
+            "image": "https://paperlink-pdf.vercel.app/og-image.png",
             "applicationCategory": "BusinessApplication",
             "operatingSystem": "Any",
             "browserRequirements": "Requires JavaScript",

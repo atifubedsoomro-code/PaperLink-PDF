@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFP
 import QRCode from 'qrcode';
 
 /**
- * Draws the exact architectural PaperLink vector mark (matching PaperLinkLogo.tsx geometry)
+ * Draws the exact architectural PaperLink interlocking sign (matching PaperLinkLogo.tsx geometry)
  * natively on any pdf-lib page at (x, topY) in PDF coordinates (bottom-up).
  */
 function drawPaperLinkVectorLogo(
@@ -20,86 +20,77 @@ function drawPaperLinkVectorLogo(
     y: bottomY,
     width: boxSize,
     height: boxSize,
-    color: rgb(37 / 255, 99 / 255, 235 / 255),
+    color: rgb(23 / 255, 50 / 255, 127 / 255),
     borderColor: rgb(96 / 255, 165 / 255, 250 / 255),
     borderWidth: 1.2,
   });
 
-  // Inner darker Cobalt diagonal depth strip
+  // Inner darker Cobalt corner depth strip
   page.drawRectangle({
     x,
     y: bottomY,
     width: boxSize * 0.45,
     height: boxSize,
-    color: rgb(29 / 255, 78 / 255, 216 / 255),
-    opacity: 0.45,
+    color: rgb(9 / 255, 17 / 255, 36 / 255),
+    opacity: 0.35,
   });
 
   const px = (svgX: number) => x + svgX * s;
   const py = (svgY: number) => topY - svgY * s;
 
-  // Document Silhouette with Dog-Ear Fold
+  // Layer 1: Primary Upper-Left White Link Ribbon
   page.drawSvgPath(
-    'M 7.5 5.25 L 18.4 5.25 L 24.5 11.35 L 24.5 25 Q 24.5 27.25 22.25 27.25 L 7.5 27.25 Q 5.25 27.25 5.25 25 L 5.25 7.5 Q 5.25 5.25 7.5 5.25 Z',
+    'M 13.8 20.6 H 10.6 C 8.05 20.6 6.1 18.65 6.1 16.1 V 11.1 C 6.1 8.55 8.05 6.6 10.6 6.6 H 18.6 C 21.15 6.6 23.1 8.55 23.1 11.1 V 11.6',
     {
       x: px(0),
       y: py(0),
       scale: s,
-      color: rgb(1, 1, 1),
+      borderColor: rgb(1, 1, 1),
+      borderWidth: 3.4 * s,
     }
   );
 
-  // Dog-Ear Fold Triangle (#93C5FD Sky)
+  // Over-Under Weave Gap at Top-Right + Symmetric Interlocking Sky Link Ribbon
+  page.drawSvgPath('M 18.2 11.4 H 22.5', {
+    x: px(0),
+    y: py(0),
+    scale: s,
+    borderColor: rgb(20 / 255, 44 / 255, 114 / 255),
+    borderWidth: 5.0 * s,
+  });
   page.drawSvgPath(
-    'M 18.4 5.25 L 18.4 10.6 Q 18.4 11.35 19.15 11.35 L 24.5 11.35 Z',
+    'M 18.2 11.4 H 21.4 C 23.95 11.4 25.9 13.35 25.9 15.9 V 20.9 C 25.9 23.45 23.95 25.4 21.4 25.4 H 13.4 C 10.85 25.4 8.9 23.45 8.9 20.9 V 20.4',
     {
       x: px(0),
       y: py(0),
       scale: s,
-      color: rgb(147 / 255, 197 / 255, 253 / 255),
+      borderColor: rgb(56 / 255, 189 / 255, 248 / 255),
+      borderWidth: 3.4 * s,
     }
   );
 
-  // Interlocking Cobalt Link Clasp (#2563EB)
-  page.drawSvgPath(
-    'M 10.2 12.2 L 14.5 12.2 C 15.6 12.2 16.5 13.1 16.5 14.2 C 16.5 15.3 15.6 16.2 14.5 16.2 L 11.6 16.2',
-    {
-      x: px(0),
-      y: py(0),
-      scale: s,
-      borderColor: rgb(37 / 255, 99 / 255, 235 / 255),
-      borderWidth: 2.1 * s,
-    }
-  );
-
-  // Document Text Lines
-  page.drawLine({
-    start: { x: px(10), y: py(19.6) },
-    end: { x: px(13.8), y: py(19.6) },
-    thickness: 1.9 * s,
-    color: rgb(15 / 255, 23 / 255, 42 / 255),
+  // Bottom-Left Over-Under Weave Bridge (White Over Sky)
+  page.drawSvgPath('M 13.8 20.6 H 9.25', {
+    x: px(0),
+    y: py(0),
+    scale: s,
+    borderColor: rgb(20 / 255, 44 / 255, 114 / 255),
+    borderWidth: 5.0 * s,
   });
-  page.drawLine({
-    start: { x: px(10), y: py(22.8) },
-    end: { x: px(12.6), y: py(22.8) },
-    thickness: 1.8 * s,
-    color: rgb(100 / 255, 116 / 255, 139 / 255),
+  page.drawSvgPath('M 13.8 20.6 H 10.6 C 8.05 20.6 6.1 18.65 6.1 16.1 V 12.9', {
+    x: px(0),
+    y: py(0),
+    scale: s,
+    borderColor: rgb(1, 1, 1),
+    borderWidth: 3.4 * s,
   });
 
-  // Precision QR Finder Node at Bottom-Right
-  page.drawRectangle({
-    x: px(15.8),
-    y: py(24.0),
-    width: 6.2 * s,
-    height: 6.2 * s,
-    color: rgb(15 / 255, 23 / 255, 42 / 255),
-  });
-  page.drawRectangle({
-    x: px(17.5),
-    y: py(22.3),
-    width: 2.8 * s,
-    height: 2.8 * s,
-    color: rgb(56 / 255, 189 / 255, 248 / 255),
+  // Centered Gold Prism Keystone Diamond
+  page.drawSvgPath('M 16 12.75 L 19.25 16 L 16 19.25 L 12.75 16 Z', {
+    x: px(0),
+    y: py(0),
+    scale: s,
+    color: rgb(250 / 255, 204 / 255, 21 / 255),
   });
 }
 

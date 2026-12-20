@@ -953,7 +953,12 @@ export const DeveloperAdminView: React.FC<DeveloperAdminViewProps> = ({
                 </div>
 
                 {/* Right: Structured Text Feed of Selected Tools & Notes */}
-                <div className="lg:col-span-5 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-slate-50/70 dark:bg-[#070912] p-4 space-y-2.5 max-h-[300px] overflow-y-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Exact tool answers and visitor notes"
+                  className="lg:col-span-5 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-slate-50/70 dark:bg-[#070912] p-4 space-y-2.5 max-h-[300px] overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
                     Exact Tool Answers &amp; Notes
                   </h3>

@@ -115,9 +115,9 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         </div>
 
         <div className="relative z-10 w-full space-y-0.5 pt-1">
-          <h3 className="text-[12.5px] xl:text-[13.5px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors whitespace-nowrap">
+          <h2 className="text-[12.5px] xl:text-[13.5px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors whitespace-nowrap">
             Cover Studio
-          </h3>
+          </h2>
           <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-tight line-clamp-2">
             QR covers, templates &amp; stamps
           </p>
@@ -211,9 +211,9 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         </div>
 
         <div className="relative z-10 w-full space-y-0.5 pt-1">
-          <h3 className="text-[12.5px] xl:text-[13.5px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors whitespace-nowrap">
+          <h2 className="text-[12.5px] xl:text-[13.5px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors whitespace-nowrap">
             PDF &amp; Office
-          </h3>
+          </h2>
           <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-tight line-clamp-2">
             Edit, convert, scan &amp; sign files
           </p>
@@ -302,9 +302,9 @@ export const HeroLauncherCards: React.FC<HeroLauncherCardsProps> = ({
         </div>
 
         <div className="relative z-10 w-full space-y-0.5 pt-1">
-          <h3 className="text-[12px] sm:text-[12px] xl:text-[13px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors whitespace-nowrap">
+          <h2 className="text-[12px] sm:text-[12px] xl:text-[13px] font-extrabold tracking-tight text-zinc-950 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors whitespace-nowrap">
             Image &amp; Video Tools
-          </h3>
+          </h2>
           <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-tight line-clamp-2">
             Video watermark, HD enhance &amp; BG
           </p>
